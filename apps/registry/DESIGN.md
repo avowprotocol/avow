@@ -1,4 +1,4 @@
-# Avow Registry 0.1: design
+# Avow Registry 0.2: design
 
 An open-source service that anyone can run. avowprotocol.dev runs a public instance. A registry is **never required** to verify an Avow signature (keys live on the operator's own domain). It adds what people and businesses need on top:
 
