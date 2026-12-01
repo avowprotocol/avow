@@ -1,0 +1,22 @@
+avowprotocol.dev, www.avowprotocol.dev {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	@www host www.avowprotocol.dev
+	redir @www https://avowprotocol.dev{uri} permanent
+	handle /api/* {
+		reverse_proxy registry:8787
+	}
+	handle /health {
+		reverse_proxy registry:8787
+	}
+	handle {
+		root * /srv/website
+		try_files {path} {path}/ {path}.html /v/index.html
+		file_server
+	}
+}

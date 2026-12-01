@@ -1,0 +1,295 @@
+import { createHash } from 'node:crypto';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import {
+  cardKeyResolver, chainResolvers, decode, hash, parseAvowId, staticResolver, tryVerify, verifyReceiptChain,
+  type CardPayload, type IntentPayload, type KeyResolver, type ReceiptPayload,
+} from '@avowprotocol/sdk';
+import { newCode, spacedCode } from './codes.js';
+import { rateLimiter } from './limits.js';
+import type { CardRecord, Level, Store } from './store.js';
+
+export interface RegistryOptions {
+  store: Store;
+  /** Finds operator keys (normally the SDK's wellKnownResolver). */
+  resolveKey: KeyResolver;
+  /** Fetches an operator's revocation list (`/.well-known/avow/revoked.json`); returns revoked jtis. */
+  fetchRevocations?: (domain: string) => Promise<{ jti: string; at?: number; reason?: string }[]>;
+  /** Public base URL of the verify page, e.g. https://avowprotocol.dev */
+  publicUrl: string;
+  /** Secret salt for hashing counterparty numbers and IPs (never logged). */
+  salt: string;
+  /** The registry's own public JWK set, served at /.well-known/avow/jwks.json. */
+  jwks?: { keys: Record<string, unknown>[] };
+  /** Origins allowed to call the API from a browser ("*" for any). */
+  corsOrigins?: string[];
+  now?: () => number;
+  logger?: boolean;
+}
+
+const MAX_BODY = 64 * 1024;
+const MAX_INTENT_SECONDS = 7 * 86400;
+const REPORT_REASONS = ['scam', 'impersonation', 'ignored_opt_out', 'not_ai_disclosed', 'wrong_purpose', 'harassment', 'other'] as const;
+
+/** Numbers a card lists for its phone and messaging channels, in E.164. */
+export function cardNumbers(card: CardPayload): string[] {
+  const out = new Set<string>();
+  for (const ch of card.channels ?? []) for (const n of (ch as { numbers?: string[] }).numbers ?? []) if (/^\+[1-9]\d{6,14}$/.test(n)) out.add(n);
+  return [...out];
+}
+
+/** "+919840012345" → "+91 98•••••345": enough for the person to recognise their own number, never the full value. */
+export function maskNumber(n: string): string {
+  return n.length < 8 ? '•••' : `${n.slice(0, 5)}${'•'.repeat(Math.max(3, n.length - 8))}${n.slice(-3)}`;
+}
+
+/** What a person sees for an agent: plain language, no keys. */
+function publicAgent(c: CardRecord) {
+  const p = c.payload as CardPayload;
+  return {
+    id: c.id, name: p.name, description: p.description ?? null, ai: p.ai, model_disclosure: p.model_disclosure ?? null,
+    operator: p.operator, principal: p.principal ?? null, level: c.level, revoked: c.revoked, version: p.version ?? null,
+    instructions_hash: p.instructions_hash ?? null, channels: p.channels ?? [], purposes: p.purposes, max_scopes: p.max_scopes,
+    policy_url: p.policy_url ?? null, contact: p.contact ?? null, opt_out: p.opt_out ?? null, display: p.display ?? null, updated_at: c.updatedAt,
+  };
+}
+
+export function buildRegistry(o: RegistryOptions): FastifyInstance {
+  const app = Fastify({ logger: o.logger ?? false, bodyLimit: MAX_BODY, trustProxy: true });
+  const now = o.now ?? (() => Math.floor(Date.now() / 1000));
+  const salted = (v: string) => `sha256:${createHash('sha256').update(`${o.salt}|${v}`).digest('base64url')}`;
+  const ipOf = (req: FastifyRequest) => salted(`ip:${req.ip}`);
+  const writeLimit = rateLimiter(60, 60);       // per IP, per minute
+  const issuerLimit = rateLimiter(600, 60);     // intents per issuer, per minute
+  const lookupLimit = rateLimiter(30, 60);      // verify-code lookups per IP, per minute
+  const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
+
+  /** Keys of registered agents first (their cards are already verified), then the operator's domain. */
+  const keysFor = (extra: CardPayload[] = []): KeyResolver => chainResolvers(cardKeyResolver(extra), async (iss, kid) => {
+    const c = await o.store.getCard(iss);
+    if (c && !c.revoked) {
+      const k = await cardKeyResolver(c.payload as CardPayload)(iss, kid);
+      if (k) return k;
+    }
+    return o.resolveKey(iss, kid);
+  });
+  const isRevoked = async (_iss: string, jti: string) => Boolean(await o.store.isRevoked(jti));
+
+  app.addHook('onRequest', async (req, reply) => {
+    const origin = req.headers.origin;
+    const allowed = o.corsOrigins ?? [];
+    if (origin && (allowed.includes('*') || allowed.includes(origin))) {
+      reply.header('access-control-allow-origin', allowed.includes('*') ? '*' : origin);
+      reply.header('vary', 'origin');
+      reply.header('access-control-allow-methods', 'GET, POST, OPTIONS');
+      reply.header('access-control-allow-headers', 'content-type');
+    }
+    reply.header('x-content-type-options', 'nosniff');
+    if (req.method === 'OPTIONS') return reply.code(204).send();
+  });
+
+  const bad = (code: number, error: string, detail?: string) => ({ code, body: { error, ...(detail ? { detail } : {}) } });
+  const jwsOf = (body: unknown): string | null => {
+    const v = (body as { jws?: unknown } | null)?.jws;
+    return typeof v === 'string' && v.length < MAX_BODY ? v.trim() : null;
+  };
+
+  app.get('/health', async () => ({ ok: true, version: 'avow-registry/0.1', time: now() }));
+  app.get('/.well-known/avow/jwks.json', async (_req, reply) => reply.header('cache-control', 'public, max-age=300').send(o.jwks ?? { keys: [] }));
+
+  // ---- Agent Cards -------------------------------------------------------------------------------------------------
+  app.post('/api/v1/cards', async (req, reply) => {
+    if (!writeLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const jws = jwsOf(req.body);
+    if (!jws) return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<signed agent card>" }' });
+    let payload: CardPayload;
+    try {
+      const d = decode<CardPayload>(jws);
+      if (d.header.typ !== 'avow-card+jwt') return reply.code(400).send({ error: 'wrong_type', detail: `expected avow-card+jwt, got ${d.header.typ}` });
+      payload = d.payload;
+    } catch (e) {
+      return reply.code(400).send({ error: 'malformed', detail: (e as Error).message });
+    }
+    const operator = parseAvowId(payload.iss);
+    if (!operator) return reply.code(400).send({ error: 'bad_issuer', detail: 'iss must be an Avow ID like avow:example.com:org:example' });
+    // L1: the signing key is published on the operator's own domain.
+    const domainCheck = await tryVerify(jws, { resolveKey: o.resolveKey, expectTyp: 'avow-card+jwt', now: now(), isRevoked });
+    let level: Level = 'L1';
+    if (!domainCheck.ok) {
+      // L0: self-asserted, signed with keys the submitter supplies. Shown to people as "not verified".
+      const supplied = (req.body as { jwks?: { keys?: unknown[] } }).jwks;
+      if (!supplied?.keys?.length) {
+        return reply.code(401).send({ error: domainCheck.code, detail: `${domainCheck.reason}. Publish your key at https://${operator.domain}/.well-known/avow/jwks.json (level L1), or send "jwks" with the request to register as self-asserted (level L0).` });
+      }
+      const selfCheck = await tryVerify(jws, { resolveKey: staticResolver({ [payload.iss]: supplied as never }), expectTyp: 'avow-card+jwt', now: now() });
+      if (!selfCheck.ok) return reply.code(401).send({ error: selfCheck.code, detail: selfCheck.reason });
+      level = 'L0';
+    }
+    const existing = await o.store.getCard(payload.sub);
+    if (existing && existing.domain !== operator.domain) return reply.code(409).send({ error: 'id_taken', detail: 'this agent ID is registered by another operator' });
+    if (existing && existing.level !== 'L0' && level === 'L0') return reply.code(409).send({ error: 'downgrade', detail: 'this agent is domain-verified; update it with a key from the domain' });
+    const rec: CardRecord = {
+      id: payload.sub, domain: operator.domain, jws, payload: payload as never, numbers: cardNumbers(payload), revoked: false, updatedAt: now(),
+      level: existing && (existing.level === 'L2' || existing.level === 'L3') && level === 'L1' ? existing.level : level,
+    };
+    await o.store.putCard(rec);
+    return reply.code(existing ? 200 : 201).send({ id: rec.id, level: rec.level, numbers: rec.numbers, url: `${o.publicUrl}/api/v1/cards/${encodeURIComponent(rec.id)}` });
+  });
+
+  app.get<{ Params: { id: string } }>('/api/v1/cards/:id', async (req, reply) => {
+    const c = await o.store.getCard(req.params.id);
+    if (!c) return reply.code(404).send({ error: 'not_found' });
+    return { agent: publicAgent(c), jws: c.jws, reports: await o.store.countReports(c.id) };
+  });
+
+  app.get<{ Querystring: { domain?: string; number?: string; limit?: string } }>('/api/v1/agents', async (req, reply) => {
+    const { domain, number } = req.query;
+    if (!domain && !number) return reply.code(400).send({ error: 'bad_request', detail: 'search by ?domain= or ?number= (E.164, e.g. +919840012345)' });
+    if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +919840012345' });
+    const limit = Math.min(Math.max(Number(req.query.limit ?? 20) || 20, 1), 100);
+    const cards = await o.store.findCards({ domain: domain?.toLowerCase(), number, limit });
+    return { agents: cards.map(publicAgent) };
+  });
+
+  // ---- Intents and verify codes ------------------------------------------------------------------------------------
+  app.post('/api/v1/intents', async (req, reply) => {
+    if (!writeLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const jws = jwsOf(req.body);
+    if (!jws) return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<signed intent>" }' });
+    let iss: string;
+    try { iss = decode<IntentPayload>(jws).payload.iss; } catch (e) { return reply.code(400).send({ error: 'malformed', detail: (e as Error).message }); }
+    const card = await o.store.getCard(iss);
+    if (!card) return reply.code(404).send({ error: 'unknown_agent', detail: `register the Agent Card for ${iss} first (POST /api/v1/cards)` });
+    if (card.revoked) return reply.code(403).send({ error: 'revoked', detail: 'this agent card is revoked' });
+    if (!issuerLimit(iss)) return reply.code(429).send({ error: 'too_many_requests' });
+    const v = await tryVerify(jws, { resolveKey: keysFor(), expectTyp: 'avow-intent+jwt', now: now(), isRevoked });
+    if (!v.ok) return reply.code(v.code === 'revoked' ? 403 : 401).send({ error: v.code, detail: v.reason });
+    const p = v.payload as IntentPayload;
+    const cp = card.payload as CardPayload;
+    if (!cp.purposes.includes(p.purpose)) return reply.code(403).send({ error: 'purpose_not_allowed', detail: `the card allows: ${cp.purposes.join(', ')}` });
+    if (p.exp - now() > MAX_INTENT_SECONDS) return reply.code(400).send({ error: 'too_long', detail: 'an intent registered for a verify code may last at most 7 days' });
+    // The person's number or address is never stored: only a salted hash, plus a masked hint for phone numbers.
+    const to = p.to as { type: string; value?: string; hash?: string };
+    const stored = {
+      ...p,
+      to: { type: to.type, hash: to.hash ?? (to.value ? salted(`${to.type}:${to.value}`) : null), hint: to.type === 'tel' || to.type === 'whatsapp' ? (to.value ? maskNumber(to.value) : null) : null },
+    };
+    const existing = await o.store.getIntentByJti(p.jti);
+    if (existing) return { code: existing.code, spoken: spacedCode(existing.code), verify_url: `${o.publicUrl}/v/${existing.code}`, expires_at: existing.expiresAt };
+    for (let i = 0; i < 8; i++) {
+      const code = newCode();
+      // The signed intent is not kept: it contains the person's number. Its verified payload (number hashed) is enough.
+      if (await o.store.putIntent({ code, jti: p.jti, iss, jws: '', payload: stored, expiresAt: p.exp, createdAt: now() })) {
+        return reply.code(201).send({ code, spoken: spacedCode(code), verify_url: `${o.publicUrl}/v/${code}`, expires_at: p.exp });
+      }
+    }
+    return reply.code(503).send({ error: 'no_code', detail: 'could not allocate a verify code, try again' });
+  });
+
+  app.get<{ Params: { code: string } }>('/api/v1/verify/code/:code', async (req, reply) => {
+    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const code = req.params.code.replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) return reply.code(400).send({ error: 'bad_code', detail: 'a verify code has 6 digits' });
+    const intent = await o.store.getIntentByCode(code, now());
+    if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
+    const card = await o.store.getCard(intent.iss);
+    const p = intent.payload as IntentPayload & { to: { type: string; hint: string | null } };
+    const revoked = (await o.store.isRevoked(intent.jti)) ?? (card ? await o.store.isRevoked((card.payload as CardPayload).jti) : null);
+    const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
+    return {
+      status,
+      message: status === 'valid' ? 'This code was registered by the AI agent below for this contact.'
+        : status === 'expired' ? 'This code was genuine but has expired.' : 'This agent or contact has been revoked by its operator. Do not continue.',
+      agent: card ? publicAgent(card) : null,
+      intent: {
+        purpose: p.purpose, purpose_text: p.purpose_text ?? null, display: p.display ?? null, basis: p.basis ?? null, channel: p.channel ?? null,
+        on_behalf_of: p.on_behalf_of ?? null, to_hint: p.to?.hint ?? null, issued_at: p.iat, expires_at: p.exp,
+      },
+      reports: card ? await o.store.countReports(card.id) : 0,
+    };
+  });
+
+  /** Explains any Avow object: valid or not, who signed it, what it says. */
+  app.post('/api/v1/verify', async (req, reply) => {
+    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const jws = jwsOf(req.body);
+    if (!jws) return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<any avow object>" }' });
+    let decoded: ReturnType<typeof decode>;
+    try { decoded = decode(jws); } catch (e) { return reply.code(400).send({ valid: false, error: 'malformed', detail: (e as Error).message }); }
+    const v = await tryVerify(jws, { resolveKey: keysFor(), now: now(), isRevoked });
+    const signer = await o.store.getCard((decoded.payload as { iss: string }).iss);
+    return {
+      valid: v.ok, ...(v.ok ? {} : { error: v.code, detail: v.reason }),
+      typ: decoded.header.typ, issuer: (decoded.payload as { iss: string }).iss,
+      signer: signer ? publicAgent(signer) : null,
+      payload: decoded.payload,
+    };
+  });
+
+  // ---- Revocations, log heads, reports ------------------------------------------------------------------------------
+  /** Pulls an operator's revocation list from its own domain: publishing it there is the proof of authority. */
+  app.post('/api/v1/revocations/sync', async (req, reply) => {
+    if (!writeLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const domain = String((req.body as { domain?: unknown } | null)?.domain ?? '').toLowerCase().trim();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return reply.code(400).send({ error: 'bad_domain' });
+    if (!o.fetchRevocations) return reply.code(501).send({ error: 'not_configured' });
+    let list: { jti: string; at?: number; reason?: string }[];
+    try { list = await o.fetchRevocations(domain); } catch (e) { return reply.code(502).send({ error: 'fetch_failed', detail: (e as Error).message }); }
+    let cards = 0;
+    for (const r of list.slice(0, 10_000)) {
+      if (typeof r?.jti !== 'string') continue;
+      await o.store.revoke({ jti: r.jti, iss: `avow:${domain}`, at: r.at ?? now(), reason: r.reason ?? null });
+      for (const c of await o.store.findCards({ domain, limit: 1000 })) if ((c.payload as CardPayload).jti === r.jti) { await o.store.setCardRevoked(c.id, true); cards++; }
+    }
+    return { domain, revoked: list.length, cards_revoked: cards };
+  });
+
+  app.post('/api/v1/log-heads', async (req, reply) => {
+    if (!writeLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const jws = jwsOf(req.body);
+    if (!jws) return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<latest receipt of the log>" }' });
+    const v = await tryVerify(jws, { resolveKey: keysFor(), expectTyp: 'avow-receipt+jwt', now: now() });
+    if (!v.ok) return reply.code(401).send({ error: v.code, detail: v.reason });
+    const r = v.payload as ReceiptPayload;
+    if (r.log !== r.iss) return reply.code(403).send({ error: 'not_log_owner', detail: 'a log head must be signed by the log owner' });
+    const h = { log: r.log, seq: r.seq, hash: await hash(jws), at: now() };
+    const saved = await o.store.putLogHead(h);
+    if (!saved.ok) return reply.code(409).send({ error: 'stale', detail: saved.reason });
+    return reply.code(201).send(h);
+  });
+
+  app.get<{ Querystring: { log?: string } }>('/api/v1/log-heads', async (req, reply) => {
+    if (!req.query.log) return reply.code(400).send({ error: 'bad_request', detail: '?log=<avow id>' });
+    const h = await o.store.getLogHead(req.query.log);
+    return h ?? reply.code(404).send({ error: 'not_found' });
+  });
+
+  /** Checks a set of receipts against the published head: proves nothing was removed or rewritten. */
+  app.post('/api/v1/receipts/check', async (req, reply) => {
+    const receipts = (req.body as { receipts?: unknown } | null)?.receipts;
+    if (!Array.isArray(receipts) || !receipts.length || receipts.length > 1000 || receipts.some((r) => typeof r !== 'string')) return reply.code(400).send({ error: 'bad_request', detail: 'send { "receipts": ["<jws>", ...] } (oldest first, at most 1000)' });
+    const chain = await verifyReceiptChain(receipts as string[], { resolveKey: keysFor(), now: now() });
+    const log = (decode<ReceiptPayload>(receipts[0] as string).payload).log;
+    const head = await o.store.getLogHead(log);
+    return { ...chain, published_head: head, matches_published_head: Boolean(head && chain.ok && (chain as { head?: string }).head === head.hash) };
+  });
+
+  app.post('/api/v1/reports', async (req, reply) => {
+    if (!reportLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const b = (req.body ?? {}) as { target?: unknown; reason?: unknown; detail?: unknown };
+    const target = typeof b.target === 'string' ? b.target.trim().slice(0, 200) : '';
+    const reason = String(b.reason ?? '');
+    if (!target) return reply.code(400).send({ error: 'bad_request', detail: 'target: an agent ID or a verify code' });
+    if (!(REPORT_REASONS as readonly string[]).includes(reason)) return reply.code(400).send({ error: 'bad_reason', detail: `one of: ${REPORT_REASONS.join(', ')}` });
+    let agentId = target;
+    if (/^\d{6}$/.test(target.replace(/\s/g, ''))) {
+      const i = await o.store.getIntentByCode(target.replace(/\s/g, ''), now());
+      if (!i) return reply.code(404).send({ error: 'unknown_code' });
+      agentId = i.iss;
+    } else if (!(await o.store.getCard(target))) return reply.code(404).send({ error: 'unknown_agent' });
+    await o.store.addReport({ target: agentId, reason, detail: typeof b.detail === 'string' ? b.detail.slice(0, 1000) : null, at: now(), ipHash: ipOf(req) });
+    return reply.code(201).send({ ok: true, message: 'Thank you. The report is recorded and shown on this agent\'s page.' });
+  });
+
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found' }));
+  return app;
+}

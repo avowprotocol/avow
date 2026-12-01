@@ -1,0 +1,72 @@
+[
+  {
+    "region": "EU",
+    "name": "EU AI Act Article 50(1) and 50(5): AI interaction transparency",
+    "text": "Providers must ensure AI systems intended to interact directly with natural persons are designed so those persons are informed they are interacting with an AI system, unless obvious from the context; the information must be given clearly at the latest at the time of the first interaction. Article 50 applies from 2 August 2026; only the Article 50(2) marking duty has a transition (to 2 December 2026) for generative systems already on the market. The Commission's July 2026 guidelines say AI agents should disclose both their artificial nature and on whose behalf they act, and read the 'obvious' exception narrowly. Fines can reach EUR 15 million or 3% of worldwide annual turnover.",
+    "url": "https://artificialintelligenceact.eu/article/50/",
+    "secondary_url": "https://www.dlapiper.com/en/insights/publications/2026/08/the-eus-new-guidelines-on-ai-transparency"
+  },
+  {
+    "region": "US",
+    "name": "FCC Declaratory Ruling on AI-generated voices under the TCPA (CG Docket No. 23-362, FCC 24-17)",
+    "text": "Adopted 2 February 2024 and released 8 February 2024, the unanimous ruling confirms that calls made with AI-generated voices use an 'artificial' voice under the Telephone Consumer Protection Act, so they need the called party's prior express consent unless an exemption applies, and state attorneys general can use the TCPA against such calls. The FCC described it as clarifying existing rules, effective immediately. It followed the January 2024 New Hampshire robocalls that imitated President Biden's voice.",
+    "url": "https://www.fcc.gov/document/fcc-makes-ai-generated-voices-robocalls-illegal",
+    "secondary_url": "https://www.cooley.com/news/insight/2024/2024-02-15-fcc-ai-generated-robocalls-illegal-under-the-tcpa"
+  },
+  {
+    "region": "India",
+    "name": "Digital Personal Data Protection Act 2023 and DPDP Rules 2025",
+    "text": "Parliament enacted the DPDP Act on 11 August 2023. The Government notified the DPDP Rules 2025 on 14 November 2025 (gazette notifications are dated 13 November 2025), with an 18-month phased compliance period. Data Protection Board provisions applied immediately. Law firms report consent-manager rules from about 13 November 2026 and most other obligations (notice, consent, breach notification) from about 13 May 2027. Fiduciaries must issue a separate, plain consent notice and inform affected people of a breach without delay.",
+    "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf",
+    "source": "PIB backgrounder, 17 November 2025",
+    "uncertain": "Exact phase dates (12 vs 13 Nov 2026; 12 vs 13 May 2027) come from law-firm summaries, not the gazette text."
+  },
+  {
+    "region": "Singapore",
+    "name": "Model AI Governance Framework for Agentic AI",
+    "text": "Verified: announced by Minister Josephine Teo at the World Economic Forum in Davos on 22 January 2026 and developed by IMDA. It covers four dimensions: assessing and bounding risks upfront (including limiting agents' autonomy and access to tools and data), meaningful human accountability with approval checkpoints, technical controls across the agent lifecycle, and end-user responsibility. IMDA calls it a living document.",
+    "url": "https://www.mddi.gov.sg/newsroom/singapore-launches-new-model-ai-governance-framework-for-agentic-ai--/",
+    "source": "Ministry of Digital Development and Information, 22 January 2026",
+    "uncertain": ""
+  },
+  {
+    "region": "EU",
+    "name": "AI Act transparency (Art. 50) and Digital Omnibus on AI",
+    "text": "Article 50 transparency duties (telling people they are interacting with AI, labelling deepfakes) apply from 2 August 2026. The Digital Omnibus on AI (Regulation (EU) 2026/1744, published 24 July 2026, in force 27 July 2026) moved Annex III high-risk obligations (including education and employment) to 2 December 2027 and Annex I to 2 August 2028.",
+    "url": "https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act",
+    "source": "White & Case, July 2026",
+    "uncertain": "Taken from law-firm summaries; Official Journal text not read directly."
+  },
+  {
+    "region": "Brazil",
+    "name": "Anatel 0303 prefix and Origem Verificada",
+    "text": "Anatel required the 0303 prefix for active telemarketing from 2022. On 13 August 2025 it made 0303 optional and required companies making more than 500,000 calls a month to adopt call authentication, through 'Origem Verificada', which shows the caller's name, logo and reason for the call. Reports say large callers had to display the verification seal from 17 November 2025, and Resolution 777 (April 2025) requires all calls to be authenticated from October 2028.",
+    "url": "https://exame.com/brasil/anatel-deixa-de-exigir-uso-do-prefixo-0303-em-ligacoes-de-telemarketing/",
+    "source": "Exame, 13 August 2025",
+    "uncertain": "The 17 Nov 2025 seal date and the Oct 2028 full-authentication date come from Brazilian trade press (Teletime, MobileTime) seen in search results, not Anatel's own site."
+  },
+  {
+    "region": "Brazil",
+    "name": "LGPD (Law 13.709/2018), Article 20",
+    "text": "Article 20 gives people the right to request review of decisions taken solely by automated processing that affect their interests. Unlike the GDPR, it does not require that the review be done by a human. The ANPD may audit for discriminatory aspects where trade secrets are claimed.",
+    "url": "https://www.ibanet.org/Brazilian-legal-framework-on-automated-decision-making",
+    "source": "International Bar Association",
+    "uncertain": ""
+  },
+  {
+    "region": "UAE",
+    "name": "Telemarketing regulation (Cabinet Resolutions 56 and 57 of 2024)",
+    "text": "Published 28 June 2024 and in force 27 August 2024. Marketing calls are allowed only between 9:00 am and 6:00 pm, and the rules apply to all UAE companies, including free-zone companies. TDRA handles complaints and can impose fines. One law firm reports a first-violation fine of AED 50,000 for calling numbers on the do-not-call register.",
+    "url": "https://www.clydeco.com/en/insights/2024/07/uae-tightens-telemarketing-regulations-what-you-ne",
+    "source": "Clyde & Co, July 2024 (dates also per Morgan Lewis)",
+    "uncertain": "Exact fine amounts not verified against the official Resolution 57 text. UAE PDPL (Federal Decree-Law 45/2021) was not researched."
+  },
+  {
+    "region": "US",
+    "name": "FCC AI-voice ruling and proposed AI-call disclosure",
+    "text": "FCC Declaratory Ruling FCC 24-17 (adopted 2 February 2024): AI-generated voices are 'artificial' voices under the TCPA, so such calls need prior express consent absent an emergency or exemption. An August 2024 NPRM proposes defining AI-generated calls and requiring disclosure at the start of each call.",
+    "url": "https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf",
+    "source": "FCC, February 2024",
+    "uncertain": "Final status of the 2024 NPRM not confirmed."
+  }
+]

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+*.pem
+*.key
+keys/
+!conformance/keys/
+.DS_Store
+coverage/
+deploy/registry-key.json
+deploy/*.private.jwk.json
+*.private.jwk.json
+!conformance/keys/*

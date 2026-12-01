@@ -1,0 +1,34 @@
+# Avow public platform: website + registry + Postgres behind Caddy (automatic HTTPS).
+# On the server:  cp .env.example .env  (fill it in)  &&  docker compose up -d --build
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../apps/website/dist:/srv/website:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [registry]
+  registry:
+    build: { context: .., dockerfile: apps/registry/Dockerfile }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://avow:${POSTGRES_PASSWORD}@db:5432/avow
+      REGISTRY_KEY_FILE: /run/secrets/registry_key
+    secrets: [registry_key]
+    depends_on: [db]
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: avow
+      POSTGRES_DB: avow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+secrets:
+  registry_key:
+    file: ./registry-key.json
+volumes: { pgdata: {}, caddy_data: {}, caddy_config: {} }

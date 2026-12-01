@@ -1,0 +1,16 @@
+# TEST ONLY keys
+
+**These private keys are public. Never use them for anything real.**
+
+They sign the conformance vectors in `../vectors/`. Each `*.private.jwk.json` has a `_comment` member saying so; ignore that member when importing the key.
+
+| Key | Signs as | Public key published in |
+|---|---|---|
+| `operator` | `avow:voiceops.example:org:voiceops` | `jwks/voiceops.example.json` |
+| `principal` | `avow:clinic.example:org:clinic` | `jwks/clinic.example.json` |
+| `rogue` | `avow:rogue.example:org:rogue` | `jwks/rogue.example.json` |
+| `mira` | `avow:voiceops.example:agent:mira` | Mira's Agent Card only |
+| `scheduler` | `avow:voiceops.example:agent:scheduler` | Scheduler's Agent Card only |
+| `attacker` | (claims to be Mira) | nowhere |
+
+`jwks/<domain>.json` is exactly what `https://<domain>/.well-known/avow/jwks.json` would serve.

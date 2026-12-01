@@ -1,0 +1,29 @@
+{
+  "name": "@avowprotocol/registry",
+  "version": "0.1.0",
+  "description": "Avow registry and verify service: agent lookup, verify codes, revocations, receipt log heads, reports.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "dev": "tsc -p tsconfig.json && node dist/main.js",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@avowprotocol/sdk": "^0.1.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,8 @@
+# The conformance vectors are signed example tokens made with the TEST ONLY keys in conformance/keys.
+# They are published on purpose so other implementations can test against them; they are not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Avow conformance test vectors and test keys"
+paths = ['''conformance/vectors/.*\.json''', '''conformance/keys/.*''']

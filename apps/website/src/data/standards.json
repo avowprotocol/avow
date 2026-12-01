@@ -1,0 +1,67 @@
+[
+  {
+    "name": "MCP (Model Context Protocol)",
+    "text": "Open protocol for connecting AI applications to tools and data; its 2025-06-18 authorization spec is based on OAuth 2.1, and Anthropic donated it to the Linux Foundation's Agentic AI Foundation on 9 December 2025.",
+    "url": "https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization"
+  },
+  {
+    "name": "A2A (Agent2Agent)",
+    "text": "Agent-to-agent communication protocol contributed by Google and hosted by the Linux Foundation since 23 June 2025; version 1.0 added Signed Agent Cards, and more than 150 organisations supported it by April 2026.",
+    "url": "https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year"
+  },
+  {
+    "name": "Google AP2 (Agent Payments Protocol)",
+    "text": "Open protocol announced 16 September 2025 for agent-led payments, using signed Intent, Cart and Payment mandates as verifiable records of what the user authorised; it extends A2A and was later contributed to the FIDO Alliance.",
+    "url": "https://cloud.google.com/blog/products/ai-machine-learning/announcing-agents-to-payments-ap2-protocol"
+  },
+  {
+    "name": "Visa Trusted Agent Protocol",
+    "text": "Framework announced 14 October 2025 that lets approved AI shopping agents identify themselves to merchants; its agent signature is based on RFC 9421 HTTP Message Signatures and aligned with Web Bot Auth.",
+    "url": "https://corporate.visa.com/en/sites/visa-perspectives/newsroom/visa-unveils-trusted-agent-protocol-for-ai-commerce.html"
+  },
+  {
+    "name": "FIDO Alliance agentic authentication",
+    "text": "On 28 April 2026 the FIDO Alliance formed an Agentic Authentication Technical Working Group (secure, phishing-resistant delegation of actions to AI agents) and a Payments Technical Working Group starting from Google's AP2 and Mastercard's Verifiable Intent.",
+    "url": "https://fidoalliance.org/fido-alliance-to-develop-standards-for-trusted-ai-agent-interactions/"
+  },
+  {
+    "name": "GSMA Open Verifiable Calling (OVC)",
+    "text": "GSMA Foundry project (launch release listed around 27 November 2025, later a GSMA programme called Open Verifiable Communications) that uses verifiable credentials to attest who is calling, which organisation they represent and which numbers they may use.",
+    "url": "https://www.gsma.com/get-involved/gsma-foundry/general/gsma-foundry-launches-open-verifiable-calling-project-building-on-proven-live-deployments-to-restore-trust-in-global-voice-communications/"
+  },
+  {
+    "name": "Verifiable Voice Protocol (VVP)",
+    "text": "Individual IETF Internet-Draft (draft-hardman-verifiable-voice-protocol, revision -08 in October 2026) that uses STIR to bind cryptographic evidence, based on Trust over IP ACDC and dossier specifications, to a SIP INVITE to authenticate and authorise callers.",
+    "url": "https://datatracker.ietf.org/doc/draft-hardman-verifiable-voice-protocol/"
+  },
+  {
+    "name": "STIR/SHAKEN",
+    "text": "Caller ID authentication framework the FCC required under the TRACED Act; it lets carriers verify that the caller ID on a call matches the caller's real number, with the largest US providers required to use it in IP networks by 30 June 2021.",
+    "url": "https://www.fcc.gov/node/244752"
+  },
+  {
+    "name": "IETF agent identity drafts",
+    "text": "draft-klrc-aiagent-auth ('AI Agent Authentication and Authorization') profiled WIMSE workload identity and OAuth 2.0 for AI agents and has been succeeded by the WIMSE working-group draft draft-ietf-wimse-aims (September 2026); both are work in progress.",
+    "url": "https://datatracker.ietf.org/doc/draft-klrc-aiagent-auth/"
+  },
+  {
+    "name": "IETF Web Bot Auth",
+    "text": "Working-group Internet-Draft draft-ietf-webbotauth-httpsig-protocol describes how automated clients sign outbound HTTP requests with HTTP Message Signatures so servers can verify them; still a draft.",
+    "url": "https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/"
+  },
+  {
+    "name": "W3C Verifiable Credentials 2.0",
+    "text": "Family of seven W3C Recommendations, including the Verifiable Credentials Data Model v2.0, published 15 May 2025 for expressing cryptographically verifiable digital credentials.",
+    "url": "https://www.w3.org/press-releases/2025/verifiable-credentials-2-0/"
+  },
+  {
+    "name": "W3C Decentralized Identifiers (DIDs) v1.0",
+    "text": "W3C Recommendation of 19 July 2022 defining decentralized identifiers and DID documents.",
+    "url": "https://www.w3.org/TR/2022/REC-did-core-20220719/"
+  },
+  {
+    "name": "RFC 9421 HTTP Message Signatures",
+    "text": "IETF Proposed Standard (February 2024) for signing selected parts of an HTTP message, defining the Signature-Input and Signature fields and the Accept-Signature negotiation field.",
+    "url": "https://www.rfc-editor.org/rfc/rfc9421"
+  }
+]

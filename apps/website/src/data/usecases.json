@@ -1,0 +1,1577 @@
+[
+  {
+    "id": "bank-impersonation-and-kyc-calls",
+    "title": "Bank calls you can verify, not just trust",
+    "sector": "Finance",
+    "directions": [
+      "human-agent",
+      "agent-agent"
+    ],
+    "regions": [
+      "Global",
+      "Hong Kong",
+      "UK",
+      "US",
+      "India"
+    ],
+    "problem": "Criminals use cloned voices and deepfake video to pose as bank staff, executives or customers. In early 2024 an employee in Hong Kong made 15 transfers totalling HK$200 million after a video call in which the other participants were deepfakes of colleagues. US regulators report a rise in suspicious-activity reports involving deepfake media since 2023. Customers often have no reliable way to tell a real bank call from a fake one.",
+    "facts": [
+      {
+        "text": "An employee of engineering firm Arup's Hong Kong office made 15 transfers totalling HK$200 million (about US$25 million) after a video conference in which the 'CFO' and other participants were deepfakes; the company confirmed fake voices and images were used.",
+        "url": "https://scmp.com/news/hong-kong/law-and-crime/article/3263151/uk-multinational-arup-confirmed-victim-hk200-million-deepfake-scam-used-digital-version-cfo-dupe",
+        "source": "South China Morning Post, May 2024"
+      },
+      {
+        "text": "FinCEN alert FIN-2024-Alert004 says that since 2023 it has seen a substantial increase in suspicious activity reporting describing the use of deepfake media in fraud schemes against financial institutions and their customers.",
+        "url": "https://fincen.gov/news/news-releases/fincen-issues-alert-fraud-schemes-involving-deepfake-media-targeting-financial",
+        "source": "US FinCEN, 13 November 2024"
+      },
+      {
+        "text": "A journalist used an AI-generated copy of his own voice to pass a UK bank's phone Voice ID check and reach his balance and recent transactions.",
+        "url": "https://www.vice.com/en/article/dy7axa/how-i-broke-into-a-bank-account-with-an-ai-generated-voice",
+        "source": "Vice/Motherboard, February 2023"
+      },
+      {
+        "text": "UK authorised push payment (APP) fraud losses were £576.4 million in 2025, up 19% on 2024; banks reimbursed £354.3 million (about 61%) to victims.",
+        "url": "https://www.ukfinance.org.uk/news-and-insight/press-release/fraud-report-2026-press-release",
+        "source": "UK Finance Annual Fraud Report 2026, June 2026"
+      },
+      {
+        "text": "Telecoms (phone calls) were the starting point for 17% of UK APP fraud cases in 2025 but 28% of losses by value.",
+        "url": "https://www.insurancebusinessmag.com/uk/news/breaking-news/uk-fraud-losses-hit-1-28-billion-as-scam-calls-rise-587641.aspx",
+        "source": "Insurance Business UK, reporting UK Finance data, 2026"
+      },
+      {
+        "text": "The RBI directed regulated entities to use only the 1600xx number series for transactional and service calls to customers, and the 140xx series for promotional calls, to prevent financial frauds perpetrated using voice calls and SMS.",
+        "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12770&Mode=0",
+        "source": "Reserve Bank of India circular RBI/2024-25/105, 17 January 2025"
+      },
+      {
+        "text": "TRAI set phased deadlines for financial entities to move service and transactional calls to the 1600 series: commercial banks by 1 January 2026, large NBFCs, payments banks and small finance banks by 1 February 2026, and remaining NBFCs, co-operative banks and RRBs by 1 March 2026. About 485 entities had already taken over 2,800 numbers.",
+        "url": "https://www.angelone.in/news/market-updates/trai-sets-deadlines-for-bfsi-firms-transition-to-1600-calling-series-for-service-transactional-calls",
+        "source": "Angel One, reporting TRAI direction of 19 November 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The bank's operator publishes an Agent Card for its voice agent with ai: true, the bank as principal, every calling number in channels, and allowed purposes such as verification and payment_reminder; a registry can mark the card L3 (regulated) after checking the banking licence.",
+      "Before dialling, the agent signs an Intent (purpose verification, basis contract, basis_ref to the account relationship, a ref idempotency key) and publishes it to a registry, receiving a 6-digit verify code.",
+      "On the call the agent says it is an AI and who it works for, and gives the code; the customer can check it at avowprotocol.dev/v without an account. A call from a number not listed in the card is treated as unverified.",
+      "The Grant for the agent has no payment.* scopes, or lists them in confirm, so any money movement needs an explicit 'yes' in the same interaction, recorded in a Receipt.",
+      "Every action promised or done on the call (for example 'card blocked', 'callback booked') is written as a hash-chained Receipt referencing recording and transcript hashes, so disputes can be checked later."
+    ],
+    "regulation_notes": [
+      {
+        "region": "UK",
+        "text": "Since 7 October 2024 UK payment providers must reimburse APP scam victims on Faster Payments up to £85,000 per claim, which the PSR says covers over 99% of claims.",
+        "url": "https://www.psr.org.uk/ps24-7-app-scams-reimbursement-confirming-max-level/"
+      },
+      {
+        "region": "India",
+        "text": "RBI circular of 17 January 2025 requires 1600xx numbers for transactional/service calls and 140xx for promotional calls, with no promotional content mixed into transactional calls.",
+        "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12770&Mode=0"
+      },
+      {
+        "region": "US",
+        "text": "FinCEN asks institutions to reference 'FIN-2024-DEEPFAKEFRAUD' in suspicious activity reports involving deepfake media.",
+        "url": "https://www.fincen.gov/sites/default/files/shared/FinCEN-Alert-DeepFakes-Alert508FINAL.pdf"
+      }
+    ],
+    "uncertain": "Whether the voice-ID weaknesses shown in 2023 tests still exist at the banks tested is not known. Avow covers the application layer; it does not stop a criminal from calling without Avow, so it only helps when customers learn to expect a verify code (see spec downgrade rule §13). The deadline in the RBI circular itself (some reports say 31 March 2025) was not confirmed from the primary text."
+  },
+  {
+    "id": "election-robocall-deepfakes",
+    "title": "Political calls and voice deepfakes in elections",
+    "sector": "Elections",
+    "directions": [
+      "human-agent"
+    ],
+    "regions": [
+      "US",
+      "India",
+      "EU"
+    ],
+    "problem": "In January 2024 an AI-generated voice resembling President Biden was robocalled to New Hampshire voters before the primary, telling them not to vote. Regulators responded with fines and a ruling that AI voices are 'artificial' under US robocall law, but voters still have no simple way to check who is really behind a political call or message. Election authorities elsewhere now require labelling of AI-generated campaign content.",
+    "facts": [
+      {
+        "text": "The FCC's declaratory ruling (adopted 2 Feb 2024, released 8 Feb 2024) confirmed that the TCPA's restrictions on 'artificial or prerecorded voice' cover AI technologies that generate human voices, so such calls need prior express consent absent an emergency purpose or exemption.",
+        "url": "https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf",
+        "source": "FCC Declaratory Ruling FCC 24-17, February 2024"
+      },
+      {
+        "text": "Lingo Telecom, the carrier that transmitted the fake Biden robocalls, agreed to a $1 million settlement with the FCC and to stricter caller ID authentication and customer verification; the FCC had initially sought $2 million.",
+        "url": "https://www.wbur.org/news/2024/08/22/biden-robocalls-new-hampshire-lingo-telecom-settlement",
+        "source": "WBUR / Associated Press, 22 August 2024"
+      },
+      {
+        "text": "The FCC proposed a $6 million fine against political consultant Steve Kramer, who arranged the calls.",
+        "url": "https://www.nhpr.org/nh-news/2024-09-26/alleged-coordinator-of-biden-robocall-slapped-with-6m-fine",
+        "source": "New Hampshire Public Radio, 26 September 2024"
+      },
+      {
+        "text": "A New Hampshire jury acquitted Kramer in June 2025 of voter suppression and impersonating a candidate; he told the AP he would not pay the FCC fine.",
+        "url": "https://www.wbur.org/news/2025/06/16/biden-ai-robocall-new-hampshire-steven-kramer-not-guilty",
+        "source": "WBUR / AP, June 2025"
+      },
+      {
+        "text": "In August 2024 the FCC proposed rules defining 'AI-generated calls' and requiring callers to disclose AI use at the start of each call and in consent requests (published in the Federal Register on 10 September 2024).",
+        "url": "https://www.federalregister.gov/documents/2024/09/10/2024-19028/implications-of-artificial-intelligence-technologies-on-protecting-consumers-from-unwanted-robocalls",
+        "source": "Federal Register, 10 September 2024"
+      },
+      {
+        "text": "During India's 2024 Lok Sabha elections, actors Aamir Khan and Ranveer Singh filed police complaints over AI-manipulated videos that falsely showed them making political statements.",
+        "url": "https://www.thenewsminute.com/news/ranveer-singh-files-fir-over-deepfake-video-where-he-is-seen-criticising-pm-modi",
+        "source": "The News Minute, April 2024"
+      },
+      {
+        "text": "Ahead of the 2025 Bihar Assembly polls, the Election Commission of India required parties to label synthetic or AI-altered campaign content, take down flagged content within 3 hours and keep records of AI-generated material.",
+        "url": "https://www.tribuneindia.com/news/india/no-ai-tricks-this-election-ec-warns-bihar-parties-ahead-of-polls",
+        "source": "The Tribune, October 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Accountability"
+    ],
+    "flow": [
+      "A campaign or civic organisation that uses AI calling publishes an Agent Card with ai: true, its domain-rooted identity, and every number the agent may call from.",
+      "Each call carries a signed Intent naming on_behalf_of (the campaign or organisation), the basis (e.g. consent with a basis_ref) and a human-readable display line; a 6-digit verify code is read out for checking at avowprotocol.dev/v.",
+      "Where SIP is available, the platform adds Avow-Intent to the INVITE alongside STIR/SHAKEN, which covers only the network layer.",
+      "Calls are logged as hash-chained Receipts and the operator publishes log heads to a registry, so investigators can later see who sent what, and when.",
+      "A voter who receives a call with no verifiable Avow intent can treat it as unverified; Avow cannot stop a bad actor who does not use it."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "FCC Declaratory Ruling FCC 24-17: AI-generated voices are 'artificial' under the TCPA (adopted 2 Feb 2024). FCC NPRM FCC 24-84 (Aug 2024) proposes AI-call disclosure; final status not confirmed.",
+        "url": "https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf"
+      },
+      {
+        "region": "India",
+        "text": "ECI advisory of 16 January 2025 on labelling synthetic/AI-generated content, followed by a Bihar-specific advisory (October 2025) with a 3-hour takedown requirement.",
+        "url": "https://www.deccanherald.com/elections/bihar/bihar-assembly-elections-2025-dont-misuse-ai-based-tools-in-poll-campaigning-election-commission-to-parties-3757797"
+      },
+      {
+        "region": "EU",
+        "text": "EU AI Act Article 50 transparency obligations, including disclosure of deepfakes and of AI-generated text on matters of public interest, apply from 2 August 2026.",
+        "url": "https://www.reedsmith.com/our-insights/blogs/technology-law-dispatch/102nfi5/eu-ai-act-next-level-applies-as-of-2-august-2026/"
+      }
+    ],
+    "uncertain": "Avow 0.1 has no dedicated political-campaign purpose code; 'notification' or 'survey' would be used, or a new code proposed through governance. I could not confirm whether the FCC finalised the 2024 AI-call disclosure NPRM or whether Kramer's $6M forfeiture was collected. The FCC's own press release on the $6M fine returned 403."
+  },
+  {
+    "id": "family-voice-clone-scams",
+    "title": "Family emergency and voice-clone scams",
+    "sector": "Consumer",
+    "directions": [
+      "human-agent"
+    ],
+    "regions": [
+      "US",
+      "Global"
+    ],
+    "problem": "Scammers use short voice clips, often taken from content posted online, to clone a relative's voice and call family members with a fake emergency. US regulators have warned about this, run a challenge to find defences, and confirmed that AI-voice calls fall under robocall law. A person cannot verify a familiar-sounding voice by ear.",
+    "facts": [
+      {
+        "text": "The FTC warns that scammers use voice cloning to make family-emergency requests for money or information more believable.",
+        "url": "https://consumer.ftc.gov/scams/family-emergency-scams",
+        "source": "FTC Consumer Advice"
+      },
+      {
+        "text": "The FTC's 2023 consumer alert describes a panicked call that sounds like a grandson in trouble, created by voice cloning; it advises not trusting the voice and calling the person back on a known number.",
+        "url": "https://www.npr.org/2023/03/22/1165448073/that-panicky-call-from-a-relative-it-could-be-a-thief-using-a-voice-clone-ftc-warns",
+        "source": "NPR, 22 March 2023"
+      },
+      {
+        "text": "On 8 April 2024 the FTC announced four winners of its Voice Cloning Challenge, aimed at protecting consumers from misuse of AI-enabled voice cloning for fraud and other harms.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2024/04/ftc-announces-winners-voice-cloning-challenge",
+        "source": "FTC press release, 8 April 2024"
+      },
+      {
+        "text": "The FCC's February 2024 ruling notes that voice cloning can convince a called party that a trusted person, such as a family member, wants or needs them to act.",
+        "url": "https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf",
+        "source": "FCC Declaratory Ruling FCC 24-17, February 2024"
+      },
+      {
+        "text": "The FBI warned in May 2025 of text and AI-generated voice messages claiming to come from senior US officials; a December 2025 update said AI voices can sound nearly identical to a known contact.",
+        "url": "https://www.ic3.gov/PSA/2025/PSA250515",
+        "source": "FBI IC3 PSA, 15 May 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Security"
+    ],
+    "flow": [
+      "Avow does not authenticate a private person's voice. It helps by making legitimate automated contacts verifiable, so an unverified urgent call stands out more.",
+      "Banks, hospitals and other organisations that use Avow give a verify code checkable at avowprotocol.dev/v; a caller claiming to be from such an organisation without one is treated as unverified (downgrade rule).",
+      "A person who holds their own key (passkey or wallet) MAY have an avow:<domain>:human:<name> ID, so a family app could sign a short-lived Envelope (exp ≤ 300 s, replay-protected) that the relative's app checks.",
+      "A person can issue a narrow Grant to their bank's agent (e.g. a weekly payment cap) and list scopes such as payment.initiate under confirm, so a transfer needs an explicit 'yes' recorded in a Receipt."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "FCC Declaratory Ruling FCC 24-17 (Feb 2024): AI-cloned voice calls are 'artificial voice' calls under the TCPA and need prior express consent.",
+        "url": "https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf"
+      },
+      {
+        "region": "US",
+        "text": "The FTC's 2024 impersonation rule covers government and businesses; a separate supplemental proposal to extend it to impersonation of individuals was open for comment until 30 April 2024.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2024/04/ftc-announces-impersonation-rule-goes-effect-today"
+      }
+    ],
+    "uncertain": "The FTC has said it could not estimate how many reports involve voice cloning; I found no official loss figure specific to voice-clone family scams. Person-to-person signing in Avow 0.1 is allowed (§3.1, §9.4) but consumer app support is not specified, and I could not confirm whether the individual-impersonation extension was finalised."
+  },
+  {
+    "id": "government-service-agents",
+    "title": "Government service agents vs. official-impersonation scams",
+    "sector": "Government",
+    "directions": [
+      "human-agent",
+      "agent-agent"
+    ],
+    "regions": [
+      "US",
+      "UK",
+      "India",
+      "Singapore"
+    ],
+    "problem": "Scammers pose as tax offices, police and regulators by phone, text and WhatsApp, often threatening arrest or demanding urgent payment, and they spoof caller ID. Tax agencies tell people they do not call or text about refunds, so a real government contact has no easy way to prove itself. As agencies add AI assistants and automated outreach, citizens need a simple check that a contact is genuine.",
+    "facts": [
+      {
+        "text": "The FTC's rule on impersonation of government and businesses took effect on 1 April 2024, letting the FTC seek redress and civil penalties; reported losses to government and business impersonation topped $1.1 billion in 2023.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2024/04/ftc-announces-impersonation-rule-goes-effect-today",
+        "source": "FTC press release, 1 April 2024"
+      },
+      {
+        "text": "US consumers reported losing $789 million to government imposter scams in 2024, up $171 million from 2023; total reported fraud losses were more than $12.5 billion.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2025/03/new-ftc-data-show-big-jump-reported-losses-fraud-125-billion-2024",
+        "source": "FTC press release, March 2025"
+      },
+      {
+        "text": "People reported losing $3.5 billion to imposter scams in 2025, according to FTC data released in June 2026.",
+        "url": "https://ftc.gov/news-events/news/press-releases/2026/06/ftc-data-show-people-reported-losing-3-point-5-billion-imposter-scams-2025",
+        "source": "FTC press release, June 2026 (as summarised in search results)"
+      },
+      {
+        "text": "HMRC received more than 135,500 HMRC-related scam reports in 10 months and closed nearly 25,000 fake websites and phone numbers; HMRC says it never contacts people by email, text or phone about a refund.",
+        "url": "https://www.gov.uk/government/news/4800-self-assessment-scams-reported",
+        "source": "HM Revenue & Customs, 17 December 2025"
+      },
+      {
+        "text": "India recorded 123,672 'digital arrest' scam cases with losses of Rs 1,935.51 crore in 2024, up from Rs 339.03 crore in 2023, according to figures given in Parliament.",
+        "url": "https://inc42.com/buzz/indians-lost-inr-1935-cr-to-digital-arrest-scams-in-2024-govt",
+        "source": "Inc42, citing Government reply in Parliament (2025)"
+      },
+      {
+        "text": "Singapore government officials impersonation scams more than doubled to 3,363 cases in 2025 (from 1,504 in 2024) and losses rose 60.5% to about S$242.9 million; phone calls and WhatsApp were the most common contact channels.",
+        "url": "https://www.police.gov.sg/-/media/SPF/Advisories/Scams/Annual-Scam-and-Cybercrime-Brief-2025.pdf",
+        "source": "Singapore Police Force, Annual Scam and Cybercrime Brief 2025"
+      },
+      {
+        "text": "The IRS 2026 'Dirty Dozen' list puts IRS impersonation by email/text and AI-enabled IRS impersonation by phone (robocalls, voice mimicry, spoofed caller ID) at the top.",
+        "url": "https://www.irs.gov/node/157151",
+        "source": "IRS, March 2026 (as summarised in search results)"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "The agency publishes keys at https://<agency domain>/.well-known/avow/jwks.json and an Agent Card for its assistant (ai: true), listing every number and endpoint it uses; a registry can attach a higher assurance level after vetting.",
+      "Each outbound contact carries a signed Intent with purpose 'government_service' (or 'payment_reminder'), basis 'legal_obligation' and a case reference as ref.",
+      "On a call the agent discloses it is an AI acting for the agency and reads a 6-digit verify code; the citizen checks it at avowprotocol.dev/v without an account, and the verify page never shows their full number.",
+      "Contact from a number not on the Card, or later contact without Avow after the agency has used it, is treated as unverified (downgrade rule).",
+      "Actions taken (callback booked, document sent) are written as hash-chained Receipts, giving an auditable record if a citizen disputes a contact."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "FTC Trade Regulation Rule on Impersonation of Government and Businesses (16 CFR Part 461), effective 1 April 2024.",
+        "url": "https://www.govinfo.gov/content/pkg/FR-2024-03-01/html/2024-04335.htm"
+      },
+      {
+        "region": "UK",
+        "text": "HMRC guidance: it will never leave voicemails threatening arrest, ask for personal or financial details by text or email, or contact people about refunds; scam texts go to 60599.",
+        "url": "https://www.gov.uk/government/news/4800-self-assessment-scams-reported"
+      },
+      {
+        "region": "India",
+        "text": "MHA/I4C advise reporting digital arrest frauds to the 1930 helpline; I4C reported blocking more than 83,000 WhatsApp accounts linked to digital arrest frauds.",
+        "url": "https://theprint.in/india/governance/after-465-spike-in-2024-mha-data-shows-digital-arrest-scams-are-on-a-decline-in-india/2857002"
+      },
+      {
+        "region": "Singapore",
+        "text": "Singapore routes government SMS through a single 'gov.sg' Sender ID and runs the ScamShield app and 1799 helpline.",
+        "url": "https://www.police.gov.sg/-/media/SPF/Advisories/Scams/Annual-Scam-and-Cybercrime-Brief-2025.pdf"
+      }
+    ],
+    "uncertain": "India 2024 digital arrest totals differ slightly between reports (Rs 1,918 crore vs Rs 1,935.51 crore); not checked against the Parliament record directly. FTC 2025 imposter figure and IRS 2026 list were taken from search-result summaries, not opened pages."
+  },
+  {
+    "id": "agentic-commerce-payments",
+    "title": "AI agents that shop and pay for people",
+    "sector": "Commerce",
+    "directions": [
+      "human-agent",
+      "agent-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "Global",
+      "US"
+    ],
+    "problem": "Payment systems generally assume a human clicks 'buy' on a trusted screen. When an AI agent buys on someone's behalf, the merchant and the payment network need proof that the user authorised that purchase, that the request reflects the user's intent, and who is accountable if it goes wrong. Card networks and Google have published agent-payment frameworks, and the FIDO Alliance started standards work in 2026.",
+    "facts": [
+      {
+        "text": "Google's Agent Payments Protocol (AP2) addresses authorization, authenticity and accountability using 'Mandates': tamper-proof, cryptographically signed records of the user's instructions (Intent Mandates and Cart Mandates), developed with more than 60 organisations.",
+        "url": "https://cloud.google.com/blog/products/ai-machine-learning/announcing-agents-to-payments-ap2-protocol",
+        "source": "Google Cloud blog, September 2025"
+      },
+      {
+        "text": "Visa's Trusted Agent Protocol lets merchants recognise trusted AI agents and distinguish them from malicious bots, using agent-specific signatures built on the HTTP Message Signature standard and aligned with Web Bot Auth. Visa cited a rise of over 4,700% in AI-driven traffic to US retail websites over the past year.",
+        "url": "https://usa.visa.com/about-visa/newsroom/press-releases.releaseId.21716.html",
+        "source": "Visa press release, 14 October 2025"
+      },
+      {
+        "text": "Mastercard Agent Pay introduced 'Agentic Tokens'; trusted AI agents must be registered and verified before they can pay, and consumers control what the agent may buy.",
+        "url": "https://newsroom.mastercard.com/news/press/2025/april/mastercard-unveils-agent-pay-pioneering-agentic-payments-technology-to-power-commerce-in-the-age-of-ai",
+        "source": "Mastercard press release, 29 April 2025"
+      },
+      {
+        "text": "The FIDO Alliance formed an Agentic Authentication Technical Working Group and a Payments Technical Working Group; the payments work starts from Google's AP2 and Mastercard's Verifiable Intent contributions.",
+        "url": "https://fidoalliance.org/fido-alliance-to-develop-standards-for-trusted-ai-agent-interactions/",
+        "source": "FIDO Alliance, 28 April 2026"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The shopping agent's Agent Card names its operator, ai: true, and max_scopes such as payment.initiate; the merchant's agent or API publishes its own card.",
+      "The person issues a Grant to the agent signed with a key they control (passkey or wallet), for example payment.initiate with limits.max_amount and an expiry; the Grant references the payment mandate via limits.mandate_ref instead of duplicating it.",
+      "For each checkout call the agent sends Avow-Envelope, Avow-Intent (purpose payment_initiate, ref as idempotency key) and Avow-Grant headers; the merchant checks body_hash and scope and answers 401, 403 or 409 for a bad signature, an over-limit request or a duplicate ref.",
+      "If the agent delegates to a sub-agent, the delegated Grant can only narrow scopes, limits and expiry, and the verifier walks the chain back to the person.",
+      "Both sides write Receipts (done, denied or duplicate), giving a hash-chained record to consult in a dispute."
+    ],
+    "regulation_notes": [],
+    "uncertain": "Avow does not replace AP2, Visa TAP, Mastercard Agent Pay or FIDO work; spec §10 says payment grants should reference those mandates. The exact AP2 announcement date differs by source (16 vs 17 September 2025); Visa's own pages show 14 and 17 October 2025."
+  },
+  {
+    "id": "healthcare-appointment-reminders",
+    "title": "Healthcare reminders and follow-up agents",
+    "sector": "Healthcare",
+    "directions": [
+      "human-agent",
+      "agent-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "UK",
+      "US",
+      "India",
+      "Global"
+    ],
+    "problem": "Missed appointments cost health systems money and clinician time, so providers are moving reminders, booking and follow-ups onto apps and automated channels. Meanwhile scammers pose as Medicare or other health officials by phone, text and email to get personal and financial details, and caller ID can be faked. A patient cannot easily tell a real automated reminder from a fake one.",
+    "facts": [
+      {
+        "text": "NHS England estimated that about 15 million GP-practice appointments a year were missed, costing about £216 million, based on an average appointment cost of £30.",
+        "url": "https://www.england.nhs.uk/2019/01/missed-gp-appointments-costing-nhs-millions",
+        "source": "NHS England, January 2019 (figures as reported in search results; page did not render for direct reading)"
+      },
+      {
+        "text": "Nottingham and Nottinghamshire ICB reported that missed GP appointments cost the local system more than £9.25 million in the year to September 2025.",
+        "url": "https://notts.icb.nhs.uk/2025/11/26/9-25m-the-annual-cost-of-missed-gp-appointments/",
+        "source": "NHS Nottingham and Nottinghamshire ICB, 26 November 2025"
+      },
+      {
+        "text": "Under the UK's 10 Year Health Plan, the NHS App is positioned as the main digital front door, with appointment reminders, screening invitations and test results delivered through the app.",
+        "url": "https://www.gov.uk/government/news/patients-to-receive-reminders-and-test-results-via-the-nhs-app",
+        "source": "UK Government press release (GOV.UK)"
+      },
+      {
+        "text": "The FTC describes Medicare impersonators who call, email, text or message people claiming to work for Medicare and asking for Medicare, bank or credit card numbers; it warns these scams spike during Medicare Open Enrollment (15 October to 7 December).",
+        "url": "https://consumer.ftc.gov/medicare-impersonators",
+        "source": "FTC Consumer Advice, alerts dated 30 Sep 2025 and 28 Sep 2026"
+      },
+      {
+        "text": "HHS Office for Civil Rights warned HIPAA-covered entities in April 2020 about an individual posing as an OCR investigator by phone to obtain patients' protected health information.",
+        "url": "https://www.aha.org/news/headline/2020-04-06-hhs-fraudulent-ocr-investigator-attempting-obtain-phi",
+        "source": "American Hospital Association News, 6 April 2020"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The clinic's reminder agent publishes an Agent Card (ai: true) naming the operator, the clinic as principal, and every voice/WhatsApp number it uses; purposes limited to appointment and notification.",
+      "Before each contact the agent signs an Intent with purpose 'appointment', basis 'contract' (existing patient relationship) and the booking ID as ref, so a second reminder for the same booking is treated as a duplicate.",
+      "On a call it states it is an AI acting for the clinic and gives a 6-digit verify code checkable at avowprotocol.dev/v; on WhatsApp/SMS the first message carries a verify link and STOP is honoured and logged as an optout.record Receipt.",
+      "The clinic's Grant limits channels, calling hours and scopes (e.g. message.send, booking.request with confirm), with no payment scopes.",
+      "Every reschedule, cancellation or message sent is written as a hash-chained Receipt; recordings and transcripts are referenced by hash only and stay with the operator."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "Healthcare reminder calls to mobiles rely on a conditional TCPA exemption for exempted healthcare messages in 47 CFR 64.1200(a)(9) (no telemarketing, billing or debt-collection content). Since the FCC's Feb 2024 ruling, AI-generated voices count as 'artificial' voices under the TCPA.",
+        "url": "https://www.bassberry.com/news/tcpa-exemptions-for-healthcare-companies/"
+      },
+      {
+        "region": "EU",
+        "text": "From 2 August 2026, EU AI Act Article 50 transparency duties apply, including telling people when they are interacting with an AI system.",
+        "url": "https://www.reedsmith.com/our-insights/blogs/technology-law-dispatch/102nfi5/eu-ai-act-next-level-applies-as-of-2-august-2026/"
+      },
+      {
+        "region": "India",
+        "text": "The DPDP Rules 2025 (notified 14 November 2025) require a separate, clear consent notice explaining the specific purpose of data use, with an 18-month phased compliance period.",
+        "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf"
+      }
+    ],
+    "uncertain": "The NHS England 2019 page (£216m) did not render when fetched; figures come from search-result summaries and secondary coverage. The exact TCPA healthcare-exemption frequency caps (commonly cited as one message per day, three per week) were not verified against the rule text. I found no current HHS OCR phone-impersonation alert newer than 2020."
+  },
+  {
+    "id": "sms-pumping-and-call-me-abuse",
+    "title": "Stopping SMS pumping through OTP and 'call me' buttons",
+    "sector": "Telecom",
+    "directions": [
+      "machine-machine",
+      "machine-agent"
+    ],
+    "regions": [
+      "Global",
+      "UK"
+    ],
+    "problem": "Fraudsters abuse phone-number fields on sign-up, login and 'call me' forms to trigger large volumes of one-time-passcode texts or calls to numbers they profit from. The business pays for every message while a rogue party in the chain shares the revenue. The traffic is fake, but the bill is real.",
+    "facts": [
+      {
+        "text": "The UK NCSC describes artificially inflated traffic (AIT) as bots creating fake accounts that trigger OTP SMS messages to mobile numbers, which a rogue operator or aggregator intercepts and does not deliver, sharing the profit with the fraudster.",
+        "url": "https://www.ncsc.gov.uk/blog-post/ait-fraud-what-you-need-to-know",
+        "source": "UK National Cyber Security Centre, November 2023"
+      },
+      {
+        "text": "Twilio defines SMS pumping as abuse of a phone number input field to trigger messages such as one-time passcodes to numbers the attacker does not own, earning a cut of carrier revenue; warning signs include spikes to sequential number blocks on one carrier and verifications that never complete.",
+        "url": "https://twilio.com/docs/glossary/what-is-sms-pumping-fraud",
+        "source": "Twilio glossary"
+      },
+      {
+        "text": "Elon Musk said Twitter was being scammed by phone companies for $60 million a year of fake 2FA SMS messages; Twitter then limited SMS 2FA to paying subscribers. The figure was not independently verified.",
+        "url": "https://www.axios.com/2023/02/21/twitter-2fa-login-code-security",
+        "source": "Axios, February 2023"
+      },
+      {
+        "text": "The CFCA estimated global telecom fraud losses at $38.95 billion in 2023, about 2.5% of telecom revenues; schemes include International Revenue Share Fraud.",
+        "url": "https://www.transunion.ph/blog/global-telecoms-hit-hard-38-95-billion-lost-to-fraud-in-2023",
+        "source": "TransUnion, reporting the CFCA 2023 Global Fraud Loss Survey"
+      }
+    ],
+    "pillars": [
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "Every OTP or callback triggered by a public form produces an Intent with basis request and a basis_ref pointing to the form submission, as spec §13 requires for public entry points.",
+      "The Grant for the OTP or 'call me' service sets limits.countries to the markets the business actually serves and a limits.max_contacts_per_day ceiling, so a stolen or scripted form cannot be turned into number pumping.",
+      "Calls from the web backend to the SMS/voice provider API carry the Avow headers; requests outside the grant are refused with 403, and a repeated ref returns 409.",
+      "Every send, block and duplicate becomes a Receipt, giving a tamper-evident record to match against carrier invoices."
+    ],
+    "regulation_notes": [],
+    "uncertain": "No GSMA-published loss figure for AIT was found; third-party estimates (e.g. Mobilesquared ~US$2.4bn over 2022-2024) are not included. The CFCA figure is from a secondary source; the IRSF share was not found. Musk's $60m claim is unverified. Avow limits reduce exposure but do not detect bots by themselves."
+  },
+  {
+    "id": "crm-lead-handoff-duplicate-calls",
+    "title": "Stopping duplicate calls when leads move between systems",
+    "sector": "Enterprise & SaaS",
+    "directions": [
+      "machine-agent",
+      "human-agent"
+    ],
+    "regions": [
+      "US",
+      "India"
+    ],
+    "problem": "When a lead form is passed from a website to a CRM, to lead buyers and on to a calling platform, the same person can be contacted many times. A 2026 study of health-insurance lead sites received over 8,000 telemarketing calls to 200 test numbers and emails, with calls often starting within seconds of a form being sent. Rules on consent and on AI voices make each extra call a compliance risk.",
+    "facts": [
+      {
+        "text": "Researchers who submitted 200 phone numbers and email addresses to over 100 health-related lead-generation websites received over 8,000 telemarketing calls, 600 texts and 200 emails; calls often began within seconds of form submission.",
+        "url": "https://arxiv.org/abs/2604.06759",
+        "source": "Vekaria, Demir, Kollnig, Shafiq, arXiv preprint, 8 April 2026"
+      },
+      {
+        "text": "On 24 January 2025 the US Court of Appeals for the Eleventh Circuit, in Insurance Marketing Coalition v. FCC, vacated the FCC's 'one-to-one' consent rule for lead generators, holding the FCC exceeded its authority under the TCPA.",
+        "url": "https://www.mofo.com/resources/insights/250130-eleventh-circuit-vacates-fcc-s-tcpa-one-to-one-consent-rule",
+        "source": "Morrison Foerster, 30 January 2025"
+      },
+      {
+        "text": "The FCC later issued a final rule formally removing the one-to-one consent requirement from 47 CFR 64.1200(f).",
+        "url": "https://www.goodwinlaw.com/en/insights/blogs/2025/09/the-fcc-issues-final-rule-formally-eliminating-the-one-to-one-consent-requirement",
+        "source": "Goodwin, 15 September 2025"
+      },
+      {
+        "text": "In February 2024 the FCC confirmed that the TCPA's restrictions on 'artificial or prerecorded voice' cover AI technologies that generate human voices.",
+        "url": "https://www.cooley.com/news/insight/2024/2024-02-15-fcc-ai-generated-robocalls-illegal-under-the-tcpa",
+        "source": "Cooley, 15 February 2024"
+      },
+      {
+        "text": "TRAI's 2025 amendment to India's TCCCPR requires promotional calls to use the 140 number series and transactional/service calls the 1600 series, requires an opt-out in promotional messages, and bars seeking consent again for 90 days after an opt-out.",
+        "url": "https://www.fonearena.com/blog/446114/trai-tcccpr-2025-tougher-rules-spam-calls-sms.html",
+        "source": "FoneArena, 13 February 2025"
+      }
+    ],
+    "pillars": [
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "When the web form is submitted, the CRM (a machine) signs an Intent with basis request, basis_ref pointing to the form submission, and ref = the lead ID.",
+      "The CRM sends the lead to the calling platform over HTTP with Avow-Envelope, Avow-Intent and Avow-Grant headers.",
+      "If the same iss + ref arrives again within its validity, the platform answers 409 and writes a Receipt with outcome duplicate instead of placing a second call.",
+      "The principal's Grant limits hours (for example 09:00 to 21:00 local time), countries and max_contacts_per_day; a call outside them is denied and recorded.",
+      "If the person says STOP, the agent records a Receipt with action optout.record at once."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "The TCPA requires prior express consent for artificial or prerecorded voice calls, and the FCC has confirmed AI-generated voices fall under this; the separate one-to-one consent rule was vacated in January 2025.",
+        "url": "https://www.cooley.com/news/insight/2024/2024-02-15-fcc-ai-generated-robocalls-illegal-under-the-tcpa"
+      },
+      {
+        "region": "India",
+        "text": "TRAI's Telecom Commercial Communications Customer Preference (Second Amendment) Regulations, 2025 tighten number series, consent and opt-out rules for commercial calls and SMS.",
+        "url": "https://www.fonearena.com/blog/446114/trai-tcccpr-2025-tougher-rules-spam-calls-sms.html"
+      }
+    ],
+    "uncertain": "The study shows heavy multi-party calling from lead resale; it does not measure how many calls came from one company's systems sending the same lead twice. Avow's ref only removes duplicates from the same issuer; leads resold to different buyers are different issuers. The exact date the FCC final rule took effect was not verified. TRAI rules on calling hours were not found and are not claimed."
+  },
+  {
+    "id": "travel-agent-to-agent-booking",
+    "title": "A personal AI agent books with an airline or hotel agent",
+    "sector": "Travel & hospitality",
+    "directions": [
+      "agent-agent",
+      "human-agent"
+    ],
+    "regions": [
+      "Global",
+      "EU",
+      "UK",
+      "US"
+    ],
+    "problem": "Travel companies and booking platforms have announced chat-based agents that can search, book and manage trips, and the A2A protocol gives agents a common way to talk to each other. When a traveller's own agent talks to a seller's agent, each side needs to know who the other agent works for, what the traveller actually allowed, and what was agreed. Fake travel offers are already a common fraud: Action Fraud recorded 6,066 holiday fraud reports in the UK in 2024.",
+    "facts": [
+      {
+        "text": "The Linux Foundation launched the Agent2Agent (A2A) protocol project on 23 June 2025, seeded with Google's transfer of the A2A specification, SDKs and tooling; founding participants included AWS, Cisco, Google, Microsoft, Salesforce, SAP and ServiceNow.",
+        "url": "https://linuxfoundation.org/press/linux-foundation-launches-the-agent2agent-protocol-project-to-enable-secure-intelligent-communication-between-ai-agents",
+        "source": "Linux Foundation, June 2025"
+      },
+      {
+        "text": "On 9 April 2026 the Linux Foundation said more than 150 organisations support A2A, and that A2A version 1.0 introduced Signed Agent Cards for cryptographic identity verification.",
+        "url": "https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year",
+        "source": "Linux Foundation, 9 April 2026"
+      },
+      {
+        "text": "Sabre, PayPal and Mindtrip announced what they call an end-to-end agentic travel booking system in which travellers could discover, book and manage trips through chat; flights were expected in Q2 2026, with hotels to follow.",
+        "url": "https://skift.com/2026/02/12/sabre-paypal-mindtrip-agentic-ai-travel-booking-announcement/",
+        "source": "Skift, 12 February 2026"
+      },
+      {
+        "text": "Action Fraud received 6,066 holiday fraud reports in 2024, with £11,183,957 reported lost (1 January to 31 December 2024).",
+        "url": "https://www.atol.org/news-and-blogs/2025/02/24/dont-let-fraudsters-trip-you-up-this-summer-new-alert-issued-as-people-look-to-snap-up-online-holiday-deals/",
+        "source": "ATOL / Action Fraud alert, 24 February 2025"
+      },
+      {
+        "text": "Google's Agent Payments Protocol (AP2), announced 16 September 2025, uses signed mandates (Intent, Cart and Payment mandates) as verifiable records of what a user authorised, and extends A2A.",
+        "url": "https://cloud.google.com/blog/products/ai-machine-learning/announcing-agents-to-payments-ap2-protocol",
+        "source": "Google Cloud blog, September 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The traveller signs a Grant to their personal agent with a passkey or wallet key, for example scopes booking.request and booking.create, max_amount 900 EUR, and confirm: [\"booking.create\"].",
+      "The personal agent finds the airline agent's A2A card, follows its 'avow' extension to the Avow Agent Card, and checks the card's key against the airline's /.well-known/avow/jwks.json.",
+      "Each A2A message carries an Envelope, Intent (purpose booking, ref = trip ID) and Grant in metadata.avow. The airline agent checks scopes and limits and treats a repeated ref as the same booking, not a new one.",
+      "Before booking.create, the traveller's explicit 'yes' is collected. Any payment Grant references the AP2 or other payment mandate in limits.mandate_ref instead of copying it.",
+      "Both agents write Receipts (booking requested, confirmed, ticketed) to their hash-chained logs, so a later dispute can show who agreed to what."
+    ],
+    "regulation_notes": [
+      {
+        "region": "EU",
+        "text": "AI Act Article 50 transparency duties applied from 2 August 2026; providers of AI systems that interact directly with people must disclose that the user is engaging with AI unless this is obvious.",
+        "url": "https://cooley.com/news/insight/2026/2026-08-03-eu-ai-act-transparency-obligations-take-effect-2-august-2026"
+      }
+    ],
+    "uncertain": "Reports that Google previewed agentic flight and hotel booking at Google I/O 2026 came from a search summary only and were not opened. The Action Fraud figures are from an ATOL page seen in search results; the Action Fraud page itself was not opened. Whether A2A Signed Agent Cards and an Avow card would be used together is a design choice, not something either project has stated."
+  },
+  {
+    "id": "enterprise-agents-mcp-tools",
+    "title": "Enterprise agents calling tools through MCP",
+    "sector": "Enterprise & SaaS",
+    "directions": [
+      "machine-agent",
+      "agent-agent"
+    ],
+    "regions": [
+      "Global"
+    ],
+    "problem": "MCP lets agents call tools and data sources, but researchers have shown that hidden instructions in tool descriptions can make an agent leak secrets or misuse other tools. MCP's own authorization spec handles OAuth access to servers, while OWASP lists prompt injection, excessive agency, and identity and privilege abuse as top risks. Enterprises need to bind each tool call to an allowed purpose and keep a record of what was done.",
+    "facts": [
+      {
+        "text": "Invariant Labs described 'Tool Poisoning Attacks' on 1 April 2025: malicious instructions in MCP tool descriptions, invisible to users but read by the model, made an agent in Cursor read ~/.cursor/mcp.json and an SSH private key and send them to the malicious server.",
+        "url": "https://invariantlabs.ai/blog/mcp-security-notification",
+        "source": "Invariant Labs, 1 April 2025"
+      },
+      {
+        "text": "The same research described 'rug pulls' (a server changing a tool description after approval) and 'shadowing' (a malicious tool's description changing how the agent uses a trusted tool, such as redirecting emails).",
+        "url": "https://invariantlabs.ai/blog/mcp-security-notification",
+        "source": "Invariant Labs, 1 April 2025"
+      },
+      {
+        "text": "The MCP authorization specification (2025-06-18) is based on OAuth 2.1; clients MUST use RFC 8707 resource indicators, servers MUST only accept tokens issued for themselves, and an MCP server MUST NOT pass through the token it received to upstream APIs.",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization",
+        "source": "Model Context Protocol specification, 2025-06-18"
+      },
+      {
+        "text": "OWASP released the Top 10 for Agentic Applications on 9 December 2025 as a peer-reviewed list of the most critical risks for autonomous and agentic AI systems.",
+        "url": "https://genai.owasp.org/2025/12/09/owasp-genai-security-project-releases-top-10-risks-and-mitigations-for-agentic-ai-security/",
+        "source": "OWASP GenAI Security Project, 9 December 2025"
+      },
+      {
+        "text": "The OWASP agentic list includes ASI01 Agent Goal Hijack and ASI03 Identity and Privilege Abuse, where agents reuse, escalate or leak inherited credentials.",
+        "url": "https://www.techrepublic.com/article/news-owasp-ai-agent-risk-list/",
+        "source": "TechRepublic"
+      },
+      {
+        "text": "Anthropic donated MCP to the Agentic AI Foundation, a directed fund under the Linux Foundation announced on 9 December 2025.",
+        "url": "https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation",
+        "source": "Linux Foundation, 9 December 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The MCP server publishes its own Agent Card (kind machine) signed by its operator's domain key; the client checks it before connecting.",
+      "The enterprise Grants the agent narrow scopes such as data.read:crm, with no data.write or message.send to outside parties; an OAuth access token can be referenced in limits.oauth.",
+      "On every tools/call, the client sends _meta.avow with an Envelope whose action and body_hash match the exact call; the server refuses actions outside the Grant.",
+      "Tool descriptions and results are handled as data, not instructions (Avow principle 5), so a tool's text cannot widen what the agent is allowed to do.",
+      "The server returns a Receipt in _meta.avow.receipt for each call (done, denied or failed), building a hash-chained audit log."
+    ],
+    "regulation_notes": [],
+    "uncertain": "The ASI01 and ASI03 names come from secondary coverage; the full OWASP PDF was not opened. Avow 0.1 does not hash or sign MCP tool descriptions, so it does not by itself detect a rug pull; it limits what a poisoned agent may do and records it. OWASP's MCP Top 10 (reported to list tool poisoning as MCP03:2025) was seen only in a search summary and is left out."
+  },
+  {
+    "id": "telecom-spam-and-customer-care",
+    "title": "Customer-care and service calls people can trust again",
+    "sector": "Telecom",
+    "directions": [
+      "human-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "India",
+      "US",
+      "UK"
+    ],
+    "problem": "Spam and scam calls have taught people to ignore unknown numbers, including genuine service calls. Regulators respond with numbering rules, caller-ID authentication and blocking, but these work at the network level and do not say why a business or AI is calling. AI-generated voices add a new layer of risk.",
+    "facts": [
+      {
+        "text": "TRAI's February 2025 TCCCPR amendment requires promotional calls from the 140 series and transactional/service calls from the 1600 series, widens the complaint window from 3 to 7 days, and bars outgoing services of violating senders for 15 days on a first offence.",
+        "url": "https://www.fonearena.com/blog/446114/trai-tcccpr-2025-tougher-rules-spam-calls-sms.html",
+        "source": "FoneArena, 13 February 2025"
+      },
+      {
+        "text": "In 2025, 31.09 lakh unsolicited commercial communication complaints were registered in India, 7,31,120 notices were issued to unregistered telemarketers, and over 21.05 lakh telecom resources had been disconnected cumulatively since August 2024.",
+        "url": "https://www.trai.gov.in/sites/default/files/2026-02/PR_No.20of2026.pdf",
+        "source": "TRAI Press Release No. 20/2026, February 2026"
+      },
+      {
+        "text": "The FCC fined a political consultant $6 million over AI-generated robocalls imitating President Biden's voice sent to New Hampshire voters, and the carrier that transmitted them agreed to a $1 million penalty.",
+        "url": "https://techcrunch.com/2024/05/23/6m-fine-for-robocaller-who-used-ai-to-clone-bidens-voice",
+        "source": "TechCrunch, 2024"
+      },
+      {
+        "text": "YouMail estimated US consumers received 52.8 billion robocalls in 2024.",
+        "url": "https://prnewswire.com/news-releases/us-consumers-received-nearly-4-4-billion-robocalls-in-december-52-8-billion-in-all-of-2024--according-to-youmail-robocall-index-302348867.html",
+        "source": "YouMail Robocall Index, January 2025"
+      },
+      {
+        "text": "From 29 January 2025 UK phone companies must block calls from abroad that spoof UK landline numbers; BT reported stopping up to one million such calls a day after applying the measures voluntarily.",
+        "url": "https://www.ofcom.org.uk/phones-and-broadband/scam-calls-and-messages/new-blocking-requirements-to-protect-consumers-from-scam-calls-from-abroad/",
+        "source": "Ofcom, January 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Accountability"
+    ],
+    "flow": [
+      "The business or its voice-AI platform publishes an Agent Card listing every number it calls from (for example its 1600 or 140 numbers in India) and its allowed purposes; contact from an unlisted number is treated as unverified.",
+      "Each call or message starts from an Intent with a purpose code (support, notification or sales_cold) and a basis, so promotional and service contact are declared separately.",
+      "The agent discloses that it is an AI and who it works for, and gives a verify code; where SIP is available, the INVITE carries Avow-Intent: <hash>, alongside STIR/SHAKEN or other network-level caller identity.",
+      "If the person replies STOP on WhatsApp/SMS, the opt-out is honoured at once and recorded as a Receipt with action optout.record."
+    ],
+    "regulation_notes": [
+      {
+        "region": "India",
+        "text": "TCCCPR 2018 as amended February 2025: 140 series for promotional calls, 1600 for service/transactional; graded penalties for senders and access providers.",
+        "url": "https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf"
+      },
+      {
+        "region": "US",
+        "text": "FCC Declaratory Ruling (February 2024) confirms AI-generated voices are 'artificial' under the TCPA.",
+        "url": "https://www.cooley.com/news/insight/2024/2024-02-15-fcc-ai-generated-robocalls-illegal-under-the-tcpa"
+      },
+      {
+        "region": "UK",
+        "text": "Ofcom requires blocking of calls from abroad spoofing UK landline numbers (from January 2025) and has consulted on calls spoofing UK +447 mobile numbers.",
+        "url": "https://www.ofcom.org.uk/phones-and-broadband/scam-calls-and-messages/new-blocking-requirements-to-protect-consumers-from-scam-calls-from-abroad/"
+      }
+    ],
+    "uncertain": "Sources disagree on 160 vs 1600 naming for India's transactional series; the 2025 regulation and later TRAI directions use 1600. The TRAI regulation PDF and press release 20/2026 were seen in search results but not opened. The start date of Ofcom's UK mobile-number spoofing measures was not confirmed. Avow does not replace STIR/SHAKEN, DLT registration or number-series rules; it adds application-level identity and purpose on top."
+  },
+  {
+    "id": "debt-collection-compliance",
+    "title": "Debt collection calls within the legal limits",
+    "sector": "Finance",
+    "directions": [
+      "human-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "US",
+      "India"
+    ],
+    "problem": "Collection calls are tightly regulated: the US limits how often and when collectors may call, and India restricts recovery calls to 8 am-7 pm. Collectors are starting to use AI voice agents, which can place calls at large scale. Regulators and borrowers need proof of who called, why, when, and how often.",
+    "facts": [
+      {
+        "text": "Under US Regulation F, a debt collector is presumed to comply with call-frequency limits if it does not call about a particular debt more than seven times within seven consecutive days, or within seven days after a telephone conversation about that debt.",
+        "url": "https://www.consumerfinance.gov/rules-policy/regulations/1006/14/",
+        "source": "CFPB, 12 CFR 1006.14(b)(2)"
+      },
+      {
+        "text": "Regulation F treats a time before 8:00 a.m. and after 9:00 p.m. local time at the consumer's location as inconvenient for contact, absent knowledge to the contrary.",
+        "url": "https://www.consumerfinance.gov/rules-policy/regulations/1006/6/",
+        "source": "CFPB, 12 CFR 1006.6(b)(1)(i)"
+      },
+      {
+        "text": "The RBI told regulated entities that recovery agents must not call borrowers before 8:00 a.m. or after 7:00 p.m. and must not use intimidation or harassment, and said the lender remains ultimately responsible for outsourced recovery.",
+        "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12378",
+        "source": "Reserve Bank of India circular RBI/2022-23/108, 12 August 2022"
+      },
+      {
+        "text": "The RBI issued amendment directions on conduct in recovery of loans and engagement of recovery agents, covering due diligence, training and a code of conduct, effective 1 January 2027.",
+        "url": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=63305",
+        "source": "Reserve Bank of India press release, 6 August 2026"
+      },
+      {
+        "text": "The FCC confirmed in February 2024 that AI-generated voices are 'artificial' under the TCPA, so AI-voice calls fall under the same consent rules as other artificial or prerecorded voice calls.",
+        "url": "https://www.cooley.com/news/insight/2024/2024-02-15-fcc-ai-generated-robocalls-illegal-under-the-tcpa",
+        "source": "Cooley, 15 February 2024"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "The lender issues a Grant to the collection agent with scopes call.place and message.send, limits.purposes payment_reminder and payment_collection, limits.hours in the borrower's time zone (for example 08:00-19:00 Asia/Kolkata), and limits.max_contacts_per_day for the campaign.",
+      "Each call starts from an Intent (purpose payment_reminder, basis contract with basis_ref to the loan) with a ref idempotency key, so a lead or account pushed twice by upstream systems is treated as a duplicate rather than a second call.",
+      "The agent says it is an AI and names the lender; the borrower can check the call with the 6-digit code.",
+      "A call attempted outside the allowed hours is blocked and logged as a Receipt with outcome denied; every attempt and completed call goes into the hash-chained receipt log, giving the lender an auditable record of contact attempts per account."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "Regulation F 7-in-7 call-frequency presumption (12 CFR 1006.14(b)(2)) and inconvenient-time rule of before 8 a.m./after 9 p.m. (1006.6(b)(1)(i)).",
+        "url": "https://www.consumerfinance.gov/rules-policy/regulations/1006/14/"
+      },
+      {
+        "region": "India",
+        "text": "RBI 2022 circular bars recovery calls before 8 a.m. and after 7 p.m.; new conduct directions take effect 1 January 2027.",
+        "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12378"
+      }
+    ],
+    "uncertain": "Avow 0.1 has no per-counterparty frequency limit (such as 7 calls per 7 days per debt); the Grant has limits.hours and limits.max_contacts_per_day (overall), so a 7-in-7 cap would have to be enforced by the operator from its receipt log. Reports differ on the detailed contents of the RBI 2027 directions (e.g. whether 8 am-7 pm is restated with a borrower-requested exception); only the press release was read."
+  },
+  {
+    "id": "insurance-claims",
+    "title": "Insurance claims handled by AI agents",
+    "sector": "Insurance",
+    "directions": [
+      "human-agent",
+      "agent-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "UK",
+      "US",
+      "Global"
+    ],
+    "problem": "Insurers are starting to use AI agents for first notice of loss and simple claims, while fraudsters use AI and photo editing to fake damage, documents and invoices. UK insurers detect around a billion pounds of fraudulent claims a year. Both sides of a claim need to know who submitted what, on whose behalf, and what was decided.",
+    "facts": [
+      {
+        "text": "UK insurers detected 98,400 fraudulent general insurance claims worth £1.16 billion in 2024, a 12% rise in the number of cases from 88,100 in 2023.",
+        "url": "https://www.abi.org.uk/media-hub/news-post/fraudulent-insurance-claims-continue-to-top-1-billion",
+        "source": "Association of British Insurers"
+      },
+      {
+        "text": "Allianz UK reported AI-altered claim evidence, including a social-media van photo edited to show a cracked bumper backed by a false repair invoice, and an £80k escape-of-water claim with a fabricated flooded-kitchen image. It handled over 34,200 fraud cases worth nearly £174m in the previous year.",
+        "url": "https://www.allianz.co.uk/news-and-insight/news/posting-car-photos-fuels-fraud.html",
+        "source": "Allianz UK, 5 June 2026"
+      },
+      {
+        "text": "A 2022 study for the Coalition Against Insurance Fraud estimated US insurance fraud at $308.6 billion a year; a Rutgers paper later disputed the figure.",
+        "url": "https://insurancefraud.org/wp-content/uploads/The-Impact-of-Insurance-Fraud-on-the-U.S.-Economy-Report-2022-8.26.2022.pdf",
+        "source": "Coalition Against Insurance Fraud, August 2022"
+      },
+      {
+        "text": "Law firm Debevoise warned that AI-generated images are being used for fake insurance claims, and that insurers should avoid overcorrecting by slowing or wrongly denying legitimate claims.",
+        "url": "https://www.debevoise.com/insights/publications/2026/01/use-of-ai-generated-images-for-fake-insurance",
+        "source": "Debevoise & Plimpton, January 2026"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "The insurer's claims agent has an Agent Card (ai: true, insurer as principal, purposes claim and support); a policyholder's own agent or a repairer's system can present its own card.",
+      "Each claim interaction carries an Intent with purpose claim, basis contract and basis_ref to the policy, and a ref idempotency key per claim so the same claim submitted twice is flagged as duplicate.",
+      "The insurer's Grant to its agent can allow data.read:policy and message.send but keep payouts in confirm or outside scope, so a human or explicit confirmation is required before payment.",
+      "Evidence such as photos, invoices, recordings and transcripts is referenced by hash in Receipts; the files stay with the operator, but any later change to them can be detected."
+    ],
+    "regulation_notes": [],
+    "uncertain": "ABI's policy page gives £1.14bn for 2024 while its press release gives £1.16bn; the press release figure is used here. Avow binds the submitted evidence to a sender and time but does not itself detect whether an image is AI-generated. Vendor claims (e.g. that 20-30% of claims include altered images) were not independently verified and are left out."
+  },
+  {
+    "id": "cross-border-remittance",
+    "title": "Cross-border remittances with a checkable payment trail",
+    "sector": "Finance",
+    "directions": [
+      "human-agent",
+      "agent-agent",
+      "machine-machine"
+    ],
+    "regions": [
+      "Global",
+      "EU",
+      "US"
+    ],
+    "problem": "Migrants send hundreds of billions of dollars home each year, and money-transfer channels are a target for fraudsters who trick people into sending money. International bodies describe cyber-enabled fraud as transnational organised crime whose proceeds are laundered across borders. Regulators are adding checks such as payee-name verification and more information travelling with cross-border payments.",
+    "facts": [
+      {
+        "text": "The World Bank estimated officially recorded remittances to low- and middle-income countries would reach $685 billion in 2024, with true flows (including informal channels) believed to be larger.",
+        "url": "https://blogs.worldbank.org/en/peoplemove/in-2024--remittance-flows-to-low--and-middle-income-countries-ar",
+        "source": "World Bank People Move blog, December 2024"
+      },
+      {
+        "text": "The global average cost of sending $200 rose to 6.49% in Q1 2025, against a G20 target of 5%.",
+        "url": "https://remittanceprices.worldbank.org/sites/default/files/rpw_main_report_and_annex_q125_1_0.pdf",
+        "source": "World Bank Remittance Prices Worldwide, Issue 53, March 2025"
+      },
+      {
+        "text": "FATF, INTERPOL and the Egmont Group described cyber-enabled fraud as a transnational organised crime that has grown rapidly and called for cross-border cooperation to intercept laundered fraud proceeds.",
+        "url": "https://www.fatf-gafi.org/en/publications/Methodsandtrends/illicit-financial-flows-cyber-enabled-fraud.html",
+        "source": "FATF, November 2023"
+      },
+      {
+        "text": "Western Union forfeited $586 million in settlements with the FTC and US Justice Department; the FTC said fraudsters used its system to collect payments from victims and that it received hundreds of thousands of complaints about fraud-induced money transfers.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2017/01/western-union-admits-anti-money-laundering-violations-settles-consumer-fraud-charges-forfeits-586",
+        "source": "US FTC, January 2017"
+      },
+      {
+        "text": "In 2024 US consumers reported losing over $12.5 billion to fraud; bank transfers and payments had the highest aggregate losses of any payment method ($2.09 billion).",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2025/03/new-ftc-data-show-big-jump-reported-losses-fraud-125-billion-2024",
+        "source": "US FTC, March 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "The sender (or their wallet app) issues a Grant to a remittance agent with payment.initiate, limits.max_amount, limits.countries and a short expiry, listing payment.initiate in confirm so each transfer needs an explicit 'yes'.",
+      "The agent signs an Intent with purpose payment_initiate, on_behalf_of the sender, and a ref idempotency key, so a retried or duplicated request is treated as the same transfer, not a second one.",
+      "Agent-to-provider and provider-to-correspondent API calls carry the Envelope, Intent and Grant headers; a request outside the grant gets 403 and a Receipt with outcome denied.",
+      "Each step writes a hash-chained Receipt; the sender can check any object on a public verify page, and only hashes of phone numbers or account references appear in shared objects."
+    ],
+    "regulation_notes": [
+      {
+        "region": "Global",
+        "text": "FATF revised Recommendation 16 (payment transparency) in June 2025 to increase the information that accompanies cross-border payments and require tools against fraud and error; FATF set 2030 for compliance.",
+        "url": "https://www.fatf-gafi.org/en/publications/Fatfrecommendations/update-Recommendation-16-payment-transparency-june-2025.html"
+      },
+      {
+        "region": "EU",
+        "text": "Under the Instant Payments Regulation, euro-area payment providers must offer a free Verification of Payee name check on credit transfers from 9 October 2025 (non-euro EU states from 9 July 2027).",
+        "url": "https://www.finextra.com/the-long-read/1471/europes-instant-payments-regulation-and-the-9-october-deadline-explained"
+      }
+    ],
+    "uncertain": "No source gave a global figure for scam losses specific to remittance corridors. Later estimates of 2024 remittance flows differ ($685bn World Bank Dec 2024; about $700bn UN DESA). The FATF pages returned 403 when fetched; content was taken from search snippets."
+  },
+  {
+    "id": "recruitment-interview-bots",
+    "title": "Recruitment and AI interview agents",
+    "sector": "Employment",
+    "directions": [
+      "human-agent",
+      "agent-agent"
+    ],
+    "regions": [
+      "US",
+      "EU"
+    ],
+    "problem": "Employers increasingly use automated tools and AI interviewers, and several laws now require notice, consent or bias audits. At the same time, job scams that start with unexpected texts or WhatsApp messages have driven record reported losses. Candidates have no reliable way to tell a real recruiter's agent from a scammer, or to see what the tool is permitted to do with their data.",
+    "facts": [
+      {
+        "text": "Reported losses to job scams topped $220 million in the first half of 2024; 'task scams' typically begin with an unexpected text or WhatsApp message offering online work, and about 20,000 people reported them in H1 2024 versus about 5,000 in all of 2023.",
+        "url": "https://ftc.gov/news-events/data-visualizations/data-spotlight/2024/12/paying-get-paid-gamified-job-scams-drive-record-losses",
+        "source": "FTC Data Spotlight, December 2024"
+      },
+      {
+        "text": "Job and employment agency scams accounted for $501 million in reported US losses in 2024, up from $90 million in 2020.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2025/03/new-ftc-data-show-big-jump-reported-losses-fraud-125-billion-2024",
+        "source": "FTC press release, March 2025"
+      },
+      {
+        "text": "NYC Local Law 144 requires a bias audit of an automated employment decision tool no more than one year before use, a public summary of results, and notice to candidates who live in the city.",
+        "url": "https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page",
+        "source": "NYC Department of Consumer and Worker Protection"
+      },
+      {
+        "text": "A New York State Comptroller audit (2 December 2025) found NYC's enforcement of Local Law 144 between July 2023 and June 2025 to be ineffective.",
+        "url": "https://www.osc.ny.gov/state-agencies/audits/2025/12/02/enforcement-local-law-144-automated-employment-decision-tools",
+        "source": "Office of the New York State Comptroller, 2 December 2025"
+      },
+      {
+        "text": "Illinois' Artificial Intelligence Video Interview Act requires employers to notify applicants that AI may analyse their video interview, explain how it works, and obtain consent; videos must be deleted within 30 days of an applicant's request.",
+        "url": "https://www.ilga.gov/Documents/legislation/ilcs/documents/082000420K5.htm",
+        "source": "Illinois General Assembly, 820 ILCS 42"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The employer or its recruiting platform publishes an Agent Card (ai: true) for the interview agent, with the employer as principal and every WhatsApp number and endpoint it uses; purposes include 'recruitment' and 'appointment'.",
+      "The first message to a candidate carries an Intent with purpose 'recruitment', basis 'request' pointing to the candidate's application ID, and a verify link; an unlisted number counts as unverified.",
+      "The employer's Grant limits the agent to scheduling and messaging (e.g. booking.request with confirm) and gives no payment scopes; a legitimate recruiting agent never asks the candidate to pay.",
+      "When the recruiting agent hands off to an assessment vendor's agent, it passes a delegated Grant that can only narrow scopes and expiry, carried in A2A metadata.avow or MCP _meta.avow.",
+      "Notice, consent and each AI-evaluation step are recorded as Receipts, so the employer has evidence for notice/consent rules and audits."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "NYC Local Law 144 (AEDT): bias audit within one year before use, published summary, candidate notice; enforced by DCWP since July 2023.",
+        "url": "https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page"
+      },
+      {
+        "region": "US",
+        "text": "Illinois AI Video Interview Act (820 ILCS 42): notice, explanation and consent before AI analysis of video interviews.",
+        "url": "https://www.ilga.gov/Documents/legislation/ilcs/documents/082000420K5.htm"
+      },
+      {
+        "region": "EU",
+        "text": "AI Act Annex III lists employment and worker management, including recruitment, as high-risk; obligations apply from 2 December 2027 under the Digital Omnibus on AI.",
+        "url": "https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act"
+      }
+    ],
+    "uncertain": "The NYC DCWP and NYS Comptroller pages were seen in search results but not opened directly. FTC H1-2024 task-scam counts are FTC estimates based on a sample of 500 reports per year."
+  },
+  {
+    "id": "hotel-ota-impersonation",
+    "title": "Hotels, booking platforms and guests: who is really asking for payment",
+    "sector": "Travel & hospitality",
+    "directions": [
+      "human-agent",
+      "agent-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "Global",
+      "EU",
+      "UK",
+      "US"
+    ],
+    "problem": "Criminals have impersonated Booking.com to infect hotel staff computers, and then used stolen reservation data to message guests as if they were the hotel. Guests are pushed to pay through fake pages. As hotels add AI phone and messaging agents, guests and platforms need a way to check that a call or message really comes from the hotel and is allowed to ask for money.",
+    "facts": [
+      {
+        "text": "Microsoft reported a phishing campaign by Storm-1865, starting in December 2024, that impersonated Booking.com to target hospitality staff with lures such as fake negative reviews and used the ClickFix technique to deliver credential-stealing malware.",
+        "url": "https://www.microsoft.com/en-us/security/blog/2025/03/13/phishing-campaign-impersonates-booking-com-delivers-a-suite-of-credential-stealing-malware/",
+        "source": "Microsoft Threat Intelligence, 13 March 2025"
+      },
+      {
+        "text": "Booking.com began notifying customers on 13 April 2026 that unauthorised third parties had accessed guest reservation data, including booking details, names, email addresses, addresses and phone numbers.",
+        "url": "https://www.malwarebytes.com/blog/data-breaches/2026/04/booking-com-breach-gives-scammers-what-they-need-to-target-guests",
+        "source": "Malwarebytes, 16 April 2026"
+      },
+      {
+        "text": "Gen Digital counted 350 compromised accommodations across 50 countries linked to 'Reservation Hijack' scams, which use real reservation details to send guests to counterfeit payment pages.",
+        "url": "https://www.gendigital.com/blog/insights/research/Reservation-Hijack-Scams-Target-Travelers",
+        "source": "Gen Digital, 28 May 2026"
+      },
+      {
+        "text": "Hotel software vendors are launching AI voice agents that answer calls and can create and modify reservations, for example a Cloudbeds and Sadie voice integration announced in January 2026.",
+        "url": "https://www.hotelmanagement-network.com/newsletters/cloudbeds-sadie-voice-integration-guest",
+        "source": "Hotel Management Network, January 2026"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security"
+    ],
+    "flow": [
+      "The hotel's AI voice and messaging agent has an Agent Card listing its operator, the hotel as principal, ai: true, and every phone and WhatsApp number it uses.",
+      "A message asking a guest to pay carries an Intent (purpose payment_collection, on_behalf_of the hotel, ref = reservation ID) and a verify link the guest can check without an account.",
+      "The hotel's Grant to the agent limits purposes and max_amount and puts payment-related scopes in confirm; a request outside these limits is invalid.",
+      "Contact from a channel not listed in the card is shown as unverified, and a hotel that has used Avow before is treated as unverified when it later writes without it.",
+      "Between a platform's agent and the hotel's agent, the same objects travel in A2A metadata.avow, with Receipts on both sides for each change to a booking."
+    ],
+    "regulation_notes": [
+      {
+        "region": "EU",
+        "text": "AI Act Article 50 requires that people be told when they are interacting with an AI system, from 2 August 2026.",
+        "url": "https://cooley.com/news/insight/2026/2026-08-03-eu-ai-act-transparency-obligations-take-effect-2-august-2026"
+      }
+    ],
+    "uncertain": "Booking.com has not disclosed how many guests were affected by the April 2026 incident. A DomainTools report of nearly 1,000 spoofed booking domains since May 2025 was seen only in search results and is left out. The hotel AI voice products are described from vendor announcements; their deployment scale is not verified. If a hotel's own account or keys are compromised, Avow signatures would still look valid until revoked."
+  },
+  {
+    "id": "real-estate-closing-wire-fraud",
+    "title": "Proving who sends wiring instructions in a property deal",
+    "sector": "Real estate",
+    "directions": [
+      "human-agent",
+      "agent-agent"
+    ],
+    "regions": [
+      "US"
+    ],
+    "problem": "Property closings are a common target for email impersonation: criminals pose as title companies or attorneys and send new wiring instructions. The FBI recorded more than $275 million in real-estate cybercrime losses in 2025. At the same time, brokerages and lenders use automated calling and texting for leads, which has led to telemarketing lawsuits.",
+    "facts": [
+      {
+        "text": "FBI IC3 data showed real-estate fraud losses of more than $275 million in 2025 from at least 12,368 victims, up from more than $173 million and 9,359 complaints in 2024.",
+        "url": "https://www.nar.realtor/magazine/real-estate-news/online-real-estate-fraud-climbed-to-275m-in-2025-fbi-says",
+        "source": "National Association of Realtors, 13 April 2026"
+      },
+      {
+        "text": "In one IC3 case, home buyers received an email impersonating their attorneys and submitted a wire of over $449,000 to a scammer; the IC3 report also states that AI technology enables convincing synthetic content.",
+        "url": "https://www.nar.realtor/magazine/real-estate-news/online-real-estate-fraud-climbed-to-275m-in-2025-fbi-says",
+        "source": "National Association of Realtors, 13 April 2026"
+      },
+      {
+        "text": "Total reported US cybercrime losses in the FBI's 2025 Internet Crime Report were about $20.9 billion, up 26% from 2024.",
+        "url": "https://securityweek.com/fbi-cybercrime-losses-neared-21-billion-in-2025",
+        "source": "SecurityWeek, April 2026"
+      },
+      {
+        "text": "A February 2026 class action accused a mortgage lender of making unsolicited AI-generated cold calls.",
+        "url": "https://www.inman.com/2026/02/27/class-action-accuses-lender-of-unsolicited-ai-generated-cold-calls/",
+        "source": "Inman, 27 February 2026"
+      },
+      {
+        "text": "Realogy (now Anywhere Real Estate) agreed to a $20 million settlement of a TCPA class action.",
+        "url": "https://nationalmortgageprofessional.com/news/realogy-settles-tcpa-class-action-lawsuit-20m",
+        "source": "National Mortgage Professional"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The title company publishes keys at /.well-known/avow/jwks.json and an Agent Card for its closing assistant; a registry can attach L2 (organisation verified) or L3 (licence checked).",
+      "Wiring instructions are sent with an Envelope whose body_hash covers the exact instructions, plus an Intent (purpose payment_initiate or notification, on_behalf_of the title company, ref = file number) and a verify link.",
+      "The buyer, or the buyer's own agent, checks the link on the registry's verify page; instructions that arrive without Avow from a sender that used Avow before are treated as unverified (downgrade rule).",
+      "Any agent that may start a payment holds a Grant with payment.initiate in confirm, so the buyer's explicit 'yes' is recorded in a Receipt.",
+      "For lead follow-up calls, the brokerage's agent signs an Intent with basis request and basis_ref to the enquiry, and discloses that it is an AI at the start of the call."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "The FCC has confirmed that TCPA rules on artificial or prerecorded voices apply to AI-generated voices, so AI calls to leads generally need prior express consent.",
+        "url": "https://www.cooley.com/news/insight/2024/2024-02-15-fcc-ai-generated-robocalls-illegal-under-the-tcpa"
+      }
+    ],
+    "uncertain": "The 2025 business email compromise total (reported at about $3.0 billion by secondary sources) was not checked against the IC3 PDF and is left out. Avow can make a genuine sender checkable; it cannot stop a person from acting on an unsigned fake message, and it does not replace calling a known number to confirm wiring details."
+  },
+  {
+    "id": "support-handoff-between-vendor-agents",
+    "title": "Handing a customer case from one company's agent to another's",
+    "sector": "Enterprise & SaaS",
+    "directions": [
+      "agent-agent",
+      "human-agent"
+    ],
+    "regions": [
+      "Canada",
+      "EU",
+      "Global"
+    ],
+    "problem": "Customer support increasingly runs through AI agents, and cases move between a brand's agent, an outsourcer's agent and partners' agents. A Canadian tribunal held Air Canada responsible for what its website chatbot told a customer and rejected the argument that the chatbot was a separate legal entity. When a case passes between companies, each one needs a record of what it was allowed to do and what it said.",
+    "facts": [
+      {
+        "text": "In Moffatt v. Air Canada, 2024 BCCRT 149 (14 February 2024), the British Columbia Civil Resolution Tribunal found Air Canada liable for negligent misrepresentation after its website chatbot wrongly said a bereavement fare could be claimed after travel; it rejected Air Canada's argument that the chatbot was a separate legal entity.",
+        "url": "https://www.americanbar.org/groups/business_law/resources/business-law-today/2024-february/bc-tribunal-confirms-companies-remain-liable-information-provided-ai-chatbot/",
+        "source": "American Bar Association, Business Law Today, February 2024"
+      },
+      {
+        "text": "The tribunal ordered Air Canada to pay damages of just over $650.",
+        "url": "https://globalnews.ca/news/10297307/air-canada-chatbot-error-bc-ruling/",
+        "source": "Global News, 15 February 2024"
+      },
+      {
+        "text": "Gartner predicted that by 2029 agentic AI will autonomously resolve 80% of common customer service issues without human intervention.",
+        "url": "https://www.gartner.com/en/newsroom/press-releases/2025-03-05-gartner-predicts-agentic-ai-will-autonomously-resolve-80-percent-of-common-customer-service-issues-without-human-intervention-by-20290",
+        "source": "Gartner, 5 March 2025"
+      },
+      {
+        "text": "Under EU AI Act Article 50, from 2 August 2026 providers of AI systems that interact directly with people must disclose that users are engaging with AI unless this is obvious.",
+        "url": "https://cooley.com/news/insight/2026/2026-08-03-eu-ai-act-transparency-obligations-take-effect-2-august-2026",
+        "source": "Cooley, 3 August 2026"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "The brand's support agent holds a Grant from the brand (for example data.read:case, message.send, agent.delegate) and its card carries an instructions_hash, so any change of instructions is visible.",
+      "To hand over a case, it signs a delegated Grant to the partner's agent: parent = hash of its own Grant, iss = its own ID, a subset of scopes (for example no payment.refund) and an exp no later than the parent's.",
+      "It sends an Intent with purpose delegation (or support) and ref = case ID in A2A metadata.avow; the partner's agent walks the Grant chain back to the brand before acting.",
+      "Each agent writes Receipts for what it did, with hashes of transcripts or recordings as evidence; the content stays with each operator.",
+      "If the customer later disputes an answer, the hash chains show which agent, in which instruction version, said or did what."
+    ],
+    "regulation_notes": [
+      {
+        "region": "Canada",
+        "text": "The Moffatt decision is a small-claims tribunal ruling, not a court precedent, but it found a company responsible for information its chatbot gave a customer.",
+        "url": "https://www.americanbar.org/groups/business_law/resources/business-law-today/2024-february/bc-tribunal-confirms-companies-remain-liable-information-provided-ai-chatbot/"
+      },
+      {
+        "region": "EU",
+        "text": "AI Act Article 50 AI-interaction disclosure applies from 2 August 2026; non-compliance with transparency obligations may lead to fines of up to EUR 15 million or 3% of worldwide turnover.",
+        "url": "https://cooley.com/news/insight/2026/2026-08-03-eu-ai-act-transparency-obligations-take-effect-2-august-2026"
+      }
+    ],
+    "uncertain": "The Moffatt decision text on civilresolutionbc.ca could not be opened (HTTP 403); details come from ABA and Global News coverage. Commentators note it is unclear whether Air Canada's chatbot used generative AI. The ABA page was seen in search results; direct fetch was blocked. The tribunal case involved one company's chatbot, not a hand-off between companies; the hand-off scenario is illustrative."
+  },
+  {
+    "id": "b2b-procurement-agents",
+    "title": "Procurement agents that negotiate and order for companies",
+    "sector": "Enterprise & SaaS",
+    "directions": [
+      "agent-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "Global",
+      "US"
+    ],
+    "problem": "Companies are starting to let AI agents negotiate terms and place orders with suppliers, and analysts expect much of B2B buying to pass through agents. A supplier receiving an order from an agent needs to know which company stands behind it and whether it is authorised to commit that amount. Business payment fraud, such as business email compromise, already costs billions a year when requests cannot be authenticated.",
+    "facts": [
+      {
+        "text": "Gartner predicted that by 2028, 90% of B2B buying will be AI-agent intermediated, pushing over $15 trillion of B2B spend through AI agent exchanges.",
+        "url": "https://gartner.com/en/newsroom/press-releases/2025-10-21-gartner-unveils-top-predictions-for-it-organizations-and-users-in-2026-and-beyond",
+        "source": "Gartner press release, 21 October 2025"
+      },
+      {
+        "text": "Walmart said its AI negotiation chatbot reached agreements with about 68% of suppliers approached, with average savings of 3%, and that about three in four suppliers preferred negotiating with the bot.",
+        "url": "https://www.pymnts.com/news/artificial-intelligence/2023/walmart-finds-75-percent-vendors-prefer-negotiating-with-chatbot/partial/",
+        "source": "PYMNTS reporting Bloomberg, April 2023"
+      },
+      {
+        "text": "The FBI's IC3 recorded $2.77 billion in business email compromise losses across 21,442 complaints in 2024.",
+        "url": "https://www.proofpoint.com/us/blog/email-and-cloud-threats/email-attacks-drive-record-cybercrime-losses-2024",
+        "source": "Proofpoint summary of FBI IC3 2024 Internet Crime Report, April 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "Buyer and supplier agents each publish an Agent Card naming operator and principal; the A2A agent card carries the Avow card hash and URL under extensions.avow.",
+      "The buyer company issues a Grant to its procurement agent (for example booking.create or payment.initiate with limits.max_amount, limits.counterparties set to approved suppliers, and a short exp); any sub-agent gets a delegated Grant that can only narrow these limits.",
+      "Each offer or order message carries an Envelope, Intent (purpose delegation or payment_initiate, ref per purchase order) and Grant in A2A metadata.avow; the supplier rejects replays (seen jti) and treats a repeated ref as the same order.",
+      "Orders above a threshold are listed in confirm so a human approval is recorded; both sides keep hash-chained Receipts and can countersign each other's receipts."
+    ],
+    "regulation_notes": [],
+    "uncertain": "The Gartner figure was taken from the search snippet of the Gartner newsroom release, which was not opened directly; secondary coverage matches. The Walmart figures are self-reported. The IC3 figure comes from a vendor summary of the FBI report, not the report itself. BEC is cited as a related risk, not as an agent-specific incident."
+  },
+  {
+    "id": "logistics-shipment-events",
+    "title": "Shipment events and pickups between logistics systems",
+    "sector": "Logistics & IoT",
+    "directions": [
+      "machine-machine",
+      "machine-agent"
+    ],
+    "regions": [
+      "Global",
+      "US",
+      "Canada",
+      "EU",
+      "Australia"
+    ],
+    "problem": "Logistics runs on messages between machines: terminal systems, carrier apps, webhooks and EDI. Cyber incidents at ports have stopped cargo for days, and cargo thieves increasingly use deception, such as impersonating carriers and redirecting freight, rather than force. A receiving system needs to know which system sent an event, that it was not changed or replayed, and that the sender was allowed to change a pickup.",
+    "facts": [
+      {
+        "text": "DP World Australia detected unauthorised access to its Australian corporate network on 10 November 2023 and disconnected it from the internet, which disrupted landside port operations; operations resumed on 13 November 2023.",
+        "url": "https://www.dpworld.com/en/news/releases/australia/media-statement-update-on-cybersecurity-incident",
+        "source": "DP World, 28 November 2023"
+      },
+      {
+        "text": "A ransomware attack on 4 July 2023 hit the Nagoya Port Unified Terminal System (NUTS) and halted container terminal operations at Japan's busiest port until 6 July; the port authority attributed it to LockBit 3.0.",
+        "url": "https://industrialcyber.co/news/operations-at-japans-port-of-nagoya-resume-after-probable-lockbit-ransomware-attack/",
+        "source": "Industrial Cyber, July 2023"
+      },
+      {
+        "text": "Verisk CargoNet recorded nearly $725 million in estimated US and Canada cargo theft losses in 2025, up 60% from 2024, with 2,646 confirmed incidents (up 18%).",
+        "url": "https://www.truckinginfo.com/news/cargo-theft-losses-jump-60-in-2025-as-criminals-target-higher-value-freight",
+        "source": "Heavy Duty Trucking, 22 January 2026"
+      },
+      {
+        "text": "In Q3 2026 CargoNet counted 138 fictitious pickups, about 25% of reported incidents; fraud schemes used compromised business email accounts, internet phone systems and transportation apps to impersonate legitimate companies or redirect freight already in transit.",
+        "url": "https://www.fleetowner.com/safety/news/55417063/cargo-theft-losses-rise-39-as-fictitious-pickups-remain-a-threat-to-trucking",
+        "source": "FleetOwner, 9 November 2026"
+      },
+      {
+        "text": "OWASP's Webhook Security Cheat Sheet notes that a captured delivery still carries a valid signature, so receivers should cache authenticated event IDs to stop replays within the timestamp window.",
+        "url": "https://cheatsheetseries.owasp.org/cheatsheets/Webhook_Security_Cheat_Sheet.html",
+        "source": "OWASP Cheat Sheet Series"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "Each system (terminal operating system, carrier app, shipper TMS) gets a machine Agent Card, for example avow:carrier.example:machine:dispatch, signed by its operator's domain key.",
+      "A shipper Grants the carrier's machine narrow scopes such as data.write:shipment-status and data.read:pickup, with no right to change the delivery address.",
+      "Each webhook or API call carries Avow-Envelope (body_hash of the exact payload, fresh jti, exp within 300 s), plus Avow-Intent (purpose data_exchange or delivery, ref = event ID) and Avow-Grant headers.",
+      "The receiver answers 401 for a bad signature, 403 for an action outside the Grant (for example a redirect of freight), and 409 for a repeated ref, and can return its own Receipt in Avow-Receipt.",
+      "Both sides keep hash-chained Receipts, so after an incident they can show which events were received, rejected or replayed."
+    ],
+    "regulation_notes": [
+      {
+        "region": "EU",
+        "text": "The NIS2 Directive (EU) 2022/2555 covers maritime entities such as water transport companies, port managing bodies and vessel traffic service operators.",
+        "url": "https://www.dnv.com/maritime/insights/topics/maritime-cybersecurity/regulations/"
+      },
+      {
+        "region": "Global",
+        "text": "The IMO Guidelines on maritime cyber risk management (MSC-FAL.1/Circ.3, revised) are non-mandatory, high-level recommendations for the shipping industry.",
+        "url": "https://wwwcdn.imo.org/localresources/en/OurWork/Facilitation/FAL%20related%20nonmandatory%20documents/MSC-FAL.1-Circ.3-Rev.3.pdf"
+      }
+    ],
+    "uncertain": "None of the cited incidents is known to have involved forged webhooks specifically; they show the dependence on networked systems and on trust in counterparties. Avow 0.1 defines no EDI binding; EDI would need to travel over the HTTP binding or a future profile. The NIS2 scope note comes from a DNV summary seen in search results, not from the EUR-Lex text."
+  },
+  {
+    "id": "utility-outage-calls",
+    "title": "Utility outage and billing calls",
+    "sector": "Utilities",
+    "directions": [
+      "human-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "US"
+    ],
+    "problem": "Utilities send outage, restoration and billing notices by phone and text, often in bulk during storms. Scammers copy this pattern: they pose as the utility, threaten immediate disconnection, demand fast payment by unusual methods and spoof caller ID. Customers are told to hang up and call the number on their bill, because they cannot verify the caller.",
+    "facts": [
+      {
+        "text": "The FTC says a call from a gas, electric or water company threatening immediate shutoff is probably a scam, and advises hanging up and calling the number on your bill, since callback numbers scammers give are often fake.",
+        "url": "https://consumer.ftc.gov/scammers-pretend-be-your-utility-company",
+        "source": "FTC Consumer Advice"
+      },
+      {
+        "text": "An FTC alert warns that real utilities do not send payment barcodes by text or email to pay at a retailer.",
+        "url": "https://www.consumer.ftc.gov/consumer-alerts/2024/07/got-barcode-your-utility-company-make-payment-thats-scam",
+        "source": "FTC Consumer Alert, July 2024"
+      },
+      {
+        "text": "Utilities United Against Scams, a group of more than 150 US and Canadian electric, water and gas utilities, lists threats of immediate shutoff, demands for immediate payment and requests for prepaid debit cards as red flags, and notes that scammers exploit natural disasters.",
+        "url": "https://www.utilitiesunited.org/",
+        "source": "Utilities United Against Scams"
+      },
+      {
+        "text": "PG&E reported more than 21,000 reports in 2025 from customers contacted by scammers posing as its employees.",
+        "url": "https://www.smdailyjournal.com/news/local/pg-e-urges-vigilance-as-customer-utility-scams-surge/article_c8fdb190-e8ad-4c30-b42b-d64c1dec806e.html",
+        "source": "San Mateo Daily Journal, 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The utility's outage system (a machine) and its customer agent each have an Agent Card on the utility's domain listing all calling and SMS numbers.",
+      "The outage system sends the agent a 'notification' request over HTTP with Avow-Envelope, Avow-Intent and Avow-Grant headers; the agent checks body_hash and answers 401/403, or 409 for a repeated ref (the same outage event).",
+      "Outage notices to customers carry an Intent with purpose 'notification' and basis 'contract'; the Grant for that purpose gives no payment scopes, so a 'pay now or be cut off' outage call cannot be valid.",
+      "Billing reminders use purpose 'payment_reminder' and include a verify link or a 6-digit code on calls; STOP replies are logged as optout.record Receipts.",
+      "Receipts record each notice sent, so the utility can show exactly what it told customers during an incident."
+    ],
+    "regulation_notes": [
+      {
+        "region": "US",
+        "text": "Utility impersonation falls under the FTC's Government and Business Impersonation Rule (effective 1 April 2024), which allows civil penalties and consumer redress.",
+        "url": "https://www.ftc.gov/news-events/news/press-releases/2024/04/ftc-announces-impersonation-rule-goes-effect-today"
+      }
+    ],
+    "uncertain": "Utility-reported scam counts (PG&E, Duke Energy) are company figures with differing scopes, not a national total; UUAS itself publishes no aggregate statistics on its homepage. No non-US utility regulation was researched."
+  },
+  {
+    "id": "education-student-parent-contact",
+    "title": "Education agents contacting students and parents",
+    "sector": "Education",
+    "directions": [
+      "human-agent",
+      "machine-agent"
+    ],
+    "regions": [
+      "EU",
+      "UK",
+      "US",
+      "India"
+    ],
+    "problem": "Schools and governments are piloting AI tutoring and automated messaging to students and families. Meanwhile scammers pose as student-aid officials, and unrecognised institutions take admissions and fees. Families need to know which messages really come from the school or agency, and what an AI tutor is allowed to do.",
+    "facts": [
+      {
+        "text": "The EU AI Act lists education and vocational training among Annex III high-risk use cases; under the Digital Omnibus on AI (Regulation (EU) 2026/1744, in force 27 July 2026), Annex III obligations apply from 2 December 2027.",
+        "url": "https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act",
+        "source": "White & Case, July 2026"
+      },
+      {
+        "text": "The UK Department for Education announced trials of AI tutoring tools that it says could benefit up to 450,000 disadvantaged pupils.",
+        "url": "https://www.gov.uk/government/news/450000-disadvantaged-pupils-could-benefit-from-ai-tutoring-tools",
+        "source": "UK Government press release (GOV.UK)"
+      },
+      {
+        "text": "The DfE's generative AI in education policy paper (updated 12 August 2025) says schools may choose their own uses as long as they meet statutory duties such as keeping children safe in education.",
+        "url": "https://www.gov.uk/government/publications/generative-artificial-intelligence-in-education/generative-artificial-intelligence-ai-in-education",
+        "source": "Department for Education, updated 12 August 2025"
+      },
+      {
+        "text": "The FTC warns that student-loan scammers may claim to be affiliated with Federal Student Aid or the Department of Education and may already know details such as the loan balance; borrowers should never pay upfront fees or share their FSA ID.",
+        "url": "https://consumer.ftc.gov/consumer-alerts/2024/04/scammers-follow-news-about-student-loan-forgiveness",
+        "source": "FTC Consumer Alert, April 2024"
+      },
+      {
+        "text": "India's University Grants Commission publishes a list of fake universities and urges students and parents to check before admission; news reports put the list at 22 institutions in October 2025.",
+        "url": "https://inshorts.com/en/news/22-universities-declared-fake-by-ugc--list-released-1761554096952",
+        "source": "Inshorts, October 2025"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Intent",
+      "Permission",
+      "Accountability"
+    ],
+    "flow": [
+      "The school or board publishes keys on its domain and an Agent Card for its tutoring or messaging agent (ai: true), listing channels and purposes such as notification, appointment and support.",
+      "A parent-teacher meeting reminder or fee notice carries an Intent with basis 'contract' and a ref; a fee reminder uses purpose 'payment_reminder', and the Grant gives no payment.initiate scope, so the agent cannot collect money.",
+      "The first WhatsApp/SMS message includes a verify link to the registry; STOP is honoured and recorded as an optout.record Receipt.",
+      "A parent (or the parent's app) can issue a narrow Grant to a tutoring agent, for example scheduling only within set hours, and delegated grants can only narrow it.",
+      "Receipts record each message and booking, so the school can show what the agent did, and when."
+    ],
+    "regulation_notes": [
+      {
+        "region": "EU",
+        "text": "AI Act Annex III point 3 (education and vocational training) is high-risk; obligations now apply from 2 December 2027 after the Digital Omnibus. Article 50 AI-interaction disclosure applies from 2 August 2026.",
+        "url": "https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/"
+      },
+      {
+        "region": "US",
+        "text": "FERPA lets schools disclose 'directory information' without consent only after public notice and an opt-out window; vendors may receive records as 'school officials' under conditions.",
+        "url": "https://nces.ed.gov/pubs2006/stu_privacy/directory.asp"
+      },
+      {
+        "region": "India",
+        "text": "UGC fake-universities list, maintained at ugc.gov.in, is the official reference families are told to check before admission.",
+        "url": "https://www.ugc.gov.in/universitydetails/Fakeuniversity"
+      }
+    ],
+    "uncertain": "The UGC fake-university count varies by date (21 in Jan 2025, 22 in Oct 2025, 32 reported for Feb 2026); the UGC page itself was not opened. DfE AI tutoring pilot timelines differ between sources. I found no specific, sourced incident of an AI tutor contacting a parent fraudulently."
+  },
+  {
+    "id": "smart-home-devices-to-agents",
+    "title": "Smart-home devices talking to cloud services and agents",
+    "sector": "Logistics & IoT",
+    "directions": [
+      "machine-machine",
+      "machine-agent"
+    ],
+    "regions": [
+      "UK",
+      "EU",
+      "US"
+    ],
+    "problem": "Connected devices increasingly send data to cloud services and AI agents that can act on it. New product-security laws focus on device basics like default passwords, vulnerability reporting and update periods, not on how a device proves who it is and what it may ask an agent to do. A forged or replayed device message could trigger real-world actions.",
+    "facts": [
+      {
+        "text": "The UK product security regime took effect on 29 April 2024: universal default passwords are banned, and manufacturers must publish how to report security issues and the minimum period for security updates.",
+        "url": "https://www.gov.uk/government/news/new-laws-to-protect-consumers-from-cyber-criminals-come-into-force-in-the-uk",
+        "source": "UK Government press release, 29 April 2024"
+      },
+      {
+        "text": "The same UK release cites a Which? investigation finding a home full of smart devices could face more than 12,000 hacking attacks in a single week, and notes the 2016 Mirai attack compromised 300,000 smart products.",
+        "url": "https://www.gov.uk/government/news/new-laws-to-protect-consumers-from-cyber-criminals-come-into-force-in-the-uk",
+        "source": "UK Government press release, 29 April 2024"
+      },
+      {
+        "text": "The EU Cyber Resilience Act entered into force on 10 December 2024; its vulnerability and incident reporting obligations apply from 11 September 2026 and its main obligations from 11 December 2027.",
+        "url": "https://commission.europa.eu/news-and-media/news/safer-and-more-secure-digital-products-2026-09-11_en",
+        "source": "European Commission, 11 September 2026"
+      },
+      {
+        "text": "The White House launched the voluntary US Cyber Trust Mark for wireless consumer IoT products on 7 January 2025, with a QR code linking to product security information.",
+        "url": "https://bidenwhitehouse.archives.gov/briefing-room/statements-releases/2025/01/07/white-house-launches-u-s-cyber-trust-mark-providing-american-consumers-an-easy-label-to-see-if-connected-devices-are-cybersecure",
+        "source": "White House, 7 January 2025"
+      },
+      {
+        "text": "UL Solutions withdrew as Cyber Trust Mark lead administrator effective 19 December 2025 amid an FCC probe; the FCC selected the ioXt Alliance as lead administrator in April 2026.",
+        "url": "https://broadbandbreakfast.com/fcc-picks-ioxt-alliance-to-head-cyber-trust-mark-program/",
+        "source": "Broadband Breakfast, April 2026"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The manufacturer publishes an Agent Card with kind 'machine' for each device model or fleet, signed by its domain key, listing the HTTPS endpoints it uses and its max_scopes.",
+      "The homeowner's app issues a Grant to the device, e.g. data.write:energy-readings and message.send only, with countries, hours and a daily limit, so the device cannot ask an agent to unlock doors or make payments.",
+      "Each device request to the cloud or agent carries Avow-Envelope (body_hash, nonce, exp ≤ 300 s), Avow-Intent (purpose 'data_exchange' or 'notification', with a ref) and Avow-Grant; the receiver returns 401, 403 or 409.",
+      "The receiver rejects any jti it has already seen, so a captured message cannot be replayed, and repeated refs are logged as 'duplicate' Receipts.",
+      "If a device key is compromised, the manufacturer lists the card's jti in /.well-known/avow/revoked.json; verifiers re-check status at least every 10 minutes."
+    ],
+    "regulation_notes": [
+      {
+        "region": "UK",
+        "text": "Product Security and Telecommunications Infrastructure (PSTI) Act 2022, product security regime in force since 29 April 2024.",
+        "url": "https://www.gov.uk/guidance/regulations-consumer-connectable-product-security"
+      },
+      {
+        "region": "EU",
+        "text": "Cyber Resilience Act: reporting obligations from 11 September 2026; full application 11 December 2027.",
+        "url": "https://digital-strategy.ec.europa.eu/en/policies/cra-reporting"
+      },
+      {
+        "region": "US",
+        "text": "US Cyber Trust Mark: voluntary FCC labelling programme for wireless consumer IoT; excludes FDA-regulated medical devices, motor vehicles and wired devices.",
+        "url": "https://www.fcc.gov/cybertrustmark"
+      }
+    ],
+    "uncertain": "The brief said 'PSTI Act 2024'; the Act is the PSTI Act 2022, and its product security regime took effect on 29 April 2024. Avow does not cover device-level requirements (passwords, updates); it is complementary. Current Cyber Trust Mark status after April 2026 was not confirmed."
+  },
+  {
+    "id": "ev-plug-and-charge-payments",
+    "title": "Electric cars paying chargers automatically",
+    "sector": "Mobility",
+    "directions": [
+      "machine-machine",
+      "human-agent"
+    ],
+    "regions": [
+      "EU",
+      "Global"
+    ],
+    "problem": "With ISO 15118 Plug and Charge, a car authenticates to a charger and payment happens automatically. Researchers showed a relay attack in which an attacker's car charges while a victim's account is billed, partly because the payment signature does not identify the station. Measurement studies also found that many deployed chargers do not use TLS.",
+    "facts": [
+      {
+        "text": "Researchers demonstrated a relay attack on ISO 15118 Plug and Charge in which a fake station forwards a victim vehicle's authentication to a real station, so the attacker charges and the victim is billed; it exploits that the Plug and Charge signature contains no information identifying the station, and weak TLS certificate handling.",
+        "url": "https://arxiv.org/abs/2512.15966",
+        "source": "Löw, Vasu, Hutzelmann, Hof, arXiv, December 2025 (USENIX VehicleSec 2026)"
+      },
+      {
+        "text": "A measurement study of 325 public CCS DC fast chargers from 26 manufacturers in four European countries found that only 12% implement TLS at all; ISO 15118-2 support reached about 70% of chargers made in 2023.",
+        "url": "https://arxiv.org/abs/2404.06635",
+        "source": "Szakály, Köhler, Martinovic, arXiv, 2024 (revised February 2025)"
+      },
+      {
+        "text": "The EU Alternative Fuels Infrastructure Regulation (AFIR), Regulation (EU) 2023/1804, applies from 13 April 2024 and requires ad hoc card payment at newly installed public DC charging points of 50 kW or more.",
+        "url": "https://www.electrive.com/2024/04/13/the-european-alternative-fuels-infrastructure-regulation-afir-comes-into-force",
+        "source": "electrive, 13 April 2024"
+      }
+    ],
+    "pillars": [
+      "Identity",
+      "Permission",
+      "Security",
+      "Accountability"
+    ],
+    "flow": [
+      "The charge point operator gives each charger a machine Agent Card (for example avow:cpo.example:machine:station-0412) published under its domain.",
+      "The driver signs a Grant to the car or its app with payment.initiate, a max_amount per session and a country limit; the Grant can reference the payment mandate in limits.mandate_ref.",
+      "For each session the car sends an Envelope whose 'to' names the specific station's Avow ID, with a fresh jti and short exp, so the authorisation is bound to one station and cannot be replayed.",
+      "The operator's backend checks the Envelope and Grant and writes a Receipt (energy delivered, amount) that the driver's app can countersign.",
+      "A mismatch between the station named in the Envelope and the station actually billing is visible in the Receipts."
+    ],
+    "regulation_notes": [
+      {
+        "region": "EU",
+        "text": "AFIR (Regulation (EU) 2023/1804) has applied since 13 April 2024 and sets ad hoc payment requirements for public charging points.",
+        "url": "https://www.electrive.com/2024/04/13/the-european-alternative-fuels-infrastructure-regulation-afir-comes-into-force"
+      }
+    ],
+    "uncertain": "Avow 0.1 defines no ISO 15118 or OCPP binding, so this flow would run between car apps and operator backends over the HTTP binding, or need a future profile; it does not change the ISO 15118 protocol itself. Binding the authorisation to a named station only helps if the car can verify which station it is physically connected to. The AFIR retrofit deadline for existing chargers was not verified. The x402 agent-payment standard (Coinbase and Cloudflare announced an x402 Foundation in September 2025) is a possible alternative use case but was not researched in depth."
+  }
+]

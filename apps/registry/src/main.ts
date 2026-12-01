@@ -1,0 +1,39 @@
+import { readFileSync } from 'node:fs';
+import { generateKeyPair, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
+import { buildRegistry } from './app.js';
+import { memoryStore, type Store } from './store.js';
+
+const env = process.env;
+const port = Number(env.PORT ?? 8787);
+const host = env.HOST ?? '0.0.0.0';
+const publicUrl = (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, '');
+const salt = env.AVOW_SALT ?? '';
+if (env.NODE_ENV === 'production' && salt.length < 32) {
+  console.error('AVOW_SALT must be set to a random secret of at least 32 characters in production.');
+  process.exit(1);
+}
+
+const store: Store = env.DATABASE_URL ? await (await import('./pg-store.js')).pgStore(env.DATABASE_URL) : memoryStore();
+if (!env.DATABASE_URL) console.warn('No DATABASE_URL: using the in-memory store (data is lost on restart).');
+
+// The registry's own signing key (for level attestations). A fresh one per start in development.
+const key = env.REGISTRY_KEY_FILE ? JSON.parse(readFileSync(env.REGISTRY_KEY_FILE, 'utf8')) : (await generateKeyPair()).privateJwk;
+const jwks = { keys: [publicJwkOf(key)] };
+
+const fetchRevocations = async (domain: string) => {
+  const res = await fetch(`https://${domain}/.well-known/avow/revoked.json`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`${domain} answered ${res.status}`);
+  const body = (await res.json()) as { revoked?: { jti: string; at?: number; reason?: string }[] };
+  return Array.isArray(body.revoked) ? body.revoked : [];
+};
+
+const app = buildRegistry({
+  store, resolveKey: wellKnownResolver(undefined, { cacheSeconds: 300 }), fetchRevocations, publicUrl, salt: salt || 'dev-salt-not-for-production', jwks,
+  corsOrigins: (env.CORS_ORIGINS ?? publicUrl).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
+});
+
+// Intents are kept 90 days after they expire, then deleted.
+setInterval(() => { store.purgeIntents(Math.floor(Date.now() / 1000) - 90 * 86400).catch(() => undefined); }, 3600_000).unref();
+
+await app.listen({ port, host });
+console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl})`);

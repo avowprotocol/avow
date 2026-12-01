@@ -1,0 +1,44 @@
+{
+  "name": "@avowprotocol/sdk",
+  "version": "0.1.0",
+  "description": "Reference TypeScript SDK for the Avow trust protocol: Agent Cards, Intents, Grants, Envelopes and Receipts.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "avow",
+    "ai-agents",
+    "trust",
+    "jws",
+    "ed25519",
+    "agent-identity"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json --noEmit && vitest run"
+  },
+  "dependencies": {
+    "jose": "^6.2.19"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "@types/node": "^20.19.0"
+  }
+}
