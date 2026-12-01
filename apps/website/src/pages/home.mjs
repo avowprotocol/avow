@@ -1,4 +1,4 @@
-import { page, pillars, directions, config } from "../layout.mjs";
+import { page, pillars, directions, config, oneParagraph, orgLd } from "../layout.mjs";
 
 export const standardsStrip = [
   "MCP",
@@ -70,6 +70,15 @@ export default function home({ useCaseCount }) {
       </dl>
       <figcaption class="small muted" style="margin-top:12px">Fictional example. Organisations, number and code are made up.</figcaption>
     </figure>
+  </div>
+</section>
+
+<section class="section" style="padding-bottom:0">
+  <div class="wrap">
+    <div class="definition" id="in-one-paragraph">
+      <h2>Avow in one paragraph</h2>
+      <p>${oneParagraph}</p>
+    </div>
   </div>
 </section>
 
@@ -170,7 +179,24 @@ ${dirCards}
     path: "/",
     title: "Avow · Verifiable identity, intent and receipts for AI agents",
     description:
-      "Avow is an open, Apache-2.0 trust protocol: AI agents and machines declare who they are, why they are contacting you and what they may do, and leave a receipt. Works on calls, WhatsApp, SMS, chat and APIs.",
+      "Avow is an open, Apache-2.0 trust protocol for AI agents: verifiable identity, intent, permission and receipts on phone calls, WhatsApp, SMS, chat and APIs.",
     body,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          orgLd(),
+          {
+            "@type": "WebSite",
+            "@id": `${config.siteUrl}/#website`,
+            name: "Avow",
+            url: `${config.siteUrl}/`,
+            description: oneParagraph,
+            inLanguage: "en",
+            publisher: { "@id": `${config.siteUrl}/#org` },
+          },
+        ],
+      },
+    ],
   });
 }

@@ -43,7 +43,8 @@ export default function verifyPage(path) {
   return page({
     path,
     current: "/verify/",
-    title: "Verify a call or message",
+    title: "Verify an AI call or message with a 6-digit code",
+    crumb: "Verify",
     description:
       "Enter the 6-digit Avow verify code from a call or message, or paste an Avow token, to see who is contacting you, for whom, why and what it may do.",
     body,

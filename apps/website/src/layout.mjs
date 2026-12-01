@@ -10,7 +10,20 @@ export const config = {
   repo: "https://github.com/avowprotocol/avow",
   specVersion: "0.2",
   buildDate: new Date().toISOString().slice(0, 10),
+  // AVOW_NOINDEX=1: pre-launch mode. Every page gets <meta name="robots" content="noindex">
+  // and robots.txt disallows all crawlers. Unset (the default) = indexable.
+  noindex: /^(1|true|yes)$/i.test(process.env.AVOW_NOINDEX || ""),
+  org: {
+    name: "Avow",
+    description:
+      "Avow is an open, Apache-2.0 trust protocol for AI agents, machines and the people they talk to: identity, intent, permission, security and accountability you can check.",
+  },
 };
+
+// The short definition used on the home page, in llms.txt and in structured data.
+// Keep it quotable: one paragraph, plain words, no marketing.
+export const oneParagraph =
+  "Avow is an open trust protocol for AI agents, published under the Apache-2.0 licence. It lets an AI agent or machine prove five things to whoever it contacts: who it is and who runs it (an Agent Card), why it is making contact and on what basis (an Intent), what it is allowed to do (a Grant), that the message was not forged or replayed (an Envelope), and what it actually did (a Receipt). Each object is a small JSON Web Signature signed with Ed25519, with keys published on the operator's own domain. On phone calls and messages, the agent gives a 6-digit verify code that anyone can check at avowprotocol.dev/v. Avow Core 0.2 is a public draft created by SharyX and developed in the open; it works alongside MCP, A2A, AP2 and STIR/SHAKEN rather than replacing them.";
 
 export const nav = [
   { href: "/how-it-works/", label: "How it works" },
@@ -18,6 +31,7 @@ export const nav = [
   { href: "/developers/", label: "Developers" },
   { href: "/spec/", label: "Spec" },
   { href: "/verify/", label: "Verify" },
+  { href: "/blog/", label: "Blog" },
   { href: "/community/", label: "Community" },
   { href: "/about/", label: "About" },
 ];
@@ -76,6 +90,7 @@ function footer() {
       <ul>
         <li><a href="/developers/">Developers</a></li>
         <li><a href="/developers/#conformance">Conformance</a></li>
+        <li><a href="/blog/">Blog</a> · <a href="/blog/feed.xml">Feed</a></li>
         <li><a href="${config.github}" rel="noopener">GitHub</a></li>
       </ul>
     </nav>
@@ -84,29 +99,92 @@ function footer() {
       <ul>
         <li><a href="/community/">Community &amp; governance</a></li>
         <li><a href="/community/#security">Report a vulnerability</a></li>
-        <li><a href="/about/">About &amp; FAQ</a></li>
-        <li><a href="/about/#privacy">Privacy</a></li>
+        <li><a href="/faq/">FAQ</a></li>
+        <li><a href="/about/">About</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
       </ul>
     </nav>
   </div>
   <div class="wrap footer-bottom small muted">
-    <span>No cookies, no trackers, no analytics on this site.</span>
+    <span>No cookies and no third-party trackers. Anonymous page counts only: <a href="/privacy/">privacy</a>.</span>
     <span>Built ${config.buildDate}</span>
   </div>
 </footer>`;
 }
 
+// JSON-LD helpers. Everything is serialised with "<" escaped so it is safe inside <script>.
+export function ldScript(data) {
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+}
+
+export function orgLd() {
+  return {
+    "@type": "Organization",
+    "@id": `${config.siteUrl}/#org`,
+    name: config.org.name,
+    url: `${config.siteUrl}/`,
+    logo: `${config.siteUrl}/apple-touch-icon.png`,
+    description: config.org.description,
+    sameAs: [config.github, config.repo],
+    founder: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
+  };
+}
+
+/** BreadcrumbList from [{ name, path }], Home first. */
+export function breadcrumbLd(trail) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((t, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: t.name,
+      item: config.siteUrl + t.path,
+    })),
+  };
+}
+
+/** Visible breadcrumb trail (pairs with breadcrumbLd). */
+export function breadcrumbNav(trail) {
+  return `<nav class="crumbs small" aria-label="Breadcrumb"><ol>${trail
+    .map((t, i) =>
+      i === trail.length - 1
+        ? `<li><span aria-current="page">${esc(t.name)}</span></li>`
+        : `<li><a href="${t.path}">${esc(t.name)}</a></li>`
+    )
+    .join("")}</ol></nav>`;
+}
+
 /**
  * Wrap page content in the full HTML document.
- * opts: { path, title, description, body, current, scripts: [], head: "" , bodyClass }
+ * opts: { path, title, description, body, current, scripts: [], head: "", bodyClass,
+ *         ogType ("website" | "article"), image (site path of a 1200x630 PNG), imageAlt,
+ *         jsonLd: [objects], breadcrumbs: [{ name, path }] (Home is added automatically),
+ *         article: { published, modified, tags: [] } }
  */
 export function page(opts) {
-  const { path, title, description, body, current = path, scripts = [], head = "", bodyClass = "" } = opts;
+  const {
+    path, title, description, body, current = path, scripts = [], head = "", bodyClass = "",
+    ogType = "website", image = "/og.png", imageAlt = "Avow: identity, intent, permission, security and accountability for AI agents",
+    jsonLd = [], breadcrumbs = null, article = null, crumb = title,
+  } = opts;
   const fullTitle = path === "/" ? title : `${title} · Avow`;
   const canonical = config.siteUrl + path;
-  const scriptTags = ["/js/site.js", ...scripts]
+  const imageUrl = /^https?:/.test(image) ? image : config.siteUrl + image;
+  const scriptTags = ["/js/site.js", "/js/hit.js", ...scripts]
     .map((s) => `<script src="${s}" defer></script>`)
     .join("\n");
+  // Every page except home and 404 gets a BreadcrumbList; by default Home > this page.
+  const crumbs = breadcrumbs || [{ name: crumb, path }];
+  const trail = path !== "/" && path !== "/404.html" ? [{ name: "Home", path: "/" }, ...crumbs] : null;
+  const ld = [...jsonLd, ...(trail ? [breadcrumbLd(trail)] : [])].map(ldScript).join("\n");
+  const articleMeta = article
+    ? [
+        `<meta property="article:published_time" content="${esc(article.published)}">`,
+        article.modified ? `<meta property="article:modified_time" content="${esc(article.modified)}">` : "",
+        ...(article.tags || []).map((t) => `<meta property="article:tag" content="${esc(t)}">`),
+      ].filter(Boolean).join("\n")
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -114,24 +192,34 @@ export function page(opts) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
+${config.noindex ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">'}
 <link rel="canonical" href="${canonical}">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1218" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta property="og:type" content="website">
+<link rel="alternate" type="application/atom+xml" title="Avow blog" href="/blog/feed.xml">
+<meta property="og:type" content="${ogType}">
 <meta property="og:site_name" content="Avow">
+<meta property="og:locale" content="en_GB">
 <meta property="og:title" content="${esc(fullTitle)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${canonical}">
-<meta property="og:image" content="${config.siteUrl}/og.png">
+<meta property="og:image" content="${esc(imageUrl)}">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Avow: identity, intent, permission, security and accountability for AI agents">
+<meta property="og:image:alt" content="${esc(imageAlt)}">
+${articleMeta}
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(fullTitle)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(imageUrl)}">
+<meta name="twitter:image:alt" content="${esc(imageAlt)}">
 <link rel="stylesheet" href="/styles.css">
 <script>${themeBoot}</script>
+${ld}
 ${head}
 ${scriptTags}
 </head>

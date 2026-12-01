@@ -30,7 +30,7 @@ const faqs = [
 <li>Recordings and transcripts are never put inside Avow objects. Receipts only reference them by hash, and the content stays with the operator under its retention rules.</li>
 <li>Registries should keep intents only as long as needed for verification (90 days is the recommended maximum). Public verify pages never show your full number.</li>
 <li>Operators remain data controllers under local law (GDPR, India's DPDP Act, CCPA and others). Avow helps them show what they did; it doesn't replace their obligations.</li>
-<li>This website sets no cookies and loads no analytics or tracking scripts. The verify page sends the code or token you enter to the registry and nothing else. If you switch the colour theme, that choice is stored in your browser only.</li>
+<li>This website sets no cookies and loads no third-party scripts. It counts page views anonymously (path, referrer, language; no IPs stored) and skips that when your browser sends Do Not Track or Global Privacy Control. The verify page sends the code or token you enter to the registry and nothing else. See <a href="/privacy/">Privacy</a>.</li>
 </ul>`,
   },
   {
@@ -81,6 +81,7 @@ export default function about() {
       )
       .join("\n    ")}
   </section>
+  <p class="small muted">More questions, including how Avow compares with MCP, A2A, AP2 and STIR/SHAKEN, are answered on the <a href="/faq/">FAQ page</a>.</p>
   <section class="section">
     <div class="grid grid-3">
       <a class="card" href="/how-it-works/"><h3>How it works</h3><p class="muted">The five objects in plain language, with examples.</p></a>
@@ -96,7 +97,8 @@ export default function about() {
 `;
   return page({
     path: "/about/",
-    title: "About & FAQ",
+    title: "About: why Avow exists and who controls it",
+    crumb: "About",
     description:
       "Why Avow exists, how it relates to existing standards, whether it is free (yes, Apache-2.0), who controls it, and how it handles privacy.",
     body,

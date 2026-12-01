@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createCard, createIntent, createReceipt, generateKeyPair, staticResolver } from '@avowprotocol/sdk';
 import { buildRegistry, maskNumber } from '../src/app.js';
@@ -5,7 +6,7 @@ import { memoryStore } from '../src/store.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 
-async function setup(revoked: { jti: string }[] = []) {
+async function setup(revoked: { jti: string }[] = [], extra: { adminTokenSha256?: string } = {}) {
   const opKeys = await generateKeyPair();
   const agentKeys = await generateKeyPair();
   const operator = { ...opKeys, iss: 'avow:voiceops.example:org:voiceops' };
@@ -15,7 +16,7 @@ async function setup(revoked: { jti: string }[] = []) {
     store, publicUrl: 'https://avowprotocol.dev', salt: 'test-salt-0123456789-0123456789-xx',
     resolveKey: staticResolver({ 'voiceops.example': { keys: [opKeys.publicJwk] } }),
     fetchRevocations: async () => revoked,
-    corsOrigins: ['https://avowprotocol.dev'],
+    corsOrigins: ['https://avowprotocol.dev'], ...extra,
   });
   const card = await createCard({
     sub: agent.iss, kind: 'agent', name: 'Mira',
@@ -154,5 +155,112 @@ describe('Avow registry', () => {
     expect(ok.headers['access-control-allow-origin']).toBe('https://avowprotocol.dev');
     const no = await app.inject({ url: '/health', headers: { origin: 'https://evil.example' } });
     expect(no.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+const ADMIN_TOKEN = 'example-admin-token-not-a-real-secret';
+const adminHash = createHash('sha256').update(ADMIN_TOKEN).digest('hex');
+const today = () => new Date().toISOString().slice(0, 10);
+const hit = (app: any, payload: unknown, headers: Record<string, string> = {}) =>
+  app.inject({ method: 'POST', url: '/api/v1/hit', payload, headers: { 'user-agent': 'TestBrowser/1.0', ...headers } });
+
+describe('analytics and owner dashboard', () => {
+  it('aggregates hits per day: path without query, referrer host only (own host dropped), language, country, unique visitors', async () => {
+    const { app, store } = await setup();
+    expect((await hit(app, { path: '/docs?token=abc', ref: 'https://www.news.example/story/1?x=1', lang: 'en-GB' }, { 'cf-ipcountry': 'gb' })).statusCode).toBe(204);
+    expect((await hit(app, { path: '/docs', ref: 'https://avowprotocol.dev/' })).statusCode).toBe(204);
+    // sendBeacon posts text/plain
+    expect((await app.inject({ method: 'POST', url: '/api/v1/hit', payload: JSON.stringify({ path: '/' }), headers: { 'content-type': 'text/plain', 'user-agent': 'Other/2.0' } })).statusCode).toBe(204);
+    expect((await hit(app, { path: 'no-slash' })).statusCode).toBe(400);
+    expect((await hit(app, { path: `/${'a'.repeat(250)}` })).statusCode).toBe(400);
+    const rows = await store.stats(today());
+    const get = (metric: string, key: string) => rows.find((r) => r.metric === metric && r.key === key)?.count;
+    expect(get('pageview', '/docs')).toBe(2);
+    expect(get('pageview', '/')).toBe(1);
+    expect(get('referrer', 'news.example')).toBe(1);
+    expect(rows.filter((r) => r.metric === 'referrer')).toHaveLength(1);
+    expect(get('lang', 'en')).toBe(1);
+    expect(get('country', 'GB')).toBe(1);
+    expect(get('visitor', 'all')).toBe(2); // same IP + UA twice counts once; another UA counts again
+    expect(JSON.stringify(rows)).not.toContain('token=abc');
+    expect(JSON.stringify(rows)).not.toContain('127.0.0.1');
+  });
+
+  it('counts nothing when the browser sends Do Not Track or Global Privacy Control', async () => {
+    const { app, store } = await setup();
+    expect((await hit(app, { path: '/' }, { dnt: '1' })).statusCode).toBe(204);
+    expect((await hit(app, { path: '/' }, { 'sec-gpc': '1' })).statusCode).toBe(204);
+    expect(await store.stats('2000-01-01')).toEqual([]);
+  });
+
+  it('admin page and API answer 404 when no admin token is configured', async () => {
+    const { app } = await setup();
+    expect((await app.inject({ url: '/admin' })).statusCode).toBe(404);
+    const r = await app.inject({ url: '/api/v1/admin/stats', headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
+    expect(r.statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/v1/admin/recent' })).statusCode).toBe(404);
+  });
+
+  it('refuses a bad token with 401, and with 429 after 5 failures', async () => {
+    const { app } = await setup([], { adminTokenSha256: adminHash });
+    const bad = await app.inject({ url: '/api/v1/admin/stats', headers: { authorization: 'Bearer wrong' } });
+    expect(bad.statusCode).toBe(401);
+    expect(bad.headers['cache-control']).toBe('no-store');
+    expect((await app.inject({ url: '/api/v1/admin/recent' })).statusCode).toBe(401);
+    for (let i = 0; i < 3; i++) await app.inject({ url: '/api/v1/admin/stats', headers: { authorization: 'Bearer wrong' } });
+    expect((await app.inject({ url: '/api/v1/admin/stats', headers: { authorization: `Bearer ${ADMIN_TOKEN}` } })).statusCode).toBe(429);
+  });
+
+  it('serves the dashboard page with noindex, no-store and a strict CSP', async () => {
+    const { app } = await setup([], { adminTokenSha256: adminHash });
+    const r = await app.inject({ url: '/admin' });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toContain('text/html');
+    expect(r.headers['x-robots-tag']).toContain('noindex');
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(r.body).not.toMatch(/<script[^>]+src=/);
+  });
+
+  it('counts cards, intents and code lookups, and returns the dashboard data with a good token', async () => {
+    const { app, card, intent } = await setup([], { adminTokenSha256: adminHash });
+    await post(app, '/api/v1/cards', { jws: card });
+    const { code } = (await post(app, '/api/v1/intents', { jws: await intent() })).json();
+    await app.inject({ url: `/api/v1/verify/code/${code}` });
+    await app.inject({ url: '/api/v1/verify/code/000000' });
+    await post(app, '/api/v1/reports', { target: code, reason: 'scam', detail: 'called me from +447700900999' });
+    await post(app, '/api/v1/verify', { jws: card });
+    await hit(app, { path: '/' });
+    const r = await app.inject({ url: '/api/v1/admin/stats?days=7', headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['x-robots-tag']).toContain('noindex');
+    const d = r.json();
+    expect(d.days).toBe(7);
+    expect(d.to).toBe(today());
+    expect(d.totals).toMatchObject({ cards: { total: 1, revoked: 0, by_level: { L0: 0, L1: 1, L2: 0, L3: 0 } }, active_intents: 1, codes_looked_up: 2, reports_total: 1, visitors: 1, pageviews: 1 });
+    expect(d.series.card_registered).toHaveLength(7);
+    expect(d.series.card_registered.at(-1)).toEqual({ day: today(), count: 1 });
+    expect(d.series.intent_registered.at(-1).count).toBe(1);
+    expect(d.breakdown.card_registered).toEqual([{ key: 'L1', count: 1 }]);
+    expect(d.breakdown.intent_registered).toEqual([{ key: 'appointment', count: 1 }]);
+    expect(d.breakdown.code_lookup).toEqual([{ key: 'unknown', count: 1 }, { key: 'valid', count: 1 }]);
+    expect(d.breakdown.report).toEqual([{ key: 'scam', count: 1 }]);
+    expect(d.breakdown.verify_api).toEqual([{ key: 'avow-card+jwt', count: 1 }]);
+    expect(d.top.pages).toEqual([{ key: '/', count: 1 }]);
+    expect(d.top.operator_domains).toEqual([{ key: 'voiceops.example', count: 1 }]);
+    expect(d.newest_cards[0]).toMatchObject({ id: 'avow:voiceops.example:agent:mira', name: 'Mira', operator: 'voiceops.example', level: 'L1' });
+    expect(d.newest_reports[0]).toMatchObject({ reason: 'scam', target: 'avow:voiceops.example:agent:mira' });
+    // No reporter data, no numbers.
+    expect(r.body).not.toContain('ipHash');
+    expect(r.body).not.toContain('7700900');
+    const recent = await app.inject({ url: '/api/v1/admin/recent', headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
+    expect(recent.json()).toMatchObject({ cards: [{ name: 'Mira' }], reports: [{ reason: 'scam' }] });
+  });
+
+  it('a failing statistics store never breaks the main request', async () => {
+    const { app, store, card } = await setup();
+    store.bump = async () => { throw new Error('stats down'); };
+    expect((await post(app, '/api/v1/cards', { jws: card })).statusCode).toBe(201);
+    expect((await hit(app, { path: '/' })).statusCode).toBe(204);
   });
 });

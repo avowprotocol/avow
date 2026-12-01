@@ -438,6 +438,26 @@ textarea.token-input:focus { border-color: var(--accent); outline: none; box-sha
 
 .notfound { text-align: center; padding: 5rem 0 2rem; }
 
+/* Breadcrumbs, definition block, blog */
+.crumbs ol { list-style: none; margin: 0 0 0.8rem; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); }
+.crumbs li + li::before { content: "/"; margin-right: 8px; color: var(--line-2); }
+.crumbs a { color: var(--muted); }
+.definition { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 22px 24px; max-width: 80ch; }
+.definition h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
+.definition p { margin: 0; color: var(--ink-2); font-size: 1.05rem; }
+.post-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.post-list .card time, .post-meta { font: 0.82rem/1.4 var(--mono); color: var(--muted); }
+.post-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 1rem; }
+.tags { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.post { max-width: 72ch; padding: 1.5rem 0 3rem; }
+.post h2 { margin-top: 2.2rem; }
+.post pre { overflow-x: auto; }
+.post blockquote { margin: 1.2rem 0; padding: 4px 18px; border-left: 3px solid var(--accent-line); color: var(--ink-2); }
+.post-cta { margin-top: 2.5rem; }
+.faq-list dt { font-weight: 650; font-size: 1.08rem; margin-top: 1.6rem; }
+.faq-list dd { margin: 0.4rem 0 0; color: var(--ink-2); max-width: 72ch; }
+.faq-list dd p:last-child { margin-bottom: 0; }
+
 @media print {
   .site-header, .site-footer, .filters, .theme-toggle, .toc { display: none !important; }
   body { background: #fff; color: #000; }

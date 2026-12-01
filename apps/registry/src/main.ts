@@ -13,6 +13,9 @@ if (env.NODE_ENV === 'production' && salt.length < 32) {
   process.exit(1);
 }
 
+const adminTokenSha256 = (env.ADMIN_TOKEN_SHA256 ?? '').trim().toLowerCase();
+if (adminTokenSha256 && !/^[0-9a-f]{64}$/.test(adminTokenSha256)) console.warn('ADMIN_TOKEN_SHA256 must be 64 hex characters (sha256 of the token): the admin dashboard is off.');
+
 const store: Store = env.DATABASE_URL ? await (await import('./pg-store.js')).pgStore(env.DATABASE_URL) : memoryStore();
 if (!env.DATABASE_URL) console.warn('No DATABASE_URL: using the in-memory store (data is lost on restart).');
 
@@ -28,7 +31,7 @@ const fetchRevocations = async (domain: string) => {
 };
 
 const app = buildRegistry({
-  store, resolveKey: wellKnownResolver(undefined, { cacheSeconds: 300 }), fetchRevocations, publicUrl, salt: salt || 'dev-salt-not-for-production', jwks,
+  store, resolveKey: wellKnownResolver(undefined, { cacheSeconds: 300 }), fetchRevocations, publicUrl, salt: salt || 'dev-salt-not-for-production', jwks, adminTokenSha256: adminTokenSha256 || undefined,
   corsOrigins: (env.CORS_ORIGINS ?? publicUrl).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
 });
 

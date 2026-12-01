@@ -1,12 +1,14 @@
-import { createHash } from 'node:crypto';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   SUPPORTED_VERSIONS, cardKeyResolver, chainResolvers, decode, hash, parseAvowId, staticResolver, tryVerify, verifyReceiptChain,
   type CardPayload, type IntentPayload, type KeyResolver, type ReceiptPayload,
 } from '@avowprotocol/sdk';
 import { newCode, spacedCode } from './codes.js';
 import { rateLimiter } from './limits.js';
-import type { CardRecord, Level, Store } from './store.js';
+import { ADMIN_CSP, ADMIN_PAGE } from './admin-page.js';
+import { optedOut, parseHit, visitorCounter } from './analytics.js';
+import { utcDay, type CardRecord, type Level, type StatRow, type Store } from './store.js';
 
 export interface RegistryOptions {
   store: Store;
@@ -22,12 +24,16 @@ export interface RegistryOptions {
   jwks?: { keys: Record<string, unknown>[] };
   /** Origins allowed to call the API from a browser ("*" for any). */
   corsOrigins?: string[];
+  /** Hex SHA-256 of the owner's admin token. Without it the admin dashboard and its API answer 404. */
+  adminTokenSha256?: string;
   now?: () => number;
   logger?: boolean;
 }
 
 const MAX_BODY = 64 * 1024;
 const MAX_INTENT_SECONDS = 7 * 86400;
+/** Usage counters the dashboard charts per day, besides website metrics. */
+export const USAGE_METRICS = ['visitor', 'pageview', 'card_registered', 'card_updated', 'intent_registered', 'code_lookup', 'verify_api', 'report', 'revocation_sync', 'log_head'] as const;
 const REPORT_REASONS = ['scam', 'impersonation', 'ignored_opt_out', 'not_ai_disclosed', 'wrong_purpose', 'harassment', 'other'] as const;
 
 /** Numbers a card lists for its phone and messaging channels, in E.164. */
@@ -62,6 +68,16 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const issuerLimit = rateLimiter(600, 60);     // intents per issuer, per minute
   const lookupLimit = rateLimiter(30, 60);      // verify-code lookups per IP, per minute
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
+  const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
+  const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
+  const seenVisitor = visitorCounter();
+  const ownHosts = (() => { try { return [new URL(o.publicUrl).hostname]; } catch { return []; } })();
+  const adminHash = /^[0-9a-f]{64}$/i.test(o.adminTokenSha256 ?? '') ? Buffer.from(o.adminTokenSha256!, 'hex') : null;
+
+  /** Adds 1 to a daily counter. Statistics never break or slow down the request they describe. */
+  const bump = (metric: string, key: string) => {
+    try { o.store.bump(metric, key || 'none', utcDay(now())).catch(() => undefined); } catch { /* ignore */ }
+  };
 
   /** Keys of registered agents first (their cards are already verified), then the operator's domain. */
   const keysFor = (extra: CardPayload[] = []): KeyResolver => chainResolvers(cardKeyResolver(extra), async (iss, kid) => {
@@ -131,7 +147,9 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       id: payload.sub, domain: operator.domain, jws, payload: payload as never, numbers: cardNumbers(payload), revoked: false, updatedAt: now(),
       level: existing && (existing.level === 'L2' || existing.level === 'L3') && level === 'L1' ? existing.level : level,
     };
+    rec.createdAt = existing?.createdAt ?? now();
     await o.store.putCard(rec);
+    bump(existing ? 'card_updated' : 'card_registered', rec.level);
     return reply.code(existing ? 200 : 201).send({ id: rec.id, level: rec.level, numbers: rec.numbers, url: `${o.publicUrl}/api/v1/cards/${encodeURIComponent(rec.id)}` });
   });
 
@@ -179,6 +197,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       const code = newCode();
       // The signed intent is not kept: it contains the person's number. Its verified payload (number hashed) is enough.
       if (await o.store.putIntent({ code, jti: p.jti, iss, jws: '', payload: stored, expiresAt: p.exp, createdAt: now() })) {
+        bump('intent_registered', String(p.purpose).slice(0, 64));
         return reply.code(201).send({ code, spoken: spacedCode(code), verify_url: `${o.publicUrl}/v/${code}`, expires_at: p.exp });
       }
     }
@@ -190,11 +209,13 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     const code = req.params.code.replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) return reply.code(400).send({ error: 'bad_code', detail: 'a verify code has 6 digits' });
     const intent = await o.store.getIntentByCode(code, now());
+    if (!intent) bump('code_lookup', 'unknown');
     if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
     const card = await o.store.getCard(intent.iss);
     const p = intent.payload as IntentPayload & { to: { type: string; hint: string | null } };
     const revoked = (await o.store.isRevoked(intent.jti)) ?? (card ? await o.store.isRevoked((card.payload as CardPayload).jti) : null);
     const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
+    bump('code_lookup', status);
     return {
       status,
       message: status === 'valid' ? 'This code was registered by the AI agent below for this contact.'
@@ -214,9 +235,10 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     const jws = jwsOf(req.body);
     if (!jws) return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<any avow object>" }' });
     let decoded: ReturnType<typeof decode>;
-    try { decoded = decode(jws); } catch (e) { return reply.code(400).send({ valid: false, error: 'malformed', detail: (e as Error).message }); }
+    try { decoded = decode(jws); } catch (e) { bump('verify_api', 'invalid'); return reply.code(400).send({ valid: false, error: 'malformed', detail: (e as Error).message }); }
     const v = await tryVerify(jws, { resolveKey: keysFor(), now: now(), isRevoked });
     const signer = await o.store.getCard((decoded.payload as { iss: string }).iss);
+    bump('verify_api', v.ok ? String(decoded.header.typ ?? 'unknown').slice(0, 64) : 'invalid');
     return {
       valid: v.ok, ...(v.ok ? {} : { error: v.code, detail: v.reason }),
       typ: decoded.header.typ, issuer: (decoded.payload as { iss: string }).iss,
@@ -240,6 +262,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       await o.store.revoke({ jti: r.jti, iss: `avow:${domain}`, at: r.at ?? now(), reason: r.reason ?? null });
       for (const c of await o.store.findCards({ domain, limit: 1000 })) if ((c.payload as CardPayload).jti === r.jti) { await o.store.setCardRevoked(c.id, true); cards++; }
     }
+    bump('revocation_sync', domain);
     return { domain, revoked: list.length, cards_revoked: cards };
   });
 
@@ -254,6 +277,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     const h = { log: r.log, seq: r.seq, hash: await hash(jws), at: now() };
     const saved = await o.store.putLogHead(h);
     if (!saved.ok) return reply.code(409).send({ error: 'stale', detail: saved.reason });
+    bump('log_head', 'all');
     return reply.code(201).send(h);
   });
 
@@ -286,8 +310,85 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       if (!i) return reply.code(404).send({ error: 'unknown_code' });
       agentId = i.iss;
     } else if (!(await o.store.getCard(target))) return reply.code(404).send({ error: 'unknown_agent' });
+    bump('report', reason);
     await o.store.addReport({ target: agentId, reason, detail: typeof b.detail === 'string' ? b.detail.slice(0, 1000) : null, at: now(), ipHash: ipOf(req) });
     return reply.code(201).send({ ok: true, message: 'Thank you. The report is recorded and shown on this agent\'s page.' });
+  });
+
+  // ---- Website analytics -------------------------------------------------------------------------------------------
+  /** Counts a page view. Daily aggregates only; no cookies; the IP is used in memory for the visitor count and dropped. */
+  app.post('/api/v1/hit', async (req, reply) => {
+    if (optedOut(req.headers)) return reply.code(204).send();
+    if (!hitLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const hit = parseHit(req.body, req.headers, [...ownHosts, req.hostname]);
+    if (!hit) return reply.code(400).send({ error: 'bad_request', detail: 'send { "path": "/page", "ref"?: "<document.referrer>", "lang"?: "en" }' });
+    bump('pageview', hit.path);
+    if (hit.referrer) bump('referrer', hit.referrer);
+    if (hit.lang) bump('lang', hit.lang);
+    if (hit.country) bump('country', hit.country);
+    if (seenVisitor(req.ip, String(req.headers['user-agent'] ?? ''), utcDay(now()))) bump('visitor', 'all');
+    return reply.code(204).send();
+  });
+
+  // ---- Owner dashboard ---------------------------------------------------------------------------------------------
+  const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow');
+  /** Checks the Bearer token; answers 404 when no admin token is configured, 429 after 5 failures per IP in 15 minutes. */
+  const adminAuth = async (req: FastifyRequest, reply: FastifyReply) => {
+    noStore(reply);
+    if (!adminHash) return reply.code(404).send({ error: 'not_found' });
+    const ip = ipOf(req);
+    const t = Date.now() / 1000;
+    const f = adminFailures.get(ip);
+    if (f && f.until > t && f.n >= 5) return reply.code(429).send({ error: 'too_many_requests' });
+    const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''));
+    const given = createHash('sha256').update(m ? m[1]!.trim() : '').digest();
+    if (m && timingSafeEqual(given, adminHash)) return;
+    if (!f || f.until <= t) adminFailures.set(ip, { n: 1, until: t + 900 }); else f.n++;
+    if (adminFailures.size > 10_000) for (const [k, v] of adminFailures) if (v.until <= t) adminFailures.delete(k);
+    return reply.code(401).send({ error: 'unauthorized' });
+  };
+
+  app.get('/admin', async (_req, reply) => {
+    noStore(reply);
+    if (!adminHash) return reply.code(404).send({ error: 'not_found' });
+    return reply.header('content-security-policy', ADMIN_CSP).header('referrer-policy', 'no-referrer').type('text/html; charset=utf-8').send(ADMIN_PAGE);
+  });
+
+  app.get<{ Querystring: { days?: string } }>('/api/v1/admin/stats', { preHandler: adminAuth }, async (req) => {
+    const days = Math.min(Math.max(Math.floor(Number(req.query.days ?? 30)) || 30, 1), 365);
+    const t = now();
+    const dayList = Array.from({ length: days }, (_, i) => utcDay(t - (days - 1 - i) * 86400));
+    const [rows, ov] = await Promise.all([o.store.stats(dayList[0]!), o.store.adminOverview(t)]);
+    const series: Record<string, { day: string; count: number }[]> = {};
+    const byKey: Record<string, Map<string, number>> = {};
+    const perDay: Record<string, Map<string, number>> = {};
+    for (const m of USAGE_METRICS) perDay[m] = new Map();
+    for (const r of rows as StatRow[]) {
+      (perDay[r.metric] ??= new Map()).set(r.day, (perDay[r.metric]!.get(r.day) ?? 0) + r.count);
+      (byKey[r.metric] ??= new Map()).set(r.key, (byKey[r.metric]!.get(r.key) ?? 0) + r.count);
+    }
+    for (const [m, map] of Object.entries(perDay)) series[m] = dayList.map((day) => ({ day, count: map.get(day) ?? 0 }));
+    const sorted = (m: string, limit = 50) => [...(byKey[m] ?? new Map<string, number>())].map(([key, count]) => ({ key, count }))
+      .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)).slice(0, limit);
+    const breakdown: Record<string, { key: string; count: number }[]> = {};
+    for (const m of Object.keys(byKey)) breakdown[m] = sorted(m);
+    const sum = (m: string) => (series[m] ?? []).reduce((a, p) => a + p.count, 0);
+    return {
+      days, from: dayList[0], to: dayList[dayList.length - 1], generated_at: t,
+      totals: {
+        cards: { total: ov.cardsTotal, revoked: ov.cardsRevoked, by_level: ov.cardsByLevel },
+        active_intents: ov.activeIntents, codes_looked_up: sum('code_lookup'), reports_total: ov.reportsTotal,
+        visitors: sum('visitor'), pageviews: sum('pageview'),
+      },
+      series, breakdown,
+      top: { pages: sorted('pageview', 10), referrers: sorted('referrer', 10), languages: sorted('lang', 10), countries: sorted('country', 10), operator_domains: ov.topDomains.slice(0, 10) },
+      newest_cards: ov.newestCards, newest_reports: ov.newestReports,
+    };
+  });
+
+  app.get('/api/v1/admin/recent', { preHandler: adminAuth }, async () => {
+    const ov = await o.store.adminOverview(now());
+    return { cards: ov.newestCards, reports: ov.newestReports };
   });
 
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found' }));

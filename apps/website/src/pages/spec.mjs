@@ -54,9 +54,31 @@ ${html}
 
   return page({
     path: "/spec/",
-    title: `Spec · ${title || "Avow Core"}`,
+    title: `${title || "Avow Core"} specification (draft)`,
+    crumb: "Specification",
     description:
-      "The Avow Core 0.2 draft specification: identifiers and keys, Agent Card and signed tool descriptions, Intent, Grant and limits, Envelope, Receipt, channel bindings, mapping to other standards, revocation, privacy, security and conformance.",
+      "Avow Core 0.2 draft spec: keys, Agent Card, signed tool descriptions, Intent, Grant, Envelope, Receipt, channel bindings, revocation, privacy and conformance.",
     body,
+    ogType: "article",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        headline: title || "Avow Core",
+        name: title || "Avow Core",
+        description: "The Avow Core 0.2 draft specification for verifiable AI agent identity, intent, permission, security and accountability.",
+        url: `${config.siteUrl}/spec/`,
+        datePublished: "2026-12-01",
+        dateModified: config.buildDate,
+        version: config.specVersion,
+        inLanguage: "en",
+        proficiencyLevel: "Expert",
+        license: "https://www.apache.org/licenses/LICENSE-2.0",
+        author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
+        publisher: { "@type": "Organization", name: "Avow", url: `${config.siteUrl}/` },
+        isBasedOn: `${config.repo}/blob/main/${specPath}`,
+        about: ["AI agent identity", "Agent authorization", "Digital signatures"],
+      },
+    ],
   });
 }

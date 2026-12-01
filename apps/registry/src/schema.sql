@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS avow_cards (
 );
 CREATE INDEX IF NOT EXISTS avow_cards_domain ON avow_cards (domain);
 CREATE INDEX IF NOT EXISTS avow_cards_numbers ON avow_cards USING gin (numbers);
+ALTER TABLE avow_cards ADD COLUMN IF NOT EXISTS created_at bigint;
 
 CREATE TABLE IF NOT EXISTS avow_intents (
   code        text NOT NULL,
@@ -47,3 +48,13 @@ CREATE TABLE IF NOT EXISTS avow_reports (
   ip_hash  text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS avow_reports_target ON avow_reports (target);
+
+-- Daily aggregates for the owner dashboard (page views, referrer hosts, usage counters).
+-- Counts only: no IPs, no numbers, no per-person rows.
+CREATE TABLE IF NOT EXISTS avow_stats_daily (
+  day     date NOT NULL,
+  metric  text NOT NULL,
+  key     text NOT NULL,
+  count   integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, metric, key)
+);

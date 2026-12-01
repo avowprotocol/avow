@@ -350,9 +350,27 @@ npx avow --help                       # options for each command`,
 
   return page({
     path: "/developers/",
-    title: "Developers",
+    title: "Developers: TypeScript SDK and CLI quickstart",
+    crumb: "Developers",
     description:
-      "Quickstart for the Avow SDK (@avowprotocol/sdk) and CLI: generate keys, publish jwks.json, sign Agent Cards, Intents, Grants, Envelopes and Receipts, verify actions, and integrate with A2A and MCP.",
+      "Quickstart for the Avow TypeScript SDK and CLI: keys, jwks.json, Agent Cards, Intents, Grants, Envelopes and Receipts, verifying requests, A2A and MCP.",
     body,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        name: "Avow TypeScript SDK (@avowprotocol/sdk)",
+        description:
+          "Reference TypeScript SDK and CLI for the Avow trust protocol: create and verify Agent Cards, Intents, Grants, Envelopes and Receipts.",
+        codeRepository: config.repo,
+        url: `${config.siteUrl}/developers/`,
+        programmingLanguage: "TypeScript",
+        runtimePlatform: "Node.js 20+, Deno, Bun, Cloudflare Workers, browsers",
+        license: "https://www.apache.org/licenses/LICENSE-2.0",
+        version: "0.2.0",
+        author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
+        creator: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
+      },
+    ],
   });
 }

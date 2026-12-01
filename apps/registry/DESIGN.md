@@ -24,6 +24,10 @@ An open-source service that anyone can run. avowprotocol.dev runs a public insta
 | POST | `/api/v1/reports` | public, rate-limited | Report an agent or a code |
 | GET | `/.well-known/avow/jwks.json` | public | The registry's own keys (it signs level attestations) |
 | GET | `/health` | public | Liveness |
+| POST | `/api/v1/hit` | public, rate-limited | Website analytics: `{ path, ref?, lang? }` → 204. Daily counts only (see Analytics). |
+| GET | `/admin` | page is public, data needs the admin token | Owner dashboard (one self-contained page). 404 unless `ADMIN_TOKEN_SHA256` is set. |
+| GET | `/api/v1/admin/stats?days=30` | `Authorization: Bearer <admin token>` | Totals, per-day series per metric, breakdowns, top pages/referrers/languages/countries/operator domains, newest 20 cards and reports |
+| GET | `/api/v1/admin/recent` | `Authorization: Bearer <admin token>` | Newest 20 cards and newest 20 reports (reason, target, time; never reporter data) |
 
 ## Rules
 - **No accounts.** Writes are authenticated by Avow signatures only.
@@ -33,3 +37,10 @@ An open-source service that anyone can run. avowprotocol.dev runs a public insta
 - **Abuse limits:** limits per IP and per issuer on writes and on lookups of codes; codes are random 6-digit numbers, unique while valid.
 - **Storage:** an in-memory store for development and tests, and Postgres for production, behind one `Store` interface.
 - **Stack:** Node 20+, Fastify, `@avowprotocol/sdk`, configured by environment variables, one Docker image.
+
+## Analytics and owner dashboard
+- **One table, counts only:** `avow_stats_daily (day, metric, key, count)`. Website metrics: `pageview` (key = path, query string dropped), `referrer` (key = referrer host name only, own host dropped), `lang` (2 letters), `country` (from a `CF-IPCountry` or `X-Country` header set by the proxy, skipped otherwise), `visitor` (key `all`). Usage counters: `card_registered` / `card_updated` (key = level), `intent_registered` (purpose), `code_lookup` (valid / expired / revoked / unknown), `verify_api` (typ, or `invalid`), `report` (reason), `revocation_sync` (operator domain), `log_head`.
+- **Unique visitors without tracking:** a SHA-256 of (IP + user agent) with a random secret that is replaced at UTC midnight, kept in memory only. Nobody, including the registry operator, can link visitors across days. With several registry nodes, each counts its own visitors.
+- **No cookies, no third-party scripts, no raw IPs, no phone numbers** in the statistics. Browsers that send `DNT: 1` or `Sec-GPC: 1` are not counted at all.
+- Counting never breaks a request: a failure to write a counter is ignored.
+- **Admin access:** the token itself is never stored; the registry keeps only its SHA-256 (`ADMIN_TOKEN_SHA256`) and compares hashes in constant time. 5 failed attempts per IP in 15 minutes → 429. Without the variable, `/admin` and `/api/v1/admin/*` answer 404. Admin responses carry `Cache-Control: no-store` and `X-Robots-Tag: noindex`; the page has a strict Content-Security-Policy (its own inline script and style by hash; it may call only this registry, `api.npmjs.org` and `api.github.com`, for npm downloads and GitHub stars).
