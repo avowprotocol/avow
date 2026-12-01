@@ -37,8 +37,20 @@
     "jose": "^6.2.19"
   },
   "devDependencies": {
+    "@types/node": "^20.19.0",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12",
-    "@types/node": "^20.19.0"
+    "vitest": "^4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avowprotocol/avow.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://avowprotocol.dev",
+  "bugs": {
+    "url": "https://github.com/avowprotocol/avow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
