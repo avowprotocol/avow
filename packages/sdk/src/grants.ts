@@ -1,9 +1,9 @@
-import { TYP } from './constants.js';
+import { DELEGATE_SCOPE, TYP } from './constants.js';
 import { nowSeconds } from './encoding.js';
 import { AvowError, toAvowError, type AvowErrorCode } from './errors.js';
 import { hash } from './hash.js';
 import { limitsWidening, mergeLimits } from './limits.js';
-import { scopesNotCovered } from './scopes.js';
+import { scopeAllowed, scopesNotCovered } from './scopes.js';
 import type { CardPayload, GrantPayload, KeyResolver } from './types.js';
 import { verify, type RevocationChecker } from './verify.js';
 
@@ -31,7 +31,8 @@ const fail = (code: AvowErrorCode, reason: string): GrantChainResult => ({ ok: f
 
 /**
  * Verifies a grant and its delegation chain (§6.2), leaf first:
- * every signature and lifetime, parent hashes, iss = parent's sub, scopes
+ * every signature and lifetime, parent hashes, iss = parent's sub, the
+ * parent holds agent.delegate (or a wildcard covering it), scopes
  * subset, limits not looser, exp not later, and a root issued by the
  * principal or operator. With a card: leaf sub = card sub and scopes within
  * the card's max_scopes.
@@ -72,6 +73,9 @@ export async function verifyGrantChain(chain: string[], opts: GrantChainOptions)
     }
     if (child.iss !== parent.sub) {
       return fail('delegation_iss_mismatch', `${label(i)} was issued by ${child.iss}, but its parent was granted to ${parent.sub}`);
+    }
+    if (!scopeAllowed(parent.scopes, DELEGATE_SCOPE)) {
+      return fail('delegation_not_allowed', `${label(i + 1)} does not include ${DELEGATE_SCOPE}, so it cannot be delegated`);
     }
     const extra = scopesNotCovered(child.scopes, parent.scopes);
     if (extra.length) return fail('scope_widened', `${label(i)} adds scopes the parent does not have: ${extra.join(', ')}`);

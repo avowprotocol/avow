@@ -36,6 +36,7 @@ export function summary(header: ProtectedHeader, payload: Record<string, unknown
       if (payload.principal) lines.push(row('principal', (payload.principal as { id: string }).id));
       pick('purposes', 'purposes');
       pick('max scopes', 'max_scopes');
+      if (Array.isArray(payload.tools)) lines.push(row('tools', (payload.tools as { name: string }[]).map((t) => t.name)));
       break;
     case 'avow-intent+jwt':
       pick('to', 'to');

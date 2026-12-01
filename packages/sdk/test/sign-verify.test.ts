@@ -37,9 +37,9 @@ describe('sign and verify all five object types', () => {
     const grant = await verify(w.rootGrant, { resolveKey, now: NOW, expectTyp: TYP.grant });
     expect(grant.header).toMatchObject({ alg: 'EdDSA', typ: 'avow-grant+jwt', kid: w.principal.kid, iss: IDS.principal });
 
-    const intent = await createIntent({ iat: NOW, to: { type: 'tel', value: '+919840012345' }, purpose: 'appointment', grant: w.rootGrant }, w.agent);
+    const intent = await createIntent({ iat: NOW, to: { type: 'tel', value: '+447700900123' }, purpose: 'appointment', grant: w.rootGrant }, w.agent);
     const vi = await verify(intent, { resolveKey, now: NOW, expectTyp: TYP.intent });
-    expect(vi.payload).toMatchObject({ v: 'avow/0.1', iss: IDS.agent, iat: NOW, exp: NOW + 3600, grant: await hash(w.rootGrant) });
+    expect(vi.payload).toMatchObject({ v: 'avow/0.2', iss: IDS.agent, iat: NOW, exp: NOW + 3600, grant: await hash(w.rootGrant) });
     expect(vi.payload.jti).toMatch(/^[0-9a-f-]{36}$/);
 
     const env = await createEnvelope({ to: { type: 'avow', value: IDS.receiver }, intent, grant: w.rootGrant, action: 'booking.request', body: 'hi', iat: NOW }, w.agent);

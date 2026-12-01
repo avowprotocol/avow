@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
-  cardKeyResolver, chainResolvers, decode, hash, parseAvowId, staticResolver, tryVerify, verifyReceiptChain,
+  SUPPORTED_VERSIONS, cardKeyResolver, chainResolvers, decode, hash, parseAvowId, staticResolver, tryVerify, verifyReceiptChain,
   type CardPayload, type IntentPayload, type KeyResolver, type ReceiptPayload,
 } from '@avowprotocol/sdk';
 import { newCode, spacedCode } from './codes.js';
@@ -37,7 +37,7 @@ export function cardNumbers(card: CardPayload): string[] {
   return [...out];
 }
 
-/** "+919840012345" → "+91 98•••••345": enough for the person to recognise their own number, never the full value. */
+/** "+447700900123" → "+4477•••••123": enough for the person to recognise their own number, never the full value. */
 export function maskNumber(n: string): string {
   return n.length < 8 ? '•••' : `${n.slice(0, 5)}${'•'.repeat(Math.max(3, n.length - 8))}${n.slice(-3)}`;
 }
@@ -93,7 +93,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     return typeof v === 'string' && v.length < MAX_BODY ? v.trim() : null;
   };
 
-  app.get('/health', async () => ({ ok: true, version: 'avow-registry/0.1', time: now() }));
+  app.get('/health', async () => ({ ok: true, version: 'avow-registry/0.2', accepts: SUPPORTED_VERSIONS, time: now() }));
   app.get('/.well-known/avow/jwks.json', async (_req, reply) => reply.header('cache-control', 'public, max-age=300').send(o.jwks ?? { keys: [] }));
 
   // ---- Agent Cards -------------------------------------------------------------------------------------------------
@@ -143,8 +143,8 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
 
   app.get<{ Querystring: { domain?: string; number?: string; limit?: string } }>('/api/v1/agents', async (req, reply) => {
     const { domain, number } = req.query;
-    if (!domain && !number) return reply.code(400).send({ error: 'bad_request', detail: 'search by ?domain= or ?number= (E.164, e.g. +919840012345)' });
-    if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +919840012345' });
+    if (!domain && !number) return reply.code(400).send({ error: 'bad_request', detail: 'search by ?domain= or ?number= (E.164, e.g. +447700900123)' });
+    if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +447700900123' });
     const limit = Math.min(Math.max(Number(req.query.limit ?? 20) || 20, 1), 100);
     const cards = await o.store.findCards({ domain: domain?.toLowerCase(), number, limit });
     return { agents: cards.map(publicAgent) };

@@ -23,6 +23,7 @@ export type AvowErrorCode =
   | 'chain_broken'
   | 'chain_incomplete'
   | 'delegation_iss_mismatch'
+  | 'delegation_not_allowed'
   | 'scope_widened'
   | 'limit_widened'
   | 'exp_widened'
@@ -50,7 +51,10 @@ export type AvowErrorCode =
   // Receipt chains (§8)
   | 'log_mismatch'
   | 'seq_gap'
-  | 'prev_mismatch';
+  | 'prev_mismatch'
+  // Tool descriptions (§4.1)
+  | 'tool_not_listed'
+  | 'tool_mismatch';
 
 export class AvowError extends Error {
   readonly code: AvowErrorCode;

@@ -18,7 +18,8 @@ export {
 export { verify, tryVerify, type VerifyOptions, type RevocationChecker } from './verify.js';
 export { validatePayload } from './validate.js';
 export { isValidScope, scopeCovers, scopeAllowed, scopesNotCovered } from './scopes.js';
-export { withinHours, limitsWidening, mergeLimits, countriesOf } from './limits.js';
+export { withinHours, limitsWidening, mergeLimits, countriesOf, contactAllowed } from './limits.js';
+export { canonicalJson, toolDescriptionHash, checkTool, type ToolDescription, type CheckToolResult } from './tools.js';
 export { callingCodeCountries } from './countries.js';
 export { verifyGrantChain, assertGrantChain, type GrantChainOptions, type GrantChainResult } from './grants.js';
 export { verifyReceiptChain, type ReceiptChainOptions, type ReceiptChainResult } from './receipts.js';

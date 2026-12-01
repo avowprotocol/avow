@@ -22,7 +22,7 @@ export default function developers() {
     <p class="eyebrow">Developers</p>
     <h1>Sign, send, verify, record</h1>
     <p class="lead">The TypeScript SDK <code>@avowprotocol/sdk</code> and the <code>avow</code> CLI cover the whole of Avow Core: the five objects, delegated grants, replay protection, duplicate detection and receipt chains. Node 20+, ESM, Ed25519 via WebCrypto.</p>
-    <p class="notice"><strong>Pre-release.</strong> The SDK is being written alongside the 0.1 draft. Function names below are the planned API; argument and return shapes may still change, and the package may not be published to npm yet. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
+    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. Function names below are the planned API; argument and return shapes may still change, and the package may not be published to npm yet. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
   </div>
 </header>
 
@@ -52,6 +52,8 @@ export default function developers() {
         <tr><td><code>verify(jws, { resolveKey })</code></td><td>Verify any Avow object (header, key, signature, times)</td></tr>
         <tr><td><code>verifyGrantChain(chain, { resolveKey, card })</code></td><td>Walk a delegated chain; each grant only narrows its parent</td></tr>
         <tr><td><code>checkAction({ envelope, intent, grants, card, body, resolveKey, seen })</code></td><td>Everything a receiver must check before acting</td></tr>
+        <tr><td><code>toolDescriptionHash(tool)</code> / <code>checkTool(card, tool, { server })</code></td><td>Sign and check MCP tool descriptions against an Agent Card</td></tr>
+        <tr><td><code>contactAllowed(history, limit, now)</code></td><td>The per-person contact limit, for the platform that keeps the contact history</td></tr>
         <tr><td><code>verifyReceiptChain(receipts, { resolveKey })</code></td><td>Check signatures, <code>seq</code> and <code>prev</code> links of a log</td></tr>
         <tr><td><code>wellKnownResolver()</code></td><td>Key resolver that fetches <code>/.well-known/avow/jwks.json</code></td></tr>
         <tr><td><code>memoryReplayStore()</code></td><td>In-memory store of seen <code>jti</code>s and <code>ref</code>s (use Redis or a DB in production)</td></tr>
@@ -229,13 +231,13 @@ const report = await verifyReceiptChain(allReceipts, { resolveKey });`,
     <p>Publish the latest receipt hash of each log (the log head) to a registry periodically, so anyone can show the history wasn't rewritten.</p>
 
     <h2 id="delegation">Delegated grants</h2>
-    <p>An agent with <code>agent.delegate</code> can pass part of its grant to another agent. The child grant's <code>iss</code> is the parent's <code>sub</code>, its <code>parent</code> is the parent's hash, and it can only narrow: fewer scopes, stricter limits, earlier expiry. Chains travel leaf first.</p>
+    <p>Only an agent whose grant includes <code>agent.delegate</code> (or <code>agent.*</code>) can pass part of its grant to another agent; otherwise the chain fails with <code>delegation_not_allowed</code>. The child does not need <code>agent.delegate</code> unless it delegates further. The child grant's <code>iss</code> is the parent's <code>sub</code>, its <code>parent</code> is the parent's hash, and it can only narrow: fewer scopes, stricter limits, earlier expiry. Chains travel leaf first.</p>
     ${codeBlock(
       `import { verifyGrantChain } from "@avowprotocol/sdk";
 
 // chain = [leafGrant, parentGrant, rootGrant]  (leaf first)
 const chainResult = await verifyGrantChain(chain, { resolveKey, card });
-// fails if any link widens scopes or limits, outlives its parent,
+// fails if a parent lacks agent.delegate, any link widens scopes or limits, outlives its parent,
 // exceeds the card's max_scopes, or doesn't end at the principal or operator`,
       "js",
       "delegation.js"
@@ -291,6 +293,24 @@ const chainResult = await verifyGrantChain(chain, { resolveKey, card });
       },
       "MCP response"
     )}
+    <h3>Signed tool descriptions</h3>
+    <p>A changed tool description can carry hidden instructions. The operator lists the tools it vouches for in its Agent Card, with a hash of each tool's name, description and input schema (RFC 8785 canonical JSON). The server points to that card in its <code>tools/list</code> result, and the client checks each tool before its model sees it.</p>
+    ${jsonBlock(
+      {
+        tools: [{ name: "crm_lookup", description_hash: "sha256:…", server: "https://mcp.northwind-clinic.example/crm" }],
+      },
+      "Agent Card (excerpt)"
+    )}
+    ${codeBlock(
+      `import { checkTool } from "@avowprotocol/sdk";
+
+for (const tool of toolsListResult.tools) {
+  const r = await checkTool(verifiedCard, tool, { server: "https://mcp.northwind-clinic.example/crm" });
+  if (!r.ok) hide(tool, r.code);   // "tool_not_listed" or "tool_mismatch"
+}`,
+      "js",
+      "mcp-client.js"
+    )}
     <p class="small muted">Field names follow spec §9.5. A2A and MCP field layouts are excerpts; follow each protocol's own specification for the rest of the message.</p>
 
     <h2 id="cli">CLI</h2>
@@ -302,19 +322,22 @@ npx avow intent create  ...           # sign an Intent
 npx avow grant create   ...           # sign a Grant
 npx avow receipt create ...           # sign the next Receipt in a log
 npx avow verify <jws>                 # verify any Avow object
-npx avow chain verify <file>          # verify a grant chain or receipt chain
+npx avow chain verify <file>          # verify a receipt chain
+npx avow grant verify-chain <file>    # verify a delegated grant chain
+npx avow tool hash <tool.json>        # description_hash for a card's tools list
 npx avow --help                       # options for each command`,
       "sh",
       "Terminal"
     )}
 
     <h2 id="conformance">Conformance</h2>
-    <p>An implementation is <strong>Avow Core 0.1 conformant</strong> when it can:</p>
+    <p>An implementation is <strong>Avow Core ${config.specVersion} conformant</strong> when it can:</p>
     <ol>
-      <li>produce and verify all five object types;</li>
-      <li>walk delegated grant chains;</li>
+      <li>produce all five object types as 0.2 objects, and verify 0.1 and 0.2 objects;</li>
+      <li>walk delegated grant chains, including the <code>agent.delegate</code> rule and the limit comparison;</li>
       <li>reject replayed envelopes and duplicate intents;</li>
-      <li>keep a verifiable receipt chain.</li>
+      <li>keep a verifiable receipt chain;</li>
+      <li>compute tool description hashes and check them against a card.</li>
     </ol>
     <p>The test vectors in the repository's <code>conformance/</code> directory are normative. Writing an implementation in another language? Run it against the vectors and tell us how it went. Mismatches are how the spec gets better.</p>
     <div class="btn-row">

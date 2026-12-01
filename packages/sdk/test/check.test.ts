@@ -130,20 +130,20 @@ describe('checkAction', () => {
     const { send, intent } = await setup();
     const call = async (value: string, country?: string) =>
       send({ to: { type: 'tel', value }, intent: await intent({ to: { type: 'tel', value }, channel: 'voice', ref: value + (country ?? '') }), action: 'message.send', ...(country ? { country } : {}) });
-    expect(await call('+919840012345')).toMatchObject({ status: 200 });
-    expect(await call('+447700900123')).toMatchObject({ status: 403, code: 'country_not_allowed' });
-    expect(await call('+447700900123', 'IN')).toMatchObject({ status: 200 });
+    expect(await call('+447700900123')).toMatchObject({ status: 200 });
+    expect(await call('+12025550123')).toMatchObject({ status: 403, code: 'country_not_allowed' });
+    expect(await call('+12025550123', 'GB')).toMatchObject({ status: 200 });
     expect(await call('12345')).toMatchObject({ status: 403, code: 'country_not_allowed' });
   });
 
   it('enforces counterparties and max_amount', async () => {
-    const allowed = { type: 'tel' as const, value: '+919840012345' };
+    const allowed = { type: 'tel' as const, value: '+447700900123' };
     const { send, intent } = await setup({
       grant: { scopes: ['message.send', 'payment.initiate'], limits: { counterparties: [allowed], max_amount: { value: 1000, currency: 'INR' } } },
     });
     const to = (value: string) => ({ type: 'tel' as const, value });
     expect(await send({ to: allowed, intent: await intent({ to: allowed, ref: 'x1' }), action: 'message.send' })).toMatchObject({ status: 200 });
-    expect(await send({ intent: await intent({ to: to('+919999999999'), ref: 'x2' }), action: 'message.send' })).toMatchObject({ code: 'counterparty_not_allowed' });
+    expect(await send({ intent: await intent({ to: to('+447700900999'), ref: 'x2' }), action: 'message.send' })).toMatchObject({ code: 'counterparty_not_allowed' });
     const pay = (amount: { value: number; currency: string }, ref: string) => intent({ to: allowed, ref }).then((i) => send({ intent: i, action: 'payment.initiate', amount }));
     expect(await pay({ value: 999, currency: 'INR' }, 'p1')).toMatchObject({ status: 200 });
     expect(await pay({ value: 1001, currency: 'INR' }, 'p2')).toMatchObject({ code: 'amount_exceeded' });

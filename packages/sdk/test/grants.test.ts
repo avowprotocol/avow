@@ -41,7 +41,7 @@ describe('verifyGrantChain', () => {
       purposes: ['appointment'],
       channels: ['voice', 'https'],
       hours: { tz: 'Asia/Kolkata', from: '10:00', to: '18:00' },
-      countries: ['IN'],
+      countries: ['GB'],
     });
     expect(r.effective?.confirm).toEqual(['booking.create']);
     expect(r.grants).toHaveLength(2);
@@ -58,7 +58,7 @@ describe('verifyGrantChain', () => {
     ['wildcard wider than parent', { scopes: ['payment.*'] }, 'scope_widened'],
     ['purposes', { limits: { purposes: ['appointment', 'support'] } }, 'limit_widened'],
     ['channels', { limits: { channels: ['voice', 'sms'] } }, 'limit_widened'],
-    ['countries', { limits: { countries: ['IN', 'US'] } }, 'limit_widened'],
+    ['countries', { limits: { countries: ['GB', 'US'] } }, 'limit_widened'],
     ['hours', { limits: { hours: { tz: 'Asia/Kolkata', from: '07:00', to: '12:00' } } }, 'limit_widened'],
     ['hours in another time zone', { limits: { hours: { tz: 'UTC', from: '10:00', to: '11:00' } } }, 'limit_widened'],
     ['exp', { exp: NOW + 2 * 86400 }, 'exp_widened'],

@@ -1,6 +1,6 @@
-# Avow Core 0.1 conformance vectors
+# Avow Core 0.2 conformance vectors
 
-These test vectors are **normative** (spec §14). An implementation is Avow Core 0.1 conformant when it produces the expected result for every vector here, and can also produce objects that this suite's reference implementation accepts.
+These test vectors are **normative** (spec §14). An implementation is Avow Core 0.2 conformant when it produces the expected result for every vector here, and can also produce objects that this suite's reference implementation accepts.
 
 All files are plain JSON, so any language can use them.
 
@@ -14,6 +14,8 @@ conformance/
     check-action.json      a receiver checking envelope + intent + grants + card (§7, §9.1)
     receipt-chains.json    receipt hash chains (§8)
     hash.json              the sha256:<base64url> hash (§3.3)
+    tools.json             canonical JSON, tool description hashes and tool checks (§4.1)
+    limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 
@@ -22,6 +24,7 @@ conformance/
 Every vector file has:
 
 - `now`: the Unix time to verify at. Some vectors and steps override it with their own `now`. Never use the wall clock.
+- `avow` and `accepts`: the version the vectors are written in (`avow/0.2`) and the versions a verifier must accept (`avow/0.1`, `avow/0.2`). Some vectors are 0.1 objects on purpose.
 - `cards`: Agent Card JWSs. Agent keys are published only in their cards.
 - `vectors`: the test cases. Each has an `id`, a `description` and an `expect`.
 
@@ -42,7 +45,7 @@ Each vector has `jws` and, optionally, `expect_typ`: the verifier was asked for 
 Each vector has `chain` (grant JWSs, **leaf first**) and `card` (the Agent Card of the leaf grant's `sub`). Verify `card`, then the chain:
 
 1. Verify every grant (`typ` `avow-grant+jwt`).
-2. For each delegated grant (with a `parent`): the next grant in the chain must hash to `parent`. Its `iss` must equal the parent's `sub`. Its `scopes` must be covered by the parent's. Each stated limit must be at least as strict as the parent's, and `exp` must not be later than the parent's. A limit the child leaves out is inherited.
+2. For each delegated grant (with a `parent`): the next grant in the chain must hash to `parent`. Its `iss` must equal the parent's `sub`. The parent's scopes must cover `agent.delegate` (`delegation_not_allowed`). Its `scopes` must be covered by the parent's. Each stated limit must be at least as strict as the parent's (§6.3; a `null` where the parent restricts, or a changed unknown limit, is `limit_widened`), and `exp` must not be later than the parent's. A limit the child leaves out is inherited.
 3. The last grant must have no parent, and its `iss` must be the card's `principal.id` or `operator.id`.
 4. The leaf `sub` must equal `card.sub`, and the leaf `scopes` must be covered by `card.max_scopes`.
 
@@ -68,7 +71,8 @@ The receiver checks, in this order:
    - `intent.on_behalf_of` must be the card's principal.
    - `intent.channel` must be in the card's channel types and in `limits.channels`.
    - `now` must be inside `limits.hours`, in the grant's time zone. `from` is inclusive and `to` is exclusive.
-   - The counterparty's country, from its E.164 calling code, must be in `limits.countries`.
+   - The counterparty's country, from its E.164 calling code, must be in `limits.countries`. A hashed phone number under a `countries` limit is denied.
+   - Stateful limits (`max_contacts_per_day`, `max_contacts_per_person`) are not checked here.
 6. **Replay**: an envelope `jti` already seen from the same `iss` before its `exp` is rejected as `replay` (401).
 7. **Duplicate intent**: the first intent seen for an `iss` + `ref` is remembered until its `exp`. A *different* intent with the same `iss` + `ref` is rejected as `duplicate_intent` (409). Another envelope under the *same* intent is not a duplicate. Steps 6 and 7 only run once everything else has passed, so a rejected request does not use up its `jti` or `ref`.
 
@@ -88,6 +92,18 @@ The first receipt of a run may be from the middle of a log. A receipt with `seq`
 
 Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the result as `sha256:<unpadded base64url>`.
 
+## tools.json
+
+- `card`: a card (kind `machine`) signed by the operator, whose `tools` list signs two tool descriptions. Verify it with `keys/jwks/voiceops.example.json`.
+- `canonical_json`: serialize `input` as RFC 8785 canonical JSON; the result must equal `expect` exactly.
+- `tool_hashes`: build `{"name", "description" ("" if absent), "inputSchema" ({} if absent)}` from `tool`, serialize it canonically (that string is in `canonical`), and hash it. The result must equal `expect`.
+- `vectors`: check `tool`, received from `server`, against the card (§4.1). Expect `{ "ok": true }` or `{ "ok": false, "error": "tool_not_listed" | "tool_mismatch" }`.
+
+## limits.json
+
+- `limits_widening`: is `child` looser than `parent` under §6.3? Expect `widened`.
+- `vectors`: with `history` (Unix times of earlier contacts with one person) and `limit` (`max_contacts_per_person`), may one more contact happen at the file's `now`? Expect `allowed`.
+
 ## Error codes
 
 | Code | Status | Meaning |
@@ -99,7 +115,7 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 | `iss_mismatch` | 401 | header `iss` ≠ payload `iss` |
 | `unknown_key` | 401 | no key with that `kid` for that signer |
 | `bad_signature` | 401 | the signature does not verify |
-| `bad_version` | 401 | `v` is not `avow/0.1` |
+| `bad_version` | 401 | `v` is not `avow/0.1` or `avow/0.2` |
 | `iat_in_future` | 401 | `iat` is more than 300 s after `now` |
 | `expired` | 401 | `now` ≥ `exp` |
 | `missing_exp` | 401 | `exp` is missing on an intent, grant or envelope |
@@ -107,12 +123,13 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 | `issuer_mismatch`, `intent_mismatch`, `grant_mismatch`, `body_mismatch`, `audience_mismatch` | 401 | the objects or the body do not belong together |
 | `chain_empty`, `chain_broken`, `chain_incomplete` | 401 | the grant chain is missing a grant or its links are wrong |
 | `replay` | 401 | the envelope `jti` was already used |
-| `delegation_iss_mismatch`, `scope_widened`, `limit_widened`, `exp_widened` | 403 | the delegation breaks §6.2 |
+| `delegation_iss_mismatch`, `delegation_not_allowed`, `scope_widened`, `limit_widened`, `exp_widened` | 403 | the delegation breaks §6.2 or §6.3 |
 | `untrusted_root`, `sub_mismatch`, `exceeds_card_scopes` | 403 | the grant is not rooted in the card's principal or operator, or goes beyond the card |
 | `scope_denied`, `purpose_not_in_card`, `purpose_not_allowed`, `principal_mismatch`, `channel_not_allowed`, `outside_hours`, `country_not_allowed`, `counterparty_not_allowed`, `amount_exceeded` | 403 | not permitted |
 | `revoked` | 403 | listed in the issuer's `revoked.json` |
 | `duplicate_intent` | 409 | another intent already used this `iss` + `ref` |
 | `log_mismatch`, `seq_gap`, `prev_mismatch` | n/a | the receipt chain is broken |
+| `tool_not_listed`, `tool_mismatch` | n/a | the tool is not in the card, or its description differs from the signed one |
 
 ## Regenerating
 

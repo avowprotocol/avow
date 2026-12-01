@@ -70,8 +70,9 @@ export default function community() {
   <section class="section" id="roadmap" aria-labelledby="roadmap-h">
     <div class="section-head"><h2 id="roadmap-h">Roadmap</h2><p class="muted">Order, not dates. Each step lands when it's ready and reviewed.</p></div>
     <ol class="roadmap">
-      <li class="now"><h3>Avow Core 0.1 draft <span class="tag">now</span></h3><p>The five objects, channel bindings, mapping to other standards, a reference SDK and CLI, conformance vectors. Public comment open.</p></li>
-      <li><h3>Registry</h3><p>Open-source registry: card indexing, operator vetting (assurance levels L0–L3), revocation mirroring, verify codes and the public verify page. A Merkle transparency log for receipt log heads (RFC 6962 style) is planned for 0.2.</p></li>
+      <li><h3>Avow Core 0.1 draft</h3><p>The five objects, channel bindings, mapping to other standards, a reference SDK and CLI, conformance vectors.</p></li>
+      <li class="now"><h3>Avow Core 0.2 draft <span class="tag">now</span></h3><p>Delegation needs <code>agent.delegate</code>, a per-person contact limit, the <code>political</code> purpose, signed MCP tool descriptions, and the rules 0.1 left open, now normative. Public comment open.</p></li>
+      <li><h3>Registry</h3><p>Open-source registry: card indexing, operator vetting (assurance levels L0–L3), revocation mirroring, verify codes and the public verify page. A Merkle transparency log for receipt log heads (RFC 6962 style) is planned for a later version.</p></li>
       <li><h3>MCP and A2A profiles</h3><p>Detailed profiles for carrying Avow objects in MCP <code>_meta</code> and A2A extensions and metadata, plus mappings to IETF agent-identity work and W3C Verifiable Credentials once those settle.</p></li>
       <li><h3>Avow 1.0</h3><p>A stable spec under semantic versioning, multiple independent implementations passing the conformance suite, and maintainers from at least three organisations.</p></li>
     </ol>
@@ -96,7 +97,7 @@ export default function community() {
     path: "/community/",
     title: "Community & governance",
     description:
-      "How to contribute to Avow, how Avow Proposals work, how to report a vulnerability, the Apache-2.0 licence, and the roadmap from the 0.1 draft to 1.0.",
+      "How to contribute to Avow, how Avow Proposals work, how to report a vulnerability, the Apache-2.0 licence, and the roadmap from the 0.2 draft to 1.0.",
     body,
   });
 }

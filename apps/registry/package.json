@@ -1,6 +1,6 @@
 {
   "name": "@avowprotocol/registry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Avow registry and verify service: agent lookup, verify codes, revocations, receipt log heads, reports.",
   "license": "Apache-2.0",
   "type": "module",
@@ -16,7 +16,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@avowprotocol/sdk": "^0.1.0",
+    "@avowprotocol/sdk": "^0.2.0",
     "fastify": "^5.12.8",
     "pg": "^8.23.1"
   },

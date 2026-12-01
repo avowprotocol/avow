@@ -1,5 +1,7 @@
 # Avow Core 0.1
 
+> **Superseded.** Draft 0.2 replaces this draft: see [avow-core-0.2.md](avow-core-0.2.md).
+
 **Status:** Draft. Version 0.1, 1 December 2026. Breaking changes are expected before 1.0.
 **Editors:** the Avow contributors (created by SharyX).
 **License:** Apache-2.0.

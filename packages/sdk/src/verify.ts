@@ -1,5 +1,5 @@
 import { compactVerify, errors as joseErrors } from 'jose';
-import { MAX_IAT_SKEW_SECONDS, TYP, VERSION, type AvowTyp } from './constants.js';
+import { MAX_IAT_SKEW_SECONDS, SUPPORTED_VERSIONS, TYP, type AvowTyp } from './constants.js';
 import { decode, isAvowTyp } from './decode.js';
 import { fromUtf8, nowSeconds } from './encoding.js';
 import { AvowError, toAvowError } from './errors.js';
@@ -98,7 +98,9 @@ export async function verify(jws: string, opts: VerifyOptions): Promise<Verified
   if (payload.iss !== header.iss) {
     throw new AvowError('iss_mismatch', `header iss (${header.iss}) and payload iss (${String(payload.iss)}) differ`);
   }
-  if (payload.v !== VERSION) throw new AvowError('bad_version', `v must be "${VERSION}" (got ${JSON.stringify(payload.v)})`);
+  if (!(SUPPORTED_VERSIONS as readonly unknown[]).includes(payload.v)) {
+    throw new AvowError('bad_version', `v must be one of ${SUPPORTED_VERSIONS.map((x) => `"${x}"`).join(', ')} (got ${JSON.stringify(payload.v)})`);
+  }
   if (typeof payload.iat === 'number' && payload.iat > now + MAX_IAT_SKEW_SECONDS) {
     throw new AvowError('iat_in_future', `iat is ${payload.iat - now}s in the future (max ${MAX_IAT_SKEW_SECONDS}s)`);
   }

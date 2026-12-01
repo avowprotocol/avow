@@ -2,9 +2,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  canonicalJson,
   cardKeyResolver,
   checkAction,
+  checkTool,
+  contactAllowed,
   hash,
+  limitsWidening,
+  toolDescriptionHash,
   memoryReplayStore,
   staticResolver,
   verify,
@@ -102,5 +107,35 @@ describe('conformance: hash.json', () => {
       const input = v.input_hex !== undefined ? Uint8Array.from(Buffer.from(v.input_hex, 'hex')) : v.input;
       expect(await hash(input)).toBe(v.expect);
     });
+  }
+});
+
+describe('conformance: tools.json', async () => {
+  const file = load('tools.json');
+  const card = (await verify(file.card, { resolveKey: domainResolver, now: file.now, expectTyp: 'avow-card+jwt' })).payload;
+  for (const v of file.canonical_json) {
+    it(`canonical ${v.id}`, () => expect(canonicalJson(v.input)).toBe(v.expect));
+  }
+  for (const v of file.tool_hashes) {
+    it(`tool hash ${v.id}`, async () => {
+      expect(await hash(v.canonical)).toBe(v.expect);
+      expect(await toolDescriptionHash(v.tool)).toBe(v.expect);
+    });
+  }
+  for (const v of file.vectors) {
+    it(`${v.id}: ${v.description}`, async () => {
+      const r = await checkTool(card, v.tool, { server: v.server });
+      expect({ ok: r.ok, error: r.code }).toEqual({ ok: v.expect.ok, error: v.expect.error });
+    });
+  }
+});
+
+describe('conformance: limits.json', () => {
+  const file = load('limits.json');
+  for (const v of file.limits_widening) {
+    it(`widening ${v.id}`, () => expect(limitsWidening(v.child, v.parent) !== null).toBe(v.expect.widened));
+  }
+  for (const v of file.vectors) {
+    it(`contact ${v.id}`, () => expect(contactAllowed(v.history, v.limit, file.now)).toBe(v.expect.allowed));
   }
 });

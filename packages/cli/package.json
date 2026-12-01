@@ -1,6 +1,6 @@
 {
   "name": "@avowprotocol/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Command-line tool for the Avow trust protocol: create, sign and verify Avow objects.",
   "license": "Apache-2.0",
   "type": "module",
@@ -27,7 +27,7 @@
     "test": "tsc -p tsconfig.json --noEmit && vitest run"
   },
   "dependencies": {
-    "@avowprotocol/sdk": "0.1.0"
+    "@avowprotocol/sdk": "0.2.0"
   },
   "devDependencies": {
     "@types/node": "^20.19.0",

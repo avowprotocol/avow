@@ -72,13 +72,13 @@ describe('hours', () => {
 
 describe('countries', () => {
   it('maps calling codes to countries (longest prefix)', () => {
-    expect(callingCodeCountries('+91 98400 12345')).toEqual(['IN']);
+    expect(callingCodeCountries('+91 00000 00000')).toEqual(['IN']);
     expect(callingCodeCountries('+447700900123')).toContain('GB');
     expect(callingCodeCountries('+18765550123')).toEqual(['JM']);
     expect(callingCodeCountries('+12125550123')).toEqual(['US', 'CA']);
     expect(callingCodeCountries('+77011234567')).toEqual(['KZ']);
-    expect(callingCodeCountries('+60360439621')).toEqual(['MY']);
-    expect(callingCodeCountries('9840012345')).toBeNull();
+    expect(callingCodeCountries('+60 3 0000 0000')).toEqual(['MY']);
+    expect(callingCodeCountries('7700900123')).toBeNull();
   });
 });
 

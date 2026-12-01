@@ -1,4 +1,8 @@
-export const VERSION = 'avow/0.1';
+/** The version written into new objects (§3.3). */
+export const VERSION = 'avow/0.2';
+/** Versions a verifier accepts (§3.4). Objects of every listed version are checked with the 0.2 rules. */
+export const SUPPORTED_VERSIONS = ['avow/0.1', 'avow/0.2'] as const;
+export type AvowVersion = (typeof SUPPORTED_VERSIONS)[number];
 
 export const TYP = {
   card: 'avow-card+jwt',
@@ -13,7 +17,7 @@ export type ObjectType = keyof typeof TYP;
 
 export const ALL_TYPS: readonly AvowTyp[] = Object.values(TYP);
 
-/** Purpose codes for Avow 0.1 (§5.3). */
+/** Purpose codes (§5.3). `political` was added in 0.2. */
 export const PURPOSES = [
   'appointment',
   'booking',
@@ -34,6 +38,7 @@ export const PURPOSES = [
   'research',
   'data_exchange',
   'delegation',
+  'political',
 ] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
@@ -82,3 +87,5 @@ export const DEFAULT_ENVELOPE_TTL_SECONDS = 300;
 /** Default intent lifetime when `exp` is not given. */
 export const DEFAULT_INTENT_TTL_SECONDS = 3600;
 export const MAX_DISPLAY_LENGTH = 280;
+/** The scope a grant needs before it can have a delegated child grant (§6.2). */
+export const DELEGATE_SCOPE = 'agent.delegate';

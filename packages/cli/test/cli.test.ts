@@ -112,7 +112,7 @@ describe('create and verify', () => {
 });
 
 describe('conformance vectors through the CLI', () => {
-  const trust = () => ['--jwks', join(conformance, 'keys', 'jwks', 'voiceops.example.json'), '--jwks', join(conformance, 'keys', 'jwks', 'clinic.example.json'), '--card', 'mira.jwt', '--card', 'sched.jwt'];
+  const trust = () => ['--jwks', join(conformance, 'keys', 'jwks', 'voiceops.example.json'), '--jwks', join(conformance, 'keys', 'jwks', 'northwind.example.json'), '--card', 'mira.jwt', '--card', 'sched.jwt'];
   async function setupCards(file: { cards: string[]; now: number }) {
     await writeFile(join(dir, 'mira.jwt'), file.cards[0]!);
     await writeFile(join(dir, 'sched.jwt'), file.cards[1]!);
@@ -134,13 +134,38 @@ describe('conformance vectors through the CLI', () => {
   it('rejects the widened grant chain', async () => {
     const file = vectors('grant-chains.json');
     const now = await setupCards(file);
-    for (const id of ['delegated-valid', 'delegated-scope-widened']) {
+    for (const id of ['delegated-valid', 'delegated-scope-widened', 'delegated-without-agent-delegate']) {
       const v = file.vectors.find((x: { id: string }) => x.id === id);
       await writeFile(join(dir, 'grants.json'), JSON.stringify(v.chain));
       out = [];
       expect(await avow('grant', 'verify-chain', 'grants.json', ...trust(), ...now, '--json')).toBe(v.expect.ok ? 0 : 1);
       expect(JSON.parse(text()).error).toBe(v.expect.error);
     }
+  });
+});
+
+describe('avow tool', () => {
+  it('hashes a tool and checks it against the signed card from the vectors', async () => {
+    const file = vectors('tools.json');
+    await writeFile(join(dir, 'tools-card.jwt'), file.card);
+    const trust = ['--jwks', join(conformance, 'keys', 'jwks', 'voiceops.example.json'), '--card', 'tools-card.jwt', '--now', String(file.now)];
+    for (const v of file.tool_hashes) {
+      await writeFile(join(dir, 'tool.json'), JSON.stringify(v.tool));
+      out = [];
+      expect(await avow('tool', 'hash', 'tool.json')).toBe(0);
+      expect(out[0]).toBe(v.expect);
+    }
+    for (const v of file.vectors) {
+      await writeFile(join(dir, 'tool.json'), JSON.stringify(v.tool));
+      out = [];
+      expect(await avow('tool', 'check', 'tool.json', '--server', v.server, ...trust, '--json'), v.id).toBe(v.expect.ok ? 0 : 1);
+      expect(JSON.parse(text()).error).toBe(v.expect.error);
+    }
+    out = [];
+    await writeFile(join(dir, 'tool.json'), JSON.stringify(file.vectors[0].tool));
+    expect(await avow('tool', 'check', 'tool.json', '--server', file.vectors[0].server, ...trust)).toBe(0);
+    expect(text()).toContain('VALID tool crm_lookup');
+    expect(await avow('tool', 'check', 'tool.json')).toBe(2);
   });
 });
 

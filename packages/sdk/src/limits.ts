@@ -1,5 +1,5 @@
 import { callingCodeCountries } from './countries.js';
-import type { AmountLimit, CounterpartyRef, GrantLimits, HoursLimit } from './types.js';
+import type { AmountLimit, CounterpartyRef, GrantLimits, HoursLimit, PerPersonLimit } from './types.js';
 
 const DAY = 24 * 60;
 
@@ -75,15 +75,23 @@ function amountNarrower(child: AmountLimit, parent: AmountLimit): string | null 
   return child.value > parent.value ? `max_amount ${child.value} is higher than the parent's ${parent.value}` : null;
 }
 
+function perPersonNarrower(child: PerPersonLimit, parent: PerPersonLimit): string | null {
+  if (child.count > parent.count) return `max_contacts_per_person count ${child.count} is higher than the parent's ${parent.count}`;
+  if (child.days < parent.days) return `max_contacts_per_person days ${child.days} is shorter than the parent's ${parent.days}`;
+  return null;
+}
+
 /**
- * Checks that every limit in `child` is at least as strict as in `parent` (§6.2).
+ * Checks that every limit in `child` is at least as strict as in `parent` (§6.3).
  * A limit the child leaves out is inherited from the parent (see mergeLimits),
- * so omission never widens. Returns a reason when a limit is looser.
+ * so omission never widens. `null` means unrestricted, so a child may not set
+ * null where the parent restricts. Returns a reason when a limit is looser.
  */
 export function limitsWidening(child: GrantLimits = {}, parent: GrantLimits = {}): string | null {
   for (const key of new Set([...Object.keys(child), ...Object.keys(parent)])) {
     const c = child[key];
     const p = parent[key];
+    if (c === null && isSet(p)) return `limit "${key}" is null (unrestricted), but the parent restricts it`;
     if (!isSet(c) || !isSet(p)) continue; // child unset: inherits; parent unset: unrestricted
     let reason: string | null;
     switch (key) {
@@ -104,6 +112,9 @@ export function limitsWidening(child: GrantLimits = {}, parent: GrantLimits = {}
       case 'max_contacts_per_day':
         reason = (c as number) > (p as number) ? `max_contacts_per_day ${String(c)} is higher than the parent's ${String(p)}` : null;
         break;
+      case 'max_contacts_per_person':
+        reason = perPersonNarrower(c as PerPersonLimit, p as PerPersonLimit);
+        break;
       default:
         // Limits this version does not understand cannot be compared, so they must not change.
         reason = JSON.stringify(c) === JSON.stringify(p) ? null : `limit "${key}" differs from the parent and cannot be compared`;
@@ -123,6 +134,20 @@ export function mergeLimits(parent: GrantLimits = {}, child: GrantLimits = {}): 
     for (const [key, value] of Object.entries(source)) if (isSet(value)) out[key] = value;
   }
   return out;
+}
+
+/**
+ * Stateful check for `max_contacts_per_person` (§6.3), run by the party that
+ * keeps the contact history (the sender's platform, optionally a registry).
+ * `history` holds the Unix times of earlier contacts with this one person.
+ * Returns true when one more contact at `now` stays within the limit: fewer
+ * than `count` earlier contacts in the window (now - days * 86400, now].
+ * A null or missing limit allows the contact.
+ */
+export function contactAllowed(history: readonly number[], limit: PerPersonLimit | null | undefined, now: number): boolean {
+  if (!limit) return true;
+  const since = now - limit.days * 86400;
+  return history.filter((t) => t > since && t <= now).length < limit.count;
 }
 
 /** Country candidates for a counterparty, from its phone number. Null when unknown. */

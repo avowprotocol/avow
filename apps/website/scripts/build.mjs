@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const dist = join(root, "dist");
-const specRel = "spec/avow-core-0.1.md";
+const specRel = "spec/avow-core-0.2.md";
 const specFile = resolve(root, "../..", specRel);
 
 export async function build({ quiet = false } = {}) {

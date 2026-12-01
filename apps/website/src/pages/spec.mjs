@@ -56,7 +56,7 @@ ${html}
     path: "/spec/",
     title: `Spec · ${title || "Avow Core"}`,
     description:
-      "The Avow Core 0.1 draft specification: identifiers and keys, Agent Card, Intent, Grant, Envelope, Receipt, channel bindings, mapping to other standards, revocation, privacy, security and conformance.",
+      "The Avow Core 0.2 draft specification: identifiers and keys, Agent Card and signed tool descriptions, Intent, Grant and limits, Envelope, Receipt, channel bindings, mapping to other standards, revocation, privacy, security and conformance.",
     body,
   });
 }

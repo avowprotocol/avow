@@ -1,4 +1,4 @@
-import type { Basis, CounterpartyType, Outcome } from './constants.js';
+import type { AvowVersion, Basis, CounterpartyType, Outcome } from './constants.js';
 
 export type Jwk = Record<string, unknown>;
 export interface JwkSet {
@@ -25,7 +25,7 @@ export interface ProtectedHeader {
 
 /** Fields every Avow payload has (§3.3). */
 export interface BasePayload {
-  v: 'avow/0.1';
+  v: AvowVersion;
   iss: string;
   iat: number;
   exp?: number;
@@ -53,6 +53,19 @@ export interface CardChannel {
   [key: string]: unknown;
 }
 
+/**
+ * A signed tool description (§4.1): the operator vouches that the tool called
+ * `name` (on `server`, when given) has exactly this description and input schema.
+ */
+export interface CardTool {
+  name: string;
+  /** toolDescriptionHash() of the tool's name, description and inputSchema. */
+  description_hash: string;
+  /** Where the tool lives: an MCP server URL or an Avow ID. Optional. */
+  server?: string;
+  [key: string]: unknown;
+}
+
 export interface CardPayload extends BasePayload {
   sub: string;
   kind: 'agent' | 'machine';
@@ -71,6 +84,8 @@ export interface CardPayload extends BasePayload {
   policy_url?: string;
   contact?: Record<string, string>;
   opt_out?: { say?: string; url?: string };
+  /** Tool descriptions the operator signs (§4.1, added in 0.2). */
+  tools?: CardTool[];
 }
 
 export interface IntentPayload extends BasePayload {
@@ -97,6 +112,12 @@ export interface AmountLimit {
   currency: string;
 }
 
+/** At most `count` contacts to the same person in any `days`-day window (§6.3, added in 0.2). */
+export interface PerPersonLimit {
+  count: number;
+  days: number;
+}
+
 export interface GrantLimits {
   purposes?: string[] | null;
   channels?: string[] | null;
@@ -104,6 +125,7 @@ export interface GrantLimits {
   countries?: string[] | null;
   max_amount?: AmountLimit | null;
   max_contacts_per_day?: number | null;
+  max_contacts_per_person?: PerPersonLimit | null;
   counterparties?: CounterpartyRef[] | null;
   [key: string]: unknown;
 }

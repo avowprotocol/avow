@@ -1,0 +1,339 @@
+{
+  "avow": "avow/0.2",
+  "accepts": [
+    "avow/0.1",
+    "avow/0.2"
+  ],
+  "title": "Limit comparison for delegation and the per-person contact limit (§6.3)",
+  "generated_by": "conformance/tools/generate.mjs",
+  "now": 1796133600,
+  "cards": [
+    "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctY2FyZCtqd3QiLCJraWQiOiJPYUlBZExIZTlmV004ZVJ1bkpLWXpvenIzaXVEVEMtZ25nTjdqS1p1SGlJIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOm9yZzp2b2ljZW9wcyJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6b3JnOnZvaWNlb3BzIiwic3ViIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50Om1pcmEiLCJpYXQiOjE3OTM1NDE2MDAsImV4cCI6MTgyNzY2OTYwMCwianRpIjoiY2FyZC1taXJhLXYxIiwia2luZCI6ImFnZW50IiwibmFtZSI6Ik1pcmEiLCJvcGVyYXRvciI6eyJpZCI6ImF2b3c6dm9pY2VvcHMuZXhhbXBsZTpvcmc6dm9pY2VvcHMiLCJuYW1lIjoiVm9pY2VPcHMiLCJkb21haW4iOiJ2b2ljZW9wcy5leGFtcGxlIn0sInByaW5jaXBhbCI6eyJpZCI6ImF2b3c6bm9ydGh3aW5kLmV4YW1wbGU6b3JnOm5vcnRod2luZC1jbGluaWMiLCJuYW1lIjoiTm9ydGh3aW5kIENsaW5pYyIsImRvbWFpbiI6Im5vcnRod2luZC5leGFtcGxlIn0sImFpIjp0cnVlLCJ2ZXJzaW9uIjoiMSIsImluc3RydWN0aW9uc19oYXNoIjoic2hhMjU2OllqT0NkallYSkxGY1BrVnQyZ29BZ0YwV2prOXdoMlVfSXNPT3lrdTZlWmMiLCJjaGFubmVscyI6W3sidHlwZSI6InZvaWNlIiwibnVtYmVycyI6WyIrNDQ3NzAwOTAwMDAxIl19LHsidHlwZSI6IndoYXRzYXBwIiwibnVtYmVycyI6WyIrNDQ3NzAwOTAwMDAyIl19LHsidHlwZSI6Imh0dHBzIiwiZW5kcG9pbnRzIjpbImh0dHBzOi8vYXBpLnZvaWNlb3BzLmV4YW1wbGUvYWdlbnRzL21pcmEiXX1dLCJwdXJwb3NlcyI6WyJzYWxlc19mb2xsb3d1cCIsImFwcG9pbnRtZW50Iiwic3VwcG9ydCJdLCJtYXhfc2NvcGVzIjpbIm1lc3NhZ2Uuc2VuZCIsImJvb2tpbmcuKiIsImNhbGxiYWNrLnNjaGVkdWxlIiwiYWdlbnQuKiJdLCJrZXlzIjp7ImtleXMiOlt7Imt0eSI6Ik9LUCIsImNydiI6IkVkMjU1MTkiLCJ4IjoiQkVUMmg0Tlk1SDB4ci1udGR5cFUxQTBxTHhzeGVVQjFobzNReUtHXzVGdyIsImtpZCI6IkFWeFh2N1dLY25hX1dPUWFkdGFueTQwekJzN2tGYjdBTjBWZnpDbkhpRlUiLCJhbGciOiJFZERTQSIsInVzZSI6InNpZyJ9XX0sImRpc3BsYXkiOiJNaXJhIGlzIGFuIEFJIGFzc2lzdGFudCBydW4gYnkgVm9pY2VPcHMgZm9yIE5vcnRod2luZCBDbGluaWMuIn0.8GaxONvWExPRfQbwWf7BcNTVGMwNEW4Yho-gvwSOdEA_iNVoE57v-nNhy9yhhGv33VhO_JXgHYuTOX5roo9GAQ",
+    "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctY2FyZCtqd3QiLCJraWQiOiJPYUlBZExIZTlmV004ZVJ1bkpLWXpvenIzaXVEVEMtZ25nTjdqS1p1SGlJIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOm9yZzp2b2ljZW9wcyJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6b3JnOnZvaWNlb3BzIiwic3ViIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50OnNjaGVkdWxlciIsImlhdCI6MTc5MzU0MTYwMCwiZXhwIjoxODI3NjY5NjAwLCJqdGkiOiJjYXJkLXNjaGVkdWxlci12MSIsImtpbmQiOiJhZ2VudCIsIm5hbWUiOiJTY2hlZHVsZXIiLCJvcGVyYXRvciI6eyJpZCI6ImF2b3c6dm9pY2VvcHMuZXhhbXBsZTpvcmc6dm9pY2VvcHMiLCJuYW1lIjoiVm9pY2VPcHMiLCJkb21haW4iOiJ2b2ljZW9wcy5leGFtcGxlIn0sInByaW5jaXBhbCI6eyJpZCI6ImF2b3c6bm9ydGh3aW5kLmV4YW1wbGU6b3JnOm5vcnRod2luZC1jbGluaWMiLCJuYW1lIjoiTm9ydGh3aW5kIENsaW5pYyIsImRvbWFpbiI6Im5vcnRod2luZC5leGFtcGxlIn0sImFpIjp0cnVlLCJ2ZXJzaW9uIjoiMSIsImluc3RydWN0aW9uc19oYXNoIjoic2hhMjU2OlA3azRIcWs5SFExeFVZRTg4MU16YjlLTG9fSVpPU3diRzlOYVgyTW9UYVkiLCJjaGFubmVscyI6W3sidHlwZSI6InZvaWNlIiwibnVtYmVycyI6WyIrNDQ3NzAwOTAwMDAxIl19LHsidHlwZSI6IndoYXRzYXBwIiwibnVtYmVycyI6WyIrNDQ3NzAwOTAwMDAyIl19LHsidHlwZSI6Imh0dHBzIiwiZW5kcG9pbnRzIjpbImh0dHBzOi8vYXBpLnZvaWNlb3BzLmV4YW1wbGUvYWdlbnRzL3NjaGVkdWxlciJdfV0sInB1cnBvc2VzIjpbInNhbGVzX2ZvbGxvd3VwIiwiYXBwb2ludG1lbnQiLCJzdXBwb3J0Il0sIm1heF9zY29wZXMiOlsibWVzc2FnZS5zZW5kIiwiYm9va2luZy4qIiwiY2FsbGJhY2suc2NoZWR1bGUiLCJhZ2VudC4qIl0sImtleXMiOnsia2V5cyI6W3sia3R5IjoiT0tQIiwiY3J2IjoiRWQyNTUxOSIsIngiOiJrUjFmZlJHTjI3d2Z1akRRcHVGQ0hXMFpuMGxhbk9DLUt6Qm43Tzc2SFJFIiwia2lkIjoiVk9VUlh3azVoRW1WUkl2SGZuTFkzZWNuSVdBNDNrT0dTNk9EVGZLNFJpYyIsImFsZyI6IkVkRFNBIiwidXNlIjoic2lnIn1dfSwiZGlzcGxheSI6IlNjaGVkdWxlciBpcyBhbiBBSSBhc3Npc3RhbnQgcnVuIGJ5IFZvaWNlT3BzIGZvciBOb3J0aHdpbmQgQ2xpbmljLiJ9.sgoKfYULtkBxyjKwRKx2pC6YuRtPn9PWSG9R-rXVbjqJhSck_880sdgDVT0OsjMSsWqiCko_EgPbti7A-j-jAQ"
+  ],
+  "limits_widening": [
+    {
+      "id": "omitted-inherits",
+      "child": {},
+      "parent": {
+        "channels": [
+          "voice"
+        ]
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "parent-null-unrestricted",
+      "child": {
+        "channels": [
+          "voice"
+        ]
+      },
+      "parent": {
+        "channels": null
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "child-null-where-parent-restricts",
+      "child": {
+        "channels": null
+      },
+      "parent": {
+        "channels": [
+          "voice"
+        ]
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "list-subset",
+      "child": {
+        "countries": [
+          "GB"
+        ]
+      },
+      "parent": {
+        "countries": [
+          "GB",
+          "IE"
+        ]
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "list-adds",
+      "child": {
+        "countries": [
+          "GB",
+          "US"
+        ]
+      },
+      "parent": {
+        "countries": [
+          "GB"
+        ]
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "hours-inside",
+      "child": {
+        "hours": {
+          "tz": "Europe/London",
+          "from": "10:00",
+          "to": "18:00"
+        }
+      },
+      "parent": {
+        "hours": {
+          "tz": "Europe/London",
+          "from": "09:00",
+          "to": "21:00"
+        }
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "hours-other-tz",
+      "child": {
+        "hours": {
+          "tz": "Europe/Dublin",
+          "from": "10:00",
+          "to": "18:00"
+        }
+      },
+      "parent": {
+        "hours": {
+          "tz": "Europe/London",
+          "from": "09:00",
+          "to": "21:00"
+        }
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "hours-wrap-inside",
+      "child": {
+        "hours": {
+          "tz": "Europe/London",
+          "from": "23:00",
+          "to": "01:00"
+        }
+      },
+      "parent": {
+        "hours": {
+          "tz": "Europe/London",
+          "from": "22:00",
+          "to": "06:00"
+        }
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "amount-other-currency",
+      "child": {
+        "max_amount": {
+          "value": 1,
+          "currency": "EUR"
+        }
+      },
+      "parent": {
+        "max_amount": {
+          "value": 100,
+          "currency": "GBP"
+        }
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "per-day-higher",
+      "child": {
+        "max_contacts_per_day": 11
+      },
+      "parent": {
+        "max_contacts_per_day": 10
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "per-person-stricter",
+      "child": {
+        "max_contacts_per_person": {
+          "count": 1,
+          "days": 14
+        }
+      },
+      "parent": {
+        "max_contacts_per_person": {
+          "count": 2,
+          "days": 7
+        }
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "per-person-count-higher",
+      "child": {
+        "max_contacts_per_person": {
+          "count": 3,
+          "days": 7
+        }
+      },
+      "parent": {
+        "max_contacts_per_person": {
+          "count": 2,
+          "days": 7
+        }
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "per-person-days-shorter",
+      "child": {
+        "max_contacts_per_person": {
+          "count": 2,
+          "days": 6
+        }
+      },
+      "parent": {
+        "max_contacts_per_person": {
+          "count": 2,
+          "days": 7
+        }
+      },
+      "expect": {
+        "widened": true
+      }
+    },
+    {
+      "id": "unknown-same",
+      "child": {
+        "mandate_ref": "a"
+      },
+      "parent": {
+        "mandate_ref": "a"
+      },
+      "expect": {
+        "widened": false
+      }
+    },
+    {
+      "id": "unknown-changed",
+      "child": {
+        "mandate_ref": "b"
+      },
+      "parent": {
+        "mandate_ref": "a"
+      },
+      "expect": {
+        "widened": true
+      }
+    }
+  ],
+  "vectors": [
+    {
+      "id": "no-history",
+      "history": [],
+      "limit": {
+        "count": 2,
+        "days": 7
+      },
+      "expect": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "one-earlier",
+      "history": [
+        1796047200
+      ],
+      "limit": {
+        "count": 2,
+        "days": 7
+      },
+      "expect": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "two-earlier",
+      "history": [
+        1796047200,
+        1795960800
+      ],
+      "limit": {
+        "count": 2,
+        "days": 7
+      },
+      "expect": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "window-edge",
+      "description": "A contact exactly `days` days ago is outside the window.",
+      "history": [
+        1795528800,
+        1796130000
+      ],
+      "limit": {
+        "count": 2,
+        "days": 7
+      },
+      "expect": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "old-contacts",
+      "history": [
+        1795442400,
+        1795356000,
+        1793541600
+      ],
+      "limit": {
+        "count": 2,
+        "days": 7
+      },
+      "expect": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "count-zero",
+      "history": [],
+      "limit": {
+        "count": 0,
+        "days": 1
+      },
+      "expect": {
+        "allowed": false
+      }
+    }
+  ]
+}

@@ -64,7 +64,7 @@ export async function world(opts: { grant?: Partial<PayloadInput<GrantPayload>>;
         purposes: ['appointment', 'sales_followup'],
         channels: ['voice', 'https'],
         hours: { tz: 'Asia/Kolkata', from: '09:00', to: '21:00' },
-        countries: ['IN'],
+        countries: ['GB'],
       },
       confirm: ['booking.create'],
       parent: null,

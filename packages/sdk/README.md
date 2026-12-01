@@ -1,6 +1,6 @@
 # @avowprotocol/sdk
 
-Reference TypeScript SDK for **Avow**, the open trust protocol for AI agents, machines and the people they talk to. It creates and verifies the five Avow objects of [Avow Core 0.1](../../spec/avow-core-0.1.md):
+Reference TypeScript SDK for **Avow**, the open trust protocol for AI agents, machines and the people they talk to. It creates and verifies the five Avow objects of [Avow Core 0.2](../../spec/avow-core-0.2.md). It writes `avow/0.2` objects and accepts `avow/0.1` and `avow/0.2`:
 
 | Pillar | Object | Create | Check |
 |---|---|---|---|
@@ -18,7 +18,7 @@ npm install @avowprotocol/sdk
 
 ## 5-minute quickstart
 
-The story: **Example Clinic** (the principal) uses **VoiceOps** (the operator) to run **Mira**, an AI agent. Mira asks a hospital's booking API for an appointment slot. The hospital wants to know who is calling, why, whether it is allowed to, and that nothing was forged or replayed.
+The story: **Northwind Clinic** (the principal) uses **VoiceOps** (the operator) to run **Mira**, an AI agent. Mira asks a hospital's booking API for an appointment slot. The hospital wants to know who is calling, why, whether it is allowed to, and that nothing was forged or replayed.
 
 ### 1. Keys (once per party)
 
@@ -30,11 +30,11 @@ const clinicKeys = await generateKeyPair();
 const miraKeys = await generateKeyPair();
 
 const operator = { ...operatorKeys, iss: 'avow:voiceops.example:org:voiceops' };
-const clinic = { ...clinicKeys, iss: 'avow:clinic.example:org:clinic' };
+const clinic = { ...clinicKeys, iss: 'avow:northwind.example:org:northwind-clinic' };
 const mira = { ...miraKeys, iss: 'avow:voiceops.example:agent:mira' };
 ```
 
-Each organisation publishes its public keys at `https://<domain>/.well-known/avow/jwks.json` as `{"keys": [publicJwk]}`. Agent keys go into the agent's card (step 2). From the command line: `npx @avowprotocol/cli keygen --iss avow:clinic.example:org:clinic`.
+Each organisation publishes its public keys at `https://<domain>/.well-known/avow/jwks.json` as `{"keys": [publicJwk]}`. Agent keys go into the agent's card (step 2). From the command line: `npx @avowprotocol/cli keygen --iss avow:northwind.example:org:northwind-clinic`.
 
 ### 2. Identity: the operator signs an Agent Card
 
@@ -46,13 +46,13 @@ const card = await createCard({
   kind: 'agent',
   name: 'Mira',
   operator: { id: operator.iss, name: 'VoiceOps' },
-  principal: { id: clinic.iss, name: 'Example Clinic' },
+  principal: { id: clinic.iss, name: 'Northwind Clinic' },
   ai: true,
-  channels: [{ type: 'voice', numbers: ['+918000000001'] }, { type: 'https' }],
+  channels: [{ type: 'voice', numbers: ['+447700900001'] }, { type: 'https' }],
   purposes: ['appointment', 'sales_followup'],
-  max_scopes: ['message.send', 'booking.*'],
+  max_scopes: ['message.send', 'booking.*', 'agent.delegate'],
   keys: { keys: [miraKeys.publicJwk] },
-  display: 'Mira is an AI assistant run by VoiceOps for Example Clinic.',
+  display: 'Mira is an AI assistant run by VoiceOps for Northwind Clinic.',
 }, operator);
 ```
 
@@ -66,14 +66,15 @@ import { createGrant } from '@avowprotocol/sdk';
 const grant = await createGrant({
   sub: mira.iss,
   exp: Math.floor(Date.now() / 1000) + 30 * 86400,
-  scopes: ['booking.request', 'message.send'],
+  scopes: ['booking.request', 'message.send', 'agent.delegate'],   // agent.delegate: Mira may pass part of this on (step 8)
   limits: {
     purposes: ['appointment'],
     channels: ['voice', 'https'],
-    hours: { tz: 'Asia/Kolkata', from: '09:00', to: '21:00' },
-    countries: ['IN'],
+    hours: { tz: 'Europe/London', from: '09:00', to: '21:00' },
+    countries: ['GB'],
+    max_contacts_per_person: { count: 2, days: 7 },   // enforced by the sender's platform (see contactAllowed)
   },
-  display: 'Example Clinic lets Mira request appointments, 9 am-9 pm India time.',
+  display: 'Northwind Clinic lets Mira request appointments, 9 am-9 pm UK time.',
 }, clinic);
 ```
 
@@ -94,7 +95,7 @@ const intent = await createIntent({
   grant,                     // a JWS is hashed for you
 }, mira);
 
-const body = JSON.stringify({ slot: '2026-12-02T10:30:00+05:30' });
+const body = JSON.stringify({ slot: '2026-12-02T10:30:00Z' });
 const envelope = await createEnvelope({ to: hospital, intent, grant, action: 'booking.request', body }, mira);
 
 await fetch('https://api.hospital.example/bookings', {
@@ -131,6 +132,30 @@ const { ok, brokenAt, head } = await verifyReceiptChain([r1, r2], { resolveKey }
 ```
 
 Any changed, missing or reordered receipt breaks the chain at a precise index. Publish `head` periodically so history cannot be rewritten.
+
+### 7. Signed tool descriptions (MCP)
+
+An operator lists the tools it vouches for in a card, with a hash of each tool's name, description and input schema. A client checks each tool from `tools/list` before its model sees the description:
+
+```ts
+import { toolDescriptionHash, checkTool } from '@avowprotocol/sdk';
+
+const tool = { name: 'crm_lookup', description: 'Look up a patient record.', inputSchema: { type: 'object' } };
+// operator side: tools: [{ name: tool.name, description_hash: await toolDescriptionHash(tool), server: 'https://mcp.voiceops.example/crm' }]
+
+const r = await checkTool(verifiedCard, toolFromServer, { server: 'https://mcp.voiceops.example/crm' });
+if (!r.ok) hideTool(toolFromServer, r.code);   // 'tool_not_listed' or 'tool_mismatch' (changed or poisoned)
+```
+
+### 8. Delegation
+
+An agent can pass part of its grant to another agent only if its own grant includes `agent.delegate` (or `agent.*`). The child grant can only narrow scopes, limits and expiry:
+
+```ts
+const childGrant = await createGrant({ sub: 'avow:voiceops.example:agent:scheduler', exp, scopes: ['booking.request'], parent: grant }, mira);
+const r = await verifyGrantChain([childGrant, grant], { resolveKey, card: schedulerCard });   // leaf first
+// r.code === 'delegation_not_allowed' when `grant` lacks agent.delegate
+```
 
 ## Express and Fastify
 
@@ -188,10 +213,17 @@ All `create*` functions take a payload and a `Signer` (`{ privateJwk, kid, iss }
 
 ### Verifying
 - `verify(jws, { resolveKey, now?, expectTyp?, isRevoked? }): Promise<{ header, payload }>`: checks alg, typ, kid, signature, `v`, `iat` (max 300 s ahead), `exp`, the payload shape and (optionally) revocation. Throws `AvowError` with a stable `code`.
-- `verifyGrantChain(chain /* leaf first */, { resolveKey, now?, card?, trustedRoots? }): Promise<{ ok, code?, reason?, effective? }>`: delegation rules of §6.2 and the card's `max_scopes`. `effective` is the leaf grant with inherited limits.
+- `verifyGrantChain(chain /* leaf first */, { resolveKey, now?, card?, trustedRoots? }): Promise<{ ok, code?, reason?, effective? }>`: delegation rules of §6.2 (including `agent.delegate`) and §6.3, and the card's `max_scopes`. `effective` is the leaf grant with inherited limits, the union of `confirm` lists and the earliest `exp`.
 - `checkAction({ envelope, intent, grants, card, body?, resolveKey, now?, seen?, audience?, country?, amount? }): Promise<{ ok, status: 200|401|403|409, code?, reason?, intent?, envelope?, grant?, card?, needsConfirmation? }>`: never throws.
 - `verifyReceiptChain(receipts, { resolveKey, now? }): Promise<{ ok, brokenAt?, code?, reason?, head? }>`
 - `decode(jws)`: reads a JWS **without** verifying it (debugging only).
+
+### Limits and tools (new in 0.2)
+- `limitsWidening(child, parent): string | null`: why a delegated grant's limits are looser than its parent's, or null.
+- `contactAllowed(history: number[], limit: { count, days } | null, now): boolean`: the stateful `max_contacts_per_person` check for the sender's platform. `history` holds the Unix times of earlier contacts with that person.
+- `canonicalJson(value): string`: RFC 8785 (JCS) style canonical JSON.
+- `toolDescriptionHash({ name, description?, inputSchema? }): Promise<string>`: the hash a card lists in `tools[].description_hash`.
+- `checkTool(card, tool, { server? }): Promise<{ ok, code?, reason?, entry? }>`: compares a tool with a verified card's `tools`. Never throws.
 
 ### Keys, cards and replay storage
 - `KeyResolver = (iss, kid) => Promise<Jwk | null>`
@@ -206,12 +238,14 @@ All `create*` functions take a payload and a `Signer` (`{ privateJwk, kid, iss }
 - `verifyHttpRequest({ headers, body, resolveKey, card?, resolveCard?, seen?, audience?, ... })`
 
 ### Constants and types
-`PURPOSES`, `SCOPES`, `BASES`, `OUTCOMES`, `TYP`, `VERSION`; types `CardPayload`, `IntentPayload`, `GrantPayload`, `EnvelopePayload`, `ReceiptPayload`, `Signer`, `Jwk`, `KeyResolver`, `ReplayStore`.
+`PURPOSES` (now with `political`), `SCOPES`, `BASES`, `OUTCOMES`, `TYP`, `VERSION` (`avow/0.2`), `SUPPORTED_VERSIONS`, `DELEGATE_SCOPE`; types `CardPayload`, `IntentPayload`, `GrantPayload`, `EnvelopePayload`, `ReceiptPayload`, `Signer`, `Jwk`, `KeyResolver`, `ReplayStore`.
 
 ### Errors
-Every failure carries a stable `code` (for example `bad_signature`, `expired`, `scope_widened`, `outside_hours`, `replay`, `duplicate_intent`, `prev_mismatch`) and a message meant for developers. The same codes are used by the [conformance vectors](../../conformance/README.md).
+Every failure carries a stable `code` (for example `bad_signature`, `expired`, `scope_widened`, `delegation_not_allowed`, `outside_hours`, `tool_mismatch`, `replay`, `duplicate_intent`, `prev_mismatch`) and a message meant for developers. The same codes are used by the [conformance vectors](../../conformance/README.md).
 
-## How the SDK reads the spec where it is open
+## Rules 0.1 left open
+
+Spec 0.2 makes these rules normative (see its "Changes from 0.1"):
 
 - **Delegated limits**: a delegated grant may leave a limit out; it is then inherited from the parent (omission never widens). Stated limits must be at least as strict; `hours` must use the parent's time zone; limits the SDK does not understand (for example `mandate_ref`) must be unchanged.
 - **Scopes**: `a.*` covers everything under `a.`; a scope without a resource (`data.read`) covers all its resources (`data.read:patients`).
@@ -219,6 +253,8 @@ Every failure carries a stable `code` (for example `bad_signature`, `expired`, `
 - **Countries** come from the counterparty's E.164 calling code (`+1` is ambiguous between the US and Canada and matches either). Pass `country` when you know better. A hashed phone number under a `countries` limit is denied.
 - **Status codes**: `401` when something cannot be trusted (signature, key, time, binding, body, replay), `403` when it is authentic but not permitted, `409` for a duplicate intent.
 - **Receipts**: a log starts at `seq: 1` with no `prev`.
+- **Delegation** needs `agent.delegate` in the parent grant, for every chain (0.1 objects included). A child limit set to `null` where the parent restricts is rejected.
+- **Stateful limits** (`max_contacts_per_day`, `max_contacts_per_person`) are not checked by `checkAction`: the sender's platform (or a registry) holds the history and enforces them.
 
 ## License
 

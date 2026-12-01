@@ -16,13 +16,13 @@ It works in four directions: **agent ↔ agent**, **machine → agent**, **human
 
 Avow is **not another walled standard**. It binds to what exists: MCP and A2A, the AP2 and FIDO agentic mandates, the IETF agent-identity drafts, HTTP Message Signatures, and verified calling (GSMA OVC, VVP, STIR/SHAKEN).
 
-> **Status: draft 0.1.** The spec and code may change before 1.0. Feedback is very welcome.
+> **Status: draft 0.2.** The spec and code may change before 1.0. Feedback is very welcome. See [what changed from 0.1](spec/avow-core-0.2.md#changes-from-01).
 
 ## What's here
 
 | Path | What |
 |---|---|
-| [`spec/avow-core-0.1.md`](spec/avow-core-0.1.md) | The specification |
+| [`spec/avow-core-0.2.md`](spec/avow-core-0.2.md) | The specification (draft 0.2; [0.1](spec/avow-core-0.1.md) is kept for reference) |
 | [`packages/sdk`](packages/sdk) | `@avowprotocol/sdk`: TypeScript SDK (Node and browsers) |
 | [`packages/cli`](packages/cli) | `avow` command-line tool |
 | [`conformance/`](conformance) | Test vectors any implementation can run |
@@ -38,7 +38,7 @@ const { privateJwk, kid } = await generateKeyPair();
 const signer = { privateJwk, kid, iss: 'avow:example.com:agent:frontdesk' };
 
 const intent = await createIntent({
-  to: { type: 'tel', value: '+15550100' },
+  to: { type: 'tel', value: '+447700900123' },
   purpose: 'appointment',
   purpose_text: 'Confirming your dental appointment on Friday.',
   on_behalf_of: 'avow:example-clinic.com:org:clinic',
@@ -51,7 +51,7 @@ const intent = await createIntent({
 See the [developer guide](https://avowprotocol.dev/developers) for the full flow.
 
 ## Get involved
-- Read the [spec](spec/avow-core-0.1.md) and open issues.
+- Read the [spec](spec/avow-core-0.2.md) and open issues.
 - Share a **use case** from your country or industry (label `use-case`).
 - Propose changes through [Avow Proposals](GOVERNANCE.md).
 - Report security issues privately: see [SECURITY.md](SECURITY.md).

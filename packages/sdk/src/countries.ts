@@ -36,7 +36,7 @@ function table(): Map<string, string[]> {
   return index;
 }
 
-/** Returns the candidate countries for an E.164 number like "+919840012345", or null. */
+/** Returns the candidate countries for an E.164 number like "+447700900123", or null. */
 export function callingCodeCountries(phone: string): string[] | null {
   const digits = phone.replace(/[\s().-]/g, '');
   if (!/^\+\d{4,15}$/.test(digits)) return null;

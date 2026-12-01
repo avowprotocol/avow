@@ -159,7 +159,7 @@ ${dirCards}
     </div>
     <div class="btn-row">
       <a class="btn btn-primary" href="/developers/">Developer quickstart</a>
-      <a class="btn" href="/spec/">Spec 0.1</a>
+      <a class="btn" href="/spec/">Spec ${config.specVersion}</a>
       <a class="btn" href="${config.github}" rel="noopener">GitHub</a>
     </div>
   </div>

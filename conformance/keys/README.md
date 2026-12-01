@@ -7,7 +7,7 @@ They sign the conformance vectors in `../vectors/`. Each `*.private.jwk.json` ha
 | Key | Signs as | Public key published in |
 |---|---|---|
 | `operator` | `avow:voiceops.example:org:voiceops` | `jwks/voiceops.example.json` |
-| `principal` | `avow:clinic.example:org:clinic` | `jwks/clinic.example.json` |
+| `principal` | `avow:northwind.example:org:northwind-clinic` | `jwks/northwind.example.json` |
 | `rogue` | `avow:rogue.example:org:rogue` | `jwks/rogue.example.json` |
 | `mira` | `avow:voiceops.example:agent:mira` | Mira's Agent Card only |
 | `scheduler` | `avow:voiceops.example:agent:scheduler` | Scheduler's Agent Card only |

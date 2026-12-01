@@ -19,16 +19,16 @@ async function setup(revoked: { jti: string }[] = []) {
   });
   const card = await createCard({
     sub: agent.iss, kind: 'agent', name: 'Mira',
-    operator: { id: operator.iss, name: 'VoiceOps' }, principal: { id: 'avow:clinic.example:org:clinic', name: 'Example Clinic' },
-    ai: true, channels: [{ type: 'voice', numbers: ['+918000000001'] }, { type: 'whatsapp', numbers: ['+918000000002'] }],
+    operator: { id: operator.iss, name: 'VoiceOps' }, principal: { id: 'avow:northwind.example:org:northwind-clinic', name: 'Northwind Clinic' },
+    ai: true, channels: [{ type: 'voice', numbers: ['+447700900001'] }, { type: 'whatsapp', numbers: ['+447700900002'] }],
     purposes: ['appointment'], max_scopes: ['message.send'], keys: { keys: [agentKeys.publicJwk] },
-    display: 'Mira is an AI assistant run by VoiceOps for Example Clinic.',
+    display: 'Mira is an AI assistant run by VoiceOps for Northwind Clinic.',
   }, operator);
   const intent = (over: Record<string, unknown> = {}) => createIntent({
-    to: { type: 'tel', value: '+919840012345' }, purpose: 'appointment', purpose_text: 'Confirming your appointment on Friday.',
-    on_behalf_of: 'avow:clinic.example:org:clinic', basis: 'contract', channel: 'voice', ref: 'appt-1', exp: now() + 3600, ...over,
+    to: { type: 'tel', value: '+447700900123' }, purpose: 'appointment', purpose_text: 'Confirming your appointment on Friday.',
+    on_behalf_of: 'avow:northwind.example:org:northwind-clinic', basis: 'contract', channel: 'voice', ref: 'appt-1', exp: now() + 3600, ...over,
   }, agent);
-  return { app, store, card, intent, agent, operator, opKeys };
+  return { app, store, card, intent, agent, operator, opKeys, agentKeys };
 }
 
 const post = (app: any, url: string, payload: unknown) => app.inject({ method: 'POST', url, payload });
@@ -38,8 +38,8 @@ describe('Avow registry', () => {
     const { app, card } = await setup();
     const r = await post(app, '/api/v1/cards', { jws: card });
     expect(r.statusCode).toBe(201);
-    expect(r.json()).toMatchObject({ id: 'avow:voiceops.example:agent:mira', level: 'L1', numbers: ['+918000000001', '+918000000002'] });
-    const found = await app.inject({ url: '/api/v1/agents?number=%2B918000000002' });
+    expect(r.json()).toMatchObject({ id: 'avow:voiceops.example:agent:mira', level: 'L1', numbers: ['+447700900001', '+447700900002'] });
+    const found = await app.inject({ url: '/api/v1/agents?number=%2B447700900002' });
     expect(found.json().agents.map((a: any) => a.name)).toEqual(['Mira']);
     expect(found.json().agents[0]).not.toHaveProperty('keys');
     expect((await app.inject({ url: '/api/v1/agents' })).statusCode).toBe(400);
@@ -66,9 +66,9 @@ describe('Avow registry', () => {
     expect(spoken).toBe(`${code.slice(0, 3)} ${code.slice(3)}`);
     expect(verify_url).toBe(`https://avowprotocol.dev/v/${code}`);
     const v = await app.inject({ url: `/api/v1/verify/code/${code}` });
-    expect(v.json()).toMatchObject({ status: 'valid', agent: { name: 'Mira', ai: true, level: 'L1', principal: { name: 'Example Clinic' } }, intent: { purpose: 'appointment', to_hint: maskNumber('+919840012345') } });
-    expect(v.body).not.toContain('9840012345');
-    expect(v.body).not.toContain('+919840012345');
+    expect(v.json()).toMatchObject({ status: 'valid', agent: { name: 'Mira', ai: true, level: 'L1', principal: { name: 'Northwind Clinic' } }, intent: { purpose: 'appointment', to_hint: maskNumber('+447700900123') } });
+    expect(v.body).not.toContain('7700900123');
+    expect(v.body).not.toContain('+447700900123');
     // Unknown and malformed codes.
     expect((await app.inject({ url: '/api/v1/verify/code/000000' })).json().status).toBe('unknown');
     expect((await app.inject({ url: '/api/v1/verify/code/12' })).statusCode).toBe(400);
@@ -80,6 +80,26 @@ describe('Avow registry', () => {
     await post(app, '/api/v1/cards', { jws: card });
     expect((await post(app, '/api/v1/intents', { jws: await intent({ purpose: 'sales_cold' }) })).statusCode).toBe(403);
     expect((await post(app, '/api/v1/intents', { jws: await intent({ exp: now() + 30 * 86400 }) })).statusCode).toBe(400);
+  });
+
+  it('accepts avow/0.2 objects, avow/0.1 objects and the political purpose like any other purpose', async () => {
+    const { app, agent, operator, agentKeys } = await setup();
+    const card = await createCard({
+      sub: agent.iss, kind: 'agent', name: 'Mira', operator: { id: operator.iss, name: 'VoiceOps' },
+      ai: true, purposes: ['political', 'survey'], max_scopes: ['message.send'], keys: { keys: [agentKeys.publicJwk] },
+    }, operator);
+    expect(JSON.parse(Buffer.from(card.split('.')[1]!, 'base64url').toString()).v).toBe('avow/0.2');
+    expect((await post(app, '/api/v1/cards', { jws: card })).statusCode).toBe(201);
+    const political = await createIntent({
+      to: { type: 'tel', value: '+447700900123' }, purpose: 'political', purpose_text: 'Asking whether you plan to vote on Thursday.',
+      channel: 'voice', ref: 'campaign-1', exp: now() + 3600,
+    }, agent);
+    const r = await post(app, '/api/v1/intents', { jws: political });
+    expect(r.statusCode).toBe(201);
+    expect((await app.inject({ url: `/api/v1/verify/code/${r.json().code}` })).json().intent.purpose).toBe('political');
+    const old = await createIntent({ v: 'avow/0.1', to: { type: 'tel', value: '+447700900124' }, purpose: 'survey', ref: 'survey-1', exp: now() + 3600 }, agent);
+    expect((await post(app, '/api/v1/intents', { jws: old })).statusCode).toBe(201);
+    expect((await app.inject({ url: '/health' })).json().accepts).toEqual(['avow/0.1', 'avow/0.2']);
   });
 
   it('the same intent twice returns the same code', async () => {

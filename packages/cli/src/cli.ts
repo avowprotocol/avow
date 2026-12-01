@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   AvowError,
+  checkTool,
   createCard,
   createEnvelope,
   createGrant,
@@ -13,16 +14,18 @@ import {
   hash,
   isAvowError,
   parseAvowId,
+  toolDescriptionHash,
   verify,
   verifyGrantChain,
   verifyReceiptChain,
   type EnvelopeInput,
   type Signer,
+  type ToolDescription,
 } from '@avowprotocol/sdk';
 import { kindOf, row, safeDecode, summary, when } from './format.js';
 import { UsageError, loadResolver, loadSigner, readBytes, readJson, readJws, readJwsList, readStdin, type Io } from './io.js';
 
-const HELP = `avow - create and verify Avow trust objects (Avow Core 0.1)
+const HELP = `avow - create and verify Avow trust objects (Avow Core 0.2)
 
 Usage:
   avow keygen --iss <avow id> [--out <dir>] [--force]
@@ -34,6 +37,8 @@ Usage:
   avow verify <jws | file | -> [--jwks <file|url>] [--card <file>] [--typ <typ>]
   avow chain verify <receipts file> [--jwks <file|url>] [--card <file>]
   avow grant verify-chain <grants file> [--jwks <file|url>] [--card <file>]
+  avow tool hash <tool json file | ->
+  avow tool check <tool json file | -> --card <file> [--server <url or id>] [--jwks <file|url>]
   avow hash <file | ->
   avow decode <jws | file | ->
 
@@ -42,11 +47,13 @@ Options:
   --jwks <src>   public keys to trust (JWK set or JWK, file or URL; repeatable).
                  Without it, keys come from https://<domain>/.well-known/avow/jwks.json
   --card <file>  an Agent Card whose keys verify agent-signed objects (repeatable)
+  --server <s>   tool check: the MCP server URL or Avow ID the tool came from
   --now <unix>   verify as of this time
   --json         machine-readable output
   -h, --help     show this help
 
 Payload files are JSON. v, iss, iat and jti are filled in for you.
+A tool file is one MCP tool: {"name", "description", "inputSchema"}.
 Lists of JWSs are a JSON array or one JWS per line, leaf/oldest first.
 Docs: https://avowprotocol.dev`;
 
@@ -62,7 +69,7 @@ export function defaultIo(): Io {
 
 type Values = {
   iss?: string; out?: string; force?: boolean; key?: string; payload?: string; prev?: string; body?: string;
-  jwks?: string[]; card?: string[]; typ?: string; now?: string; json?: boolean; help?: boolean;
+  jwks?: string[]; card?: string[]; typ?: string; now?: string; json?: boolean; help?: boolean; server?: string;
 };
 
 /** Runs the CLI and returns the exit code: 0 ok, 1 invalid/failed, 2 usage error. */
@@ -78,6 +85,7 @@ export async function run(argv: string[], io: Io = defaultIo()): Promise<number>
         payload: { type: 'string' }, prev: { type: 'string' }, body: { type: 'string' },
         jwks: { type: 'string', multiple: true }, card: { type: 'string', multiple: true },
         typ: { type: 'string' }, now: { type: 'string' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+        server: { type: 'string' },
       },
     }) as { values: Values; positionals: string[] });
   } catch (err) {
@@ -110,6 +118,10 @@ export async function run(argv: string[], io: Io = defaultIo()): Promise<number>
       case 'chain':
         if (sub !== 'verify') throw new UsageError('use "avow chain verify <receipts file>"');
         return await receiptChain(ctx, rest[0]);
+      case 'tool':
+        if (sub === 'hash') return await toolHash(ctx, rest[0]);
+        if (sub === 'check') return await toolCheck(ctx, rest[0]);
+        throw new UsageError('use "avow tool hash <file>" or "avow tool check <file> --card <card>"');
       case 'hash': return await hashCmd(ctx, sub);
       case 'decode': return await decodeCmd(ctx, sub);
       default: throw new UsageError(`unknown command "${cmd}"`);
@@ -271,6 +283,40 @@ async function receiptChain(ctx: Ctx, file: string | undefined): Promise<number>
     row('head', r.head),
   ].join('\n'));
   return 0;
+}
+
+async function readTool(ctx: Ctx, file: string | undefined): Promise<ToolDescription> {
+  const tool = await readJson<ToolDescription>(ctx.io, required(file, 'a tool JSON file or "-"'));
+  if (!tool || typeof tool !== 'object' || typeof tool.name !== 'string') throw new UsageError('a tool file is a JSON object with "name", "description" and "inputSchema"');
+  return tool;
+}
+
+async function toolHash(ctx: Ctx, file: string | undefined): Promise<number> {
+  const tool = await readTool(ctx, file);
+  const h = await toolDescriptionHash(tool);
+  ctx.io.stdout(ctx.values.json ? JSON.stringify({ name: tool.name, description_hash: h }) : h);
+  return 0;
+}
+
+async function toolCheck(ctx: Ctx, file: string | undefined): Promise<number> {
+  const { io, values } = ctx;
+  const tool = await readTool(ctx, file);
+  if (!values.card?.length) throw new UsageError('--card is required: the Agent Card that signs the tool descriptions');
+  // loadResolver verifies every --card with its operator's keys.
+  const { cards } = await loadResolver(io, values.jwks, values.card, ctx.now);
+  let result = { ok: false, code: 'tool_not_listed', reason: 'no card lists this tool' } as Awaited<ReturnType<typeof checkTool>>;
+  for (const card of cards) {
+    result = await checkTool(card, tool, values.server ? { server: values.server } : {});
+    if (result.ok) break;
+  }
+  if (values.json) {
+    io.stdout(JSON.stringify({ ok: result.ok, error: result.code, reason: result.reason }));
+  } else if (result.ok) {
+    io.stdout(`VALID tool ${tool.name}\n${row('hash', result.entry?.description_hash)}${result.entry?.server ? `\n${row('server', result.entry.server)}` : ''}`);
+  } else {
+    io.stdout(`INVALID tool ${tool.name}\n  reason     ${result.reason}\n  code       ${result.code}`);
+  }
+  return result.ok ? 0 : 1;
 }
 
 async function hashCmd(ctx: Ctx, arg: string | undefined): Promise<number> {

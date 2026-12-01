@@ -8,7 +8,7 @@ export const config = {
   apiBase: (process.env.AVOW_API_BASE || "").replace(/\/+$/, ""),
   github: "https://github.com/avowprotocol",
   repo: "https://github.com/avowprotocol/avow",
-  specVersion: "0.1",
+  specVersion: "0.2",
   buildDate: new Date().toISOString().slice(0, 10),
 };
 
@@ -42,7 +42,7 @@ function header(current) {
     .join("");
   return `<header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="/" aria-label="Avow home">${wordmark()}<span class="badge-draft" title="Avow Core 0.1 is a draft">draft ${config.specVersion}</span></a>
+    <a class="brand" href="/" aria-label="Avow home">${wordmark()}<span class="badge-draft" title="Avow Core ${config.specVersion} is a draft">draft ${config.specVersion}</span></a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden><span class="burger" aria-hidden="true"></span><span class="sr-only">Menu</span></button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul class="nav-list">${links}<li><a href="${config.github}" rel="noopener">GitHub</a></li></ul>

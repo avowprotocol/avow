@@ -5,8 +5,8 @@ import {
   MAX_DISPLAY_LENGTH,
   OUTCOMES,
   PURPOSES,
+  SUPPORTED_VERSIONS,
   TYP,
-  VERSION,
   type AvowTyp,
 } from './constants.js';
 import { AvowError } from './errors.js';
@@ -82,7 +82,9 @@ export function validateCounterparty(v: unknown, path: string): void {
 }
 
 function validateCommon(p: Obj, path: string, requireExp: boolean): void {
-  if (p.v !== VERSION) throw new AvowError('bad_version', `${path}.v must be "${VERSION}" (got ${JSON.stringify(p.v)})`);
+  if (!(SUPPORTED_VERSIONS as readonly unknown[]).includes(p.v)) {
+    throw new AvowError('bad_version', `${path}.v must be one of ${SUPPORTED_VERSIONS.map((x) => `"${x}"`).join(', ')} (got ${JSON.stringify(p.v)})`);
+  }
   requireAvowId(p, 'iss', path);
   if (!isUnixTime(p.iat)) fail(`${path}.iat`, 'must be a Unix time in seconds (integer)');
   if (p.exp !== undefined && !isUnixTime(p.exp)) fail(`${path}.exp`, 'must be a Unix time in seconds (integer)');
@@ -131,6 +133,12 @@ export function validateLimits(v: unknown, path: string): void {
   nullable('max_contacts_per_day', (x, p) => {
     if (typeof x !== 'number' || !Number.isInteger(x) || x < 0) fail(p, 'must be a non-negative integer');
   });
+  nullable('max_contacts_per_person', (x, p) => {
+    const ok = (n: unknown) => typeof n === 'number' && Number.isInteger(n);
+    if (!isObject(x) || !ok(x.count) || (x.count as number) < 0 || !ok(x.days) || (x.days as number) < 1) {
+      fail(p, 'must be {"count": <integer >= 0>, "days": <integer >= 1>}, e.g. {"count": 2, "days": 7}');
+    }
+  });
   nullable('counterparties', (x, p) => {
     if (!Array.isArray(x)) fail(p, 'must be an array of counterparty references');
     x.forEach((c, i) => validateCounterparty(c, `${p}[${i}]`));
@@ -166,6 +174,20 @@ function validateCard(p: Obj): void {
   stringArray(p.purposes, `${path}.purposes`, isPurpose, purposeHint);
   stringArray(p.max_scopes, `${path}.max_scopes`, isValidScope, scopeHint);
   if (p.keys !== undefined) validateJwkSet(p.keys, `${path}.keys`);
+  if (p.tools !== undefined) validateTools(p.tools, `${path}.tools`);
+}
+
+function validateTools(v: unknown, path: string): void {
+  if (!Array.isArray(v)) fail(path, 'must be an array of {"name", "description_hash", "server"?}');
+  v.forEach((t: unknown, i: number) => {
+    const p = `${path}[${i}]`;
+    if (!isObject(t)) fail(p, 'must be an object');
+    requireString(t, 'name', p);
+    if (!isHash(t.description_hash)) fail(`${p}.description_hash`, 'must be a hash "sha256:<base64url>" from toolDescriptionHash()');
+    if (t.server !== undefined && (typeof t.server !== 'string' || !(isAvowId(t.server) || /^https?:\/\/\S+$/.test(t.server)))) {
+      fail(`${p}.server`, 'must be an http(s) URL or an Avow ID');
+    }
+  });
 }
 
 function validateIntent(p: Obj): void {

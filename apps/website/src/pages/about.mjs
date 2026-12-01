@@ -41,7 +41,7 @@ const faqs = [
   {
     id: "blockchain",
     q: "Is there a blockchain or a token?",
-    a: `<p>No. Avow uses boring, widely deployed cryptography: JWS (RFC 7515) signed with Ed25519, JWK sets at a well-known URL, SHA-256 hashes. A Merkle transparency log in the style of Certificate Transparency (RFC 6962) is planned for receipt log heads in 0.2.</p>`,
+    a: `<p>No. Avow uses boring, widely deployed cryptography: JWS (RFC 7515) signed with Ed25519, JWK sets at a well-known URL, SHA-256 hashes. A Merkle transparency log in the style of Certificate Transparency (RFC 6962) is planned for receipt log heads in a later version.</p>`,
   },
   {
     id: "law",

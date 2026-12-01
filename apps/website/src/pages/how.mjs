@@ -6,7 +6,7 @@ const AG = "avow:voicedesk.example:agent:mira";
 const PR = "avow:northwind-clinic.example:org:northwind";
 
 const card = {
-  v: "avow/0.1",
+  v: "avow/0.2",
   iss: OP,
   sub: AG,
   iat: 1796000000,
@@ -30,7 +30,7 @@ const card = {
 };
 
 const intent = {
-  v: "avow/0.1",
+  v: "avow/0.2",
   iss: AG,
   iat: 1796045000,
   exp: 1796048600,
@@ -48,7 +48,7 @@ const intent = {
 };
 
 const grant = {
-  v: "avow/0.1",
+  v: "avow/0.2",
   iss: PR,
   sub: AG,
   iat: 1796000000,
@@ -61,6 +61,7 @@ const grant = {
     hours: { tz: "Europe/London", from: "09:00", to: "19:00" },
     countries: ["GB"],
     max_contacts_per_day: 500,
+    max_contacts_per_person: { count: 2, days: 7 },
   },
   confirm: ["booking.request"],
   parent: null,
@@ -68,7 +69,7 @@ const grant = {
 };
 
 const envelope = {
-  v: "avow/0.1",
+  v: "avow/0.2",
   iss: AG,
   iat: 1796045012,
   exp: 1796045312,
@@ -82,7 +83,7 @@ const envelope = {
 };
 
 const receipt = {
-  v: "avow/0.1",
+  v: "avow/0.2",
   iss: AG,
   iat: 1796045100,
   jti: "e5f6…",
@@ -131,9 +132,9 @@ const sections = [
     plain: `<p>A <strong>Grant</strong> says what the agent may do and who allowed it: a principal, an operator, a person (with a passkey or wallet key), or another agent passing on part of its own grant.</p>
 <ul>
 <li><strong>Scopes</strong> are dotted verbs: <code>message.send</code>, <code>call.place</code>, <code>booking.request</code>, <code>payment.initiate</code>, <code>data.read:&lt;resource&gt;</code>, <code>agent.delegate</code>.</li>
-<li><strong>Limits</strong> narrow them: purposes, channels, calling hours in a time zone, countries, maximum amount, contacts per day, named counterparties.</li>
+<li><strong>Limits</strong> narrow them: purposes, channels, calling hours in a time zone, countries, maximum amount, contacts per day, contacts per person (for example at most 2 in 7 days), named counterparties.</li>
 <li><code>confirm</code> lists actions that need an explicit “yes” from the other side first, and that yes goes into the receipt.</li>
-<li><strong>Grants only narrow.</strong> A delegated grant points to its parent and can never have more scopes, looser limits or a later expiry. Verifiers walk the whole chain.</li>
+<li><strong>Grants only narrow.</strong> Only a grant that includes <code>agent.delegate</code> can be passed on. A delegated grant points to its parent and can never have more scopes, looser limits or a later expiry. Verifiers walk the whole chain.</li>
 </ul>`,
     example: grant,
     file: "Grant payload · typ avow-grant+jwt · signed by the principal",
