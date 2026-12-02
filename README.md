@@ -25,6 +25,8 @@ Avow is **not another walled standard**. It binds to what exists: MCP and A2A, t
 | [`spec/avow-core-0.2.md`](spec/avow-core-0.2.md) | The specification (draft 0.2; [0.1](spec/avow-core-0.1.md) is kept for reference) |
 | [`packages/sdk`](packages/sdk) | `@avowprotocol/sdk`: TypeScript SDK (Node and browsers) |
 | [`packages/cli`](packages/cli) | `avow` command-line tool |
+| [`packages/mcp`](packages/mcp) | `@avowprotocol/mcp`: MCP server so any AI assistant can verify agents, calls, permissions and tools |
+| [`skills/avow-verify`](skills/avow-verify) | Agent Skill: how an assistant should check an AI caller or agent with Avow |
 | [`conformance/`](conformance) | Test vectors any implementation can run |
 | [`apps/registry`](apps/registry) | Open-source registry and verify service: agent lookup, verify codes, revocations |
 | [`apps/website`](apps/website) | avowprotocol.dev: docs, use cases and the public verify page |

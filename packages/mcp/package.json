@@ -1,0 +1,64 @@
+{
+  "name": "@avowprotocol/mcp",
+  "version": "0.2.0",
+  "mcpName": "io.github.avowprotocol/avow",
+  "description": "MCP server for the Avow trust protocol: let any AI assistant verify who an agent is, what it was allowed to do, and whether a tool or call is genuine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "avow-mcp": "dist/bin.js"
+  },
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "avow",
+    "ai-agents",
+    "agent-identity",
+    "trust",
+    "security",
+    "verification"
+  ],
+  "scripts": {
+    "prebuild": "npm run build --prefix ../sdk",
+    "build": "tsc -p tsconfig.build.json && chmod +x dist/bin.js",
+    "test": "tsc -p tsconfig.json --noEmit && vitest run"
+  },
+  "dependencies": {
+    "@avowprotocol/sdk": "0.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avowprotocol/avow.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://avowprotocol.dev",
+  "bugs": {
+    "url": "https://github.com/avowprotocol/avow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
