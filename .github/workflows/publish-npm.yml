@@ -1,0 +1,108 @@
+name: Publish npm packages
+
+# npm trusted publishing: no npm token is stored anywhere. npm trusts this workflow
+# (repo avowprotocol/avow, file publish-npm.yml, environment "npm") for each of
+# @avowprotocol/sdk, @avowprotocol/cli and @avowprotocol/mcp, and attaches provenance.
+# Run: push a tag npm-vX.Y.Z matching the three package.json versions, or "Run workflow".
+# Afterwards, to update the MCP Registry listing, run publish-mcp-registry.yml.
+
+on:
+  push:
+    tags: ["npm-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Versions match
+        run: |
+          set -euo pipefail
+          SDK=$(jq -r .version packages/sdk/package.json)
+          for p in cli mcp; do
+            V=$(jq -r .version packages/$p/package.json)
+            D=$(jq -r '.dependencies["@avowprotocol/sdk"]' packages/$p/package.json)
+            test "$V" = "$SDK" || { echo "packages/$p is $V, sdk is $SDK"; exit 1; }
+            test "$D" = "$SDK" || { echo "packages/$p depends on @avowprotocol/sdk $D, not $SDK"; exit 1; }
+          done
+          S1=$(jq -r .version server.json); S2=$(jq -r '.packages[0].version' server.json)
+          test "$S1" = "$SDK" && test "$S2" = "$SDK" || { echo "server.json is $S1 / $S2, not $SDK"; exit 1; }
+          grep -q "export const VERSION = '$SDK';" packages/mcp/src/server.ts || { echo "VERSION in packages/mcp/src/server.ts is not $SDK"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/npm-v* ]]; then
+            test "npm-v$SDK" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match version $SDK"; exit 1; }
+          fi
+          echo "All packages are $SDK"
+
+      - run: npm ci --no-audit --no-fund
+      - name: Build
+        run: |
+          npm run build -w @avowprotocol/sdk
+          npm run build -w @avowprotocol/cli
+          npm run build -w @avowprotocol/mcp
+      - name: Tests
+        run: |
+          npm test -w @avowprotocol/sdk
+          npm test -w @avowprotocol/cli
+          npm test -w @avowprotocol/mcp
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/org/avowprotocol
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # No registry-url and no NODE_AUTH_TOKEN: npm logs in with GitHub OIDC.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: npm 11.5.1 or newer (needed for trusted publishing)
+        run: |
+          npm install -g npm@latest
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
+            || { echo "npm $(npm --version) is older than 11.5.1"; exit 1; }
+
+      # Install scripts are skipped: this job holds the publish credential.
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Build
+        run: |
+          npm run build -w @avowprotocol/sdk
+          npm run build -w @avowprotocol/cli
+          npm run build -w @avowprotocol/mcp
+
+      # sdk first: cli and mcp depend on it. A version already on npm is skipped, so a
+      # run that failed half-way can be started again.
+      - name: Publish sdk, cli, mcp
+        run: |
+          set -euo pipefail
+          for p in sdk cli mcp; do
+            NAME=$(jq -r .name packages/$p/package.json)
+            VER=$(jq -r .version packages/$p/package.json)
+            if npm view "$NAME@$VER" version >/dev/null 2>&1; then
+              echo "$NAME@$VER is already on npm, skipping"
+              continue
+            fi
+            echo "Publishing $NAME@$VER"
+            (cd packages/$p && npm publish --access public)
+          done

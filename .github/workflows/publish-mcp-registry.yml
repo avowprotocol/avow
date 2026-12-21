@@ -1,9 +1,9 @@
 # Publishes server.json (the Avow MCP server listing) to the official MCP Registry,
 # https://registry.modelcontextprotocol.io, under io.github.avowprotocol/avow.
 #
-# It does NOT publish to npm: publish @avowprotocol/mcp to npm first (by hand, with 2FA),
+# It does NOT publish to npm: publish @avowprotocol/mcp to npm first (publish-npm.yml),
 # with the same version as server.json, then run this workflow from the Actions tab
-# ("Run workflow") or push a tag like mcp-v0.2.0.
+# ("Run workflow") or push a tag like mcp-v0.2.1.
 #
 # Auth is GitHub OIDC: no secrets. The registry grants io.github.avowprotocol/* because
 # this workflow runs in a repository owned by the avowprotocol organisation.
