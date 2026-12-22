@@ -61,7 +61,8 @@ export interface Store {
   purgeIntents(before: number): Promise<number>;
 
   revoke(r: RevocationRecord): Promise<void>;
-  isRevoked(jti: string): Promise<RevocationRecord | null>;
+  /** A revocation counts only for the domain that published it: `iss` is `avow:<domain>`. */
+  isRevoked(jti: string, iss: string): Promise<RevocationRecord | null>;
 
   putLogHead(h: LogHeadRecord): Promise<{ ok: boolean; reason?: string }>;
   getLogHead(log: string): Promise<LogHeadRecord | null>;
@@ -103,8 +104,8 @@ export function memoryStore(): Store {
       for (const [code, i] of intents) if (i.expiresAt < before) { intents.delete(code); byJti.delete(i.jti); n++; }
       return n;
     },
-    async revoke(r) { revoked.set(r.jti, r); },
-    async isRevoked(jti) { return revoked.get(jti) ?? null; },
+    async revoke(r) { const k = `${r.iss}|${r.jti}`; if (!revoked.has(k)) revoked.set(k, r); },
+    async isRevoked(jti, iss) { return revoked.get(`${iss}|${jti}`) ?? null; },
     async putLogHead(h) {
       const cur = heads.get(h.log);
       if (cur && h.seq <= cur.seq) return { ok: false, reason: `log head must move forward (current seq ${cur.seq})` };

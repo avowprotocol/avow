@@ -27,11 +27,14 @@ CREATE INDEX IF NOT EXISTS avow_intents_code ON avow_intents (code, expires_at D
 CREATE INDEX IF NOT EXISTS avow_intents_expiry ON avow_intents (expires_at);
 
 CREATE TABLE IF NOT EXISTS avow_revocations (
-  jti     text PRIMARY KEY,
+  jti     text NOT NULL,
   iss     text NOT NULL,
   at      bigint NOT NULL,
   reason  text
 );
+-- A revocation counts only for the domain that published it. Older tables keyed jti alone, letting any domain revoke any jti.
+ALTER TABLE avow_revocations DROP CONSTRAINT IF EXISTS avow_revocations_pkey;
+CREATE UNIQUE INDEX IF NOT EXISTS avow_revocations_iss_jti ON avow_revocations (iss, jti);
 
 CREATE TABLE IF NOT EXISTS avow_log_heads (
   log   text PRIMARY KEY,

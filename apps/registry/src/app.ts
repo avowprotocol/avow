@@ -112,7 +112,9 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     }
     return o.resolveKey(iss, kid);
   });
-  const isRevoked = async (_iss: string, jti: string) => Boolean(await o.store.isRevoked(jti));
+  /** Revoked only if the signer's own domain published the revocation: another domain listing the jti changes nothing. */
+  const revokedFor = (iss: string, jti: string) => o.store.isRevoked(jti, `avow:${parseAvowId(iss)?.domain ?? ''}`);
+  const isRevoked = async (iss: string, jti: string) => Boolean(await revokedFor(iss, jti));
 
   app.addHook('onRequest', async (req, reply) => {
     const origin = req.headers.origin;
@@ -251,7 +253,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
     const card = await o.store.getCard(intent.iss);
     const p = intent.payload as IntentPayload & { to: { type: string; hint: string | null } };
-    const revoked = (await o.store.isRevoked(intent.jti)) ?? (card ? await o.store.isRevoked((card.payload as CardPayload).jti) : null);
+    const revoked = (await revokedFor(intent.iss, intent.jti)) ?? (card ? await revokedFor(card.id, (card.payload as CardPayload).jti) : null);
     const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
     bump('code_lookup', status);
     return {

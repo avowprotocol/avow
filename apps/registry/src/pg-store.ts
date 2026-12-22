@@ -39,8 +39,8 @@ export async function pgStore(url: string): Promise<Store & { close(): Promise<v
     },
     async getIntentByJti(jti) { const r = await q('SELECT * FROM avow_intents WHERE jti = $1', [jti]); return r.rows[0] ? intent(r.rows[0]) : null; },
     async purgeIntents(before) { const r = await q('DELETE FROM avow_intents WHERE expires_at < $1', [before]); return r.rowCount ?? 0; },
-    async revoke(rv) { await q('INSERT INTO avow_revocations (jti, iss, at, reason) VALUES ($1,$2,$3,$4) ON CONFLICT (jti) DO NOTHING', [rv.jti, rv.iss, rv.at, rv.reason]); },
-    async isRevoked(jti) { const r = await q('SELECT * FROM avow_revocations WHERE jti = $1', [jti]); return r.rows[0] ? { jti: r.rows[0].jti, iss: r.rows[0].iss, at: Number(r.rows[0].at), reason: r.rows[0].reason } : null; },
+    async revoke(rv) { await q('INSERT INTO avow_revocations (jti, iss, at, reason) VALUES ($1,$2,$3,$4) ON CONFLICT (iss, jti) DO NOTHING', [rv.jti, rv.iss, rv.at, rv.reason]); },
+    async isRevoked(jti, iss) { const r = await q('SELECT * FROM avow_revocations WHERE jti = $1 AND iss = $2', [jti, iss]); return r.rows[0] ? { jti: r.rows[0].jti, iss: r.rows[0].iss, at: Number(r.rows[0].at), reason: r.rows[0].reason } : null; },
     async putLogHead(h) {
       const r = await q(`INSERT INTO avow_log_heads (log, seq, hash, at) VALUES ($1,$2,$3,$4)
                          ON CONFLICT (log) DO UPDATE SET seq = EXCLUDED.seq, hash = EXCLUDED.hash, at = EXCLUDED.at WHERE avow_log_heads.seq < EXCLUDED.seq RETURNING log`,
