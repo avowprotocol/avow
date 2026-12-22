@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "avowprotocol"
-version = "0.3.0"
-description = "Python SDK for the Avow trust protocol, a guard for agents that use browsers and apps, and a self-hosted monitoring dashboard."
+version = "0.4.0"
+description = "Python SDK for the Avow trust protocol, a guard for AI agents (LangChain, browser-use, Playwright) and a self-hosted monitoring dashboard."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.9"
@@ -30,6 +30,8 @@ dependencies = ["cryptography>=42"]
 
 [project.optional-dependencies]
 playwright = ["playwright>=1.40"]
+langchain = ["langchain-core>=0.3"]
+browser-use = ["browser-use>=1.0"]
 test = ["pytest>=7"]
 
 [project.scripts]

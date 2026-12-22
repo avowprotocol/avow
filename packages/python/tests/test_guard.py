@@ -25,7 +25,7 @@ def signer(iss):
     return {"private_jwk": k["private_jwk"], "public_jwk": k["public_jwk"], "kid": k["kid"], "iss": iss}
 
 
-def make(grant_overrides=None, approver=None, events=None, receipts=None, clock=None):
+def make(grant_overrides=None, approver=None, events=None, receipts=None, clock=None, max_scopes=None):
     op, pr, ag = signer(OPERATOR), signer(PRINCIPAL), signer(AGENT)
     resolve = static_resolver({"ops.example": [op["public_jwk"]], "clinic.example": [pr["public_jwk"]]})
     card = create_card(
@@ -39,7 +39,7 @@ def make(grant_overrides=None, approver=None, events=None, receipts=None, clock=
             "ai": True,
             "channels": [{"type": "https"}],
             "purposes": ["support"],
-            "max_scopes": ["browser.*", "app.*", "file.*", "payment.initiate", "shell.run"],
+            "max_scopes": max_scopes or ["browser.*", "app.*", "file.*", "payment.initiate", "shell.run"],
             "keys": {"keys": [ag["public_jwk"]]},
         },
         op,

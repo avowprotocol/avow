@@ -14,6 +14,8 @@ const toc = [
   ["cli", "CLI"],
   ["python", "Python SDK"],
   ["guard", "Guard for browser and app agents"],
+  ["connectors", "LangChain and browser-use"],
+  ["monitor", "Avow Monitor"],
   ["conformance", "Conformance"],
 ];
 
@@ -24,7 +26,7 @@ export default function developers() {
     <p class="eyebrow">Developers</p>
     <h1>Sign, send, verify, record</h1>
     <p class="lead">The TypeScript SDK <code>@avowprotocol/sdk</code>, the <code>avow</code> CLI and the <a href="#python">Python SDK <code>avowprotocol</code></a> cover the whole of Avow Core: the five objects, delegated grants, replay protection, duplicate detection and receipt chains. The Python package also has a <a href="#guard">guard</a> for agents that use browsers and apps.</p>
-    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code>, <code>@avowprotocol/cli</code>, <code>@avowprotocol/mcp</code>) and PyPI (<code>avowprotocol</code>), version 0.2.0, but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
+    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code>, <code>@avowprotocol/cli</code>, <code>@avowprotocol/mcp</code>, version 0.2.0) and PyPI (<code>avowprotocol</code>, version 0.4.0), but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
   </div>
 </header>
 
@@ -402,6 +404,36 @@ with sync_playwright() as p:
     <p>The Playwright adapter checks every main-frame navigation, including links, scripts and server redirects to another host. Each decision becomes a signed Receipt (spec §8) in the agent's own log, with screenshot <em>hashes</em> as evidence. Screenshots and typed text stay on the device. Any function an agent calls can be guarded the same way with <code>@guard.guarded("file.delete", ...)</code>.</p>
     <p>A guard only controls agents that act through it, so run the agent where the guard is its only way to act: its own browser profile, OS user or virtual machine. The action names (<code>browser.navigate:&lt;host&gt;</code>, <code>app.open:&lt;app&gt;</code>, <code>file.delete:&lt;label&gt;</code>, …) and the extra limits are a draft proposal for Avow 0.3: <a href="${config.repo}/blob/main/spec/proposals/AP-0001-computer-use-actions.md">AP-0001</a>. Comments welcome.</p>
 
+    <h2 id="connectors">Connectors: LangChain and browser-use</h2>
+    <p>Add the guard to an agent you already have. Each tool call or browser action becomes an Avow action, checked against the grant before it runs. Blocked actions don't run; the model receives <code>Blocked by Avow: &lt;code&gt;: &lt;reason&gt;</code> as the result and carries on. Tool arguments and typed text never go into receipts.</p>
+    <h3>LangChain and LangGraph</h3>
+    ${codeBlock(`pip install "avowprotocol[langchain]"`, "sh", "Terminal")}
+    ${codeBlock(`from avow.guard import Action
+from avow.integrations.langchain import guard_tools
+
+tools = guard_tools(guard, [send_email, lookup_customer, pay_invoice, delete_records], actions={
+    "send_email": "message.send",
+    "lookup_customer": "data.read:crm",
+    "pay_invoice": lambda a: Action("payment.initiate", amount={"value": a["amount"], "currency": "INR"}),
+})
+agent = create_react_agent(llm, tools)   # tools you don't map become tool.<name>`, "python", "agent.py")}
+    <h3>browser-use</h3>
+    ${codeBlock(`pip install "avowprotocol[browser-use]"   # Python 3.11+, browser-use 1.0+`, "sh", "Terminal")}
+    ${codeBlock(`from browser_use import Agent, Browser
+from avow.integrations.browser_use import allowed_domains, guard_browser
+
+browser = guard_browser(guard, Browser("chromium", allowed_domains=allowed_domains(guard)))
+Agent("Download last month's invoices from the CRM", llm=llm, browser=browser).run_sync()`, "python", "agent.py")}
+    <p>Page actions map to <code>browser.navigate:&lt;host&gt;</code>, <code>browser.click:&lt;host&gt;</code>, <code>browser.type:&lt;host&gt;</code>, <code>browser.submit:&lt;host&gt;</code> and <code>browser.upload:&lt;host&gt;</code>. Pages the agent reaches by a link, redirect or script on a host the grant does not allow are recorded, alerted and reset to a blank page. browser-use runs model-written Python and is not a sandbox; the <a href="${config.repo}/blob/main/packages/python/src/avow/integrations/browser_use.py">module documentation</a> lists the limits. Walkthrough: <a href="/blog/guard-langchain-and-browser-use-agents/">Put your LangChain and browser-use agents behind rules you set once</a>.</p>
+
+    <h2 id="monitor">Avow Monitor</h2>
+    <p>A self-hosted dashboard for every guarded agent, in the same Python package. Guards send their signed receipts to it; it checks every signature and that no receipt is missing or changed, shows today's activity, blocked actions and alerts per agent, emails alerts, and has a <strong>Stop</strong> button per agent that takes effect within seconds. It runs on your own server: nothing goes to avowprotocol.dev.</p>
+    ${codeBlock(`export AVOW_MONITOR_ADMIN_TOKEN=...   # dashboard password, 16+ characters
+export AVOW_MONITOR_INGEST_TOKEN=...  # key the guards use, 16+ characters
+avow-monitor --trust trust.json       # operator keys you trust; email alerts via AVOW_MONITOR_SMTP_*`, "sh", "Terminal")}
+    ${codeBlock(`from avow.guard import MonitorLink
+MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR_INGEST_TOKEN"]).start()`, "python", "agent.py")}
+
     <h2 id="conformance">Conformance</h2>
     <p>An implementation is <strong>Avow Core ${config.specVersion} conformant</strong> when it can:</p>
     <ol>
@@ -463,14 +495,14 @@ with sync_playwright() as p:
         "@type": "SoftwareSourceCode",
         name: "Avow Python SDK (avowprotocol)",
         description:
-          "Python SDK for the Avow trust protocol, plus a guard that enforces Avow Grants on agents that use browsers and apps, with approvals, a kill switch, alerts and signed receipts.",
+          "Python SDK for the Avow trust protocol, a guard that enforces Avow Grants on agents (with LangChain and browser-use connectors, approvals, a kill switch and signed receipts) and the self-hosted Avow Monitor dashboard.",
         codeRepository: `${config.repo}/tree/main/packages/python`,
         url: `${config.siteUrl}/developers/#python`,
         sameAs: "https://pypi.org/project/avowprotocol/",
         programmingLanguage: "Python",
         runtimePlatform: "Python 3.9+",
         license: "https://www.apache.org/licenses/LICENSE-2.0",
-        version: "0.2.0",
+        version: "0.4.0",
         author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
         creator: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
       },
