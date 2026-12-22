@@ -354,17 +354,23 @@
     }[st];
     // The registry's demo code: a fixed, fictional example. Say so loudly and never offer a report.
     var demo = data.demo === true && st === "valid";
+    // L0 means only "signed with some key": nobody checked the organisation it names, so it must never look verified.
+    var selfAsserted = st === "valid" && level === "L0" && !demo;
+    if (selfAsserted) cfg = ["warn", "Signed, but not verified", "Nobody checked that this agent belongs to the organisation it names. Anyone can create one that claims any name, so this does not show who is really contacting you."];
     if (demo) cfg = ["ok", "Demo result: this is what a verified call looks like", "000 000 is Avow's demo code. It always shows the fictional agent below. No real call or message uses this code, so if someone gives it to you on a real call, hang up."];
     var card = el("div", { class: "result-card " + cfg[0] }, [head(cfg[0], cfg[1], cfg[2])]);
     var body = el("div", { class: "result-body" });
-    body.appendChild(details(primary, data, level, st !== "valid"));
+    body.appendChild(details(primary, data, level, st !== "valid" || selfAsserted));
     card.appendChild(body);
     // Report sits right under the result, where people look first. Only a registered agent can be reported:
     // the code itself, or the signer the registry knows. Never an unverified claim, and never the demo.
     var known = obj(data.agent) || obj(data.signer);
     var target = ctx && ctx.code ? ctx.code : (known && st !== "invalid" ? str(known.id) : "");
     if (target && !demo && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
-    if (st === "valid") {
+    if (selfAsserted) {
+      // Its links and contact details are the submitter's own claims, so don't present them as the organisation's.
+      card.appendChild(adviceBlock());
+    } else if (st === "valid") {
       card.appendChild(actions(data));
       card.appendChild(el("div", { class: "result-actions" }, [el("p", { class: "small muted", text: "Check that the number calling you is one of the numbers listed. A verified result never asks for passwords, PINs, one-time codes or payment." })]));
     } else {
