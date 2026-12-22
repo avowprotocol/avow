@@ -170,8 +170,8 @@
   function showNotFound(code) {
     show(el("div", { class: "result-card bad" }, [
       head("bad", "No match for " + code.slice(0, 3) + " " + code.slice(3), "No current call or message uses this code. Check the digits, or the code may have expired."),
-      adviceBlock(),
-      reportBox(code, true)
+      reportBox(code, true),
+      adviceBlock()
     ]));
   }
 
@@ -273,7 +273,7 @@
   // fake: the code is not registered, so the report is about a possible fake and can carry the caller's number.
   function reportBox(target, fake) {
     var box = el("div", { class: "result-actions report" });
-    var open = el("button", { type: "button", class: "btn", "aria-expanded": "false", text: fake ? "Report this code" : "Report this contact" });
+    var open = el("button", { type: "button", class: "btn btn-report", "aria-expanded": "false", text: fake ? "Report this code" : "Report this contact" });
     var formEl = el("form", { class: "report-form", hidden: "hidden", novalidate: "novalidate" });
     var reason = el("select", { id: "report-reason", required: "required" }, [el("option", { value: "", text: "Choose a reason" })]);
     REPORT_REASONS.forEach(function (r) { reason.appendChild(el("option", { value: r[0], text: r[1] })); });
@@ -359,6 +359,11 @@
     var body = el("div", { class: "result-body" });
     body.appendChild(details(primary, data, level, st !== "valid"));
     card.appendChild(body);
+    // Report sits right under the result, where people look first. Only a registered agent can be reported:
+    // the code itself, or the signer the registry knows. Never an unverified claim, and never the demo.
+    var known = obj(data.agent) || obj(data.signer);
+    var target = ctx && ctx.code ? ctx.code : (known && st !== "invalid" ? str(known.id) : "");
+    if (target && !demo && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
     if (st === "valid") {
       card.appendChild(actions(data));
       card.appendChild(el("div", { class: "result-actions" }, [el("p", { class: "small muted", text: "Check that the number calling you is one of the numbers listed. A verified result never asks for passwords, PINs, one-time codes or payment." })]));
@@ -367,10 +372,6 @@
       if (st === "expired") card.appendChild(actions(data));
       card.appendChild(adviceBlock());
     }
-    // Only a registered agent can be reported: the code itself, or the signer the registry knows. Never an unverified claim.
-    var known = obj(data.agent) || obj(data.signer);
-    var target = ctx && ctx.code ? ctx.code : (known && st !== "invalid" ? str(known.id) : "");
-    if (target && !demo && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
     show(card);
   }
 
@@ -431,6 +432,14 @@
     checkCode(code);
   });
   if (jwsButton) jwsButton.addEventListener("click", function () { checkJws(jwsInput.value); });
+  // One click to the demo result, without leaving the page (the link still works without JavaScript).
+  var demoButton = document.getElementById("try-demo");
+  if (demoButton) demoButton.addEventListener("click", function (e) {
+    e.preventDefault();
+    codeInput.value = "000 000";
+    history.replaceState(null, "", "/v/000000");
+    checkCode("000000");
+  });
 
   // Deep links: /v/482913, /v/?code=482913, /verify?code=482913, #jws=<token>
   var m = location.pathname.match(/\/v\/(\d{3}[\s-]?\d{3})\/?$/) || null;
