@@ -167,7 +167,7 @@ The five objects: ${pillars.map((p) => `${p.object} (${p.key.toLowerCase()}: ${p
 - @avowprotocol/sdk: TypeScript SDK to sign and verify Avow objects. Install: npm install @avowprotocol/sdk
 - @avowprotocol/cli: command-line tool. Run: npx @avowprotocol/cli --help
 - @avowprotocol/mcp: read-only MCP server so AI assistants can check verify codes, agents, signed objects and MCP tools. Claude Code: claude mcp add avow -- npx -y @avowprotocol/mcp (official MCP Registry name: io.github.avowprotocol/avow)
-- avowprotocol (PyPI): Python SDK, same objects and checks as the TypeScript SDK, plus avow.guard: enforces an Avow Grant on agents that use browsers and apps (allow, block, ask a person, kill switch, alerts, signed receipts; Playwright adapter). Install: pip install avowprotocol
+- avowprotocol (PyPI): Python SDK, same objects and checks as the TypeScript SDK, plus avow.guard: enforces an Avow Grant on agents that use browsers and apps (allow, block, ask a person, kill switch, alerts, signed receipts; Playwright adapter; LangChain/LangGraph and browser-use connectors), and Avow Monitor, a self-hosted dashboard with email alerts and a Stop button per agent. Install: pip install avowprotocol
 
 ## Blog
 
