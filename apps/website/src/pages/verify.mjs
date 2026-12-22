@@ -13,6 +13,7 @@ export default function verifyPage(path) {
       <input class="code-input" id="code" name="code" inputmode="numeric" autocomplete="off" pattern="[0-9 ]*" maxlength="9" placeholder="000 000" aria-describedby="code-hint" required>
       <p class="field-hint" id="code-hint">6 digits, as spoken on the call or shown in the message.</p>
       <button class="btn btn-primary" type="submit">Check</button>
+      <p class="field-hint">Just looking? Try the demo code <a href="/v/?code=000000">000 000</a> to see what a verified result looks like.</p>
       <details class="verify-alt" id="token-details">
         <summary>Paste an Avow token instead</summary>
         <label for="jws" class="sr-only">Avow token (JWS)</label>

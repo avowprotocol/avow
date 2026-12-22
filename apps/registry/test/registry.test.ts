@@ -35,6 +35,23 @@ async function setup(revoked: { jti: string }[] = [], extra: { adminTokenSha256?
 const post = (app: any, url: string, payload: unknown) => app.inject({ method: 'POST', url, payload });
 
 describe('Avow registry', () => {
+  it('answers the demo code 000000 with a fixed, labelled, fictional result that cannot be reported', async () => {
+    const { app, store } = await setup();
+    for (const code of ['000000', '000 000', '000-000']) {
+      const r = await app.inject({ url: `/api/v1/verify/code/${encodeURIComponent(code)}` });
+      expect(r.statusCode).toBe(200);
+      const d = r.json();
+      expect(d).toMatchObject({ status: 'valid', demo: true, agent: { name: 'Mira (demo)', operator: { name: 'Northwind Clinic (demo)' }, level: 'L0' } });
+      expect(d.intent.expires_at).toBeGreaterThan(now());
+      expect(d.intent.to_hint).toBe('+4477•••••456');
+    }
+    expect(await store.getIntentByCode('000000', now())).toBeNull();
+    const rep = await post(app, '/api/v1/reports', { target: '000 000', reason: 'scam' });
+    expect(rep.statusCode).toBe(400);
+    expect(rep.json().error).toBe('demo_code');
+    expect(await store.countReports('code:000000')).toBe(0);
+  });
+
   it('registers a domain-verified card (L1), finds it by number, refuses another operator taking the ID', async () => {
     const { app, card } = await setup();
     const r = await post(app, '/api/v1/cards', { jws: card });
@@ -94,7 +111,7 @@ describe('Avow registry', () => {
     expect(v.body).not.toContain('7700900123');
     expect(v.body).not.toContain('+447700900123');
     // Unknown and malformed codes.
-    expect((await app.inject({ url: '/api/v1/verify/code/000000' })).json().status).toBe('unknown');
+    expect((await app.inject({ url: '/api/v1/verify/code/100000' })).json().status).toBe('unknown');
     expect((await app.inject({ url: '/api/v1/verify/code/12' })).statusCode).toBe(400);
   });
 
@@ -260,7 +277,7 @@ describe('analytics and owner dashboard', () => {
     await post(app, '/api/v1/cards', { jws: card });
     const { code } = (await post(app, '/api/v1/intents', { jws: await intent() })).json();
     await app.inject({ url: `/api/v1/verify/code/${code}` });
-    await app.inject({ url: '/api/v1/verify/code/000000' });
+    await app.inject({ url: '/api/v1/verify/code/100000' });
     await post(app, '/api/v1/reports', { target: code, reason: 'scam', detail: 'called me from +447700900999' });
     await post(app, '/api/v1/verify', { jws: card });
     await hit(app, { path: '/' });

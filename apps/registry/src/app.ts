@@ -34,6 +34,30 @@ const MAX_BODY = 64 * 1024;
 const MAX_INTENT_SECONDS = 7 * 86400;
 /** Usage counters the dashboard charts per day, besides website metrics. */
 export const USAGE_METRICS = ['visitor', 'pageview', 'card_registered', 'card_updated', 'intent_registered', 'code_lookup', 'verify_api', 'report', 'report_fake_code', 'revocation_sync', 'log_head'] as const;
+/** A code no real intent can get (newCode() starts at 100000): it always answers with a fixed, clearly labelled demo. */
+export const DEMO_CODE = '000000';
+
+/** The demo answer: a fictional agent, so anyone can see what a verified result looks like. Never stored, never reportable. */
+export function demoResult(t: number) {
+  const issued = t - (t % 1800);
+  return {
+    status: 'valid' as const,
+    demo: true,
+    message: 'This is the Avow demo code. It always shows the fictional agent below so you can see what a verified result looks like. No real call or message uses this code.',
+    agent: {
+      id: 'avow:northwind.example:agent:mira', name: 'Mira (demo)', description: 'A fictional AI assistant used to show how Avow verification works.', ai: true, model_disclosure: null,
+      operator: { id: 'avow:northwind.example:org:northwind', name: 'Northwind Clinic (demo)' }, principal: null, level: 'L0' as Level, revoked: false, version: null,
+      instructions_hash: null, channels: [{ type: 'voice', numbers: ['+447700900123'] }], purposes: ['appointment'], max_scopes: ['message.send'],
+      policy_url: null, contact: null, opt_out: null, display: 'Mira is a demo AI assistant for the fictional Northwind Clinic.', updated_at: issued,
+    },
+    intent: {
+      purpose: 'appointment', purpose_text: 'Demo: confirming a (fictional) appointment on Friday.', display: null, basis: 'contract', channel: 'voice',
+      on_behalf_of: 'avow:northwind.example:org:northwind', to_hint: maskNumber('+447700900456'), issued_at: issued, expires_at: issued + 3600,
+    },
+    reports: 0,
+  };
+}
+
 const REPORT_REASONS = ['scam', 'impersonation', 'ignored_opt_out', 'not_ai_disclosed', 'wrong_purpose', 'harassment', 'other'] as const;
 
 /** Numbers a card lists for its phone and messaging channels, in E.164. */
@@ -221,6 +245,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const code = req.params.code.replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) return reply.code(400).send({ error: 'bad_code', detail: 'a verify code has 6 digits' });
+    if (code === DEMO_CODE) { bump('code_lookup', 'demo'); return demoResult(now()); }
     const intent = await o.store.getIntentByCode(code, now());
     if (!intent) bump('code_lookup', 'unknown');
     if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
@@ -325,6 +350,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     let agentId = target;
     let fake = false;
     const digits = target.replace(/\s/g, '');
+    if (digits === DEMO_CODE) return reply.code(400).send({ error: 'demo_code', detail: 'this is the demo code: there is nothing to report' });
     if (/^\d{6}$/.test(digits)) {
       const i = await o.store.getIntentByCode(digits, now());
       // A code nobody registered (or that has expired) is reported as a possible fake, so scam

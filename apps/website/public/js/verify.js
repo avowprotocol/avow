@@ -352,6 +352,9 @@
       invalid: ["bad", "Not valid", "The signature or contents did not check out." + (reason ? " " + reason : "")],
       unknown: ["warn", "Result unclear", "The registry answered, but did not say clearly whether this is valid."]
     }[st];
+    // The registry's demo code: a fixed, fictional example. Say so loudly and never offer a report.
+    var demo = data.demo === true && st === "valid";
+    if (demo) cfg = ["ok", "Demo result: this is what a verified call looks like", "000 000 is Avow's demo code. It always shows the fictional agent below. No real call or message uses this code, so if someone gives it to you on a real call, hang up."];
     var card = el("div", { class: "result-card " + cfg[0] }, [head(cfg[0], cfg[1], cfg[2])]);
     var body = el("div", { class: "result-body" });
     body.appendChild(details(primary, data, level, st !== "valid"));
@@ -367,7 +370,7 @@
     // Only a registered agent can be reported: the code itself, or the signer the registry knows. Never an unverified claim.
     var known = obj(data.agent) || obj(data.signer);
     var target = ctx && ctx.code ? ctx.code : (known && st !== "invalid" ? str(known.id) : "");
-    if (target && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
+    if (target && !demo && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
     show(card);
   }
 
