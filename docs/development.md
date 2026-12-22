@@ -34,7 +34,7 @@ npm test -w @avowprotocol/sdk
 npm test -w @avowprotocol/registry
 npm test -w @avowprotocol/cli
 npm test -w @avowprotocol/mcp
-cd packages/python && python -m pytest
+cd packages/python && pip install -e ".[test]" && python -m pytest
 ```
 
 ## Branches and pull requests
