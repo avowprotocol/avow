@@ -1,0 +1,31 @@
+# Dependabot opens pull requests when a dependency has an update or a security fix.
+# Pull requests go to "staging", like every other change (docs/development.md).
+#
+# npm: this repo is one npm workspace with a single package-lock.json at the root, so the
+# root entry covers every workspace package: packages/sdk, packages/cli, packages/mcp,
+# apps/registry and apps/website. Separate entries per folder would fight over that one lockfile.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      actions:
+        patterns: ["*"]
