@@ -102,7 +102,7 @@ if (existsSync(join(dist, "sitemap.xml"))) {
   for (const p of ["/faq/", "/blog/", "/privacy/"]) {
     if (!sitemap.includes(`${p}</loc>`)) errors.push(`sitemap.xml: missing ${p}`);
   }
-  const posts = files.filter((f) => /\/blog\/[^/]+\/index\.html$/.test(f)).length;
+  const posts = files.filter((f) => /\/blog\/[^/]+\/index\.html$/.test(f.split(sep).join("/"))).length;
   const inMap = (sitemap.match(/\/blog\/[^<]+\/<\/loc>/g) || []).length;
   if (posts !== inMap) errors.push(`sitemap.xml: ${inMap} posts listed, ${posts} built`);
   if ((sitemap.match(/<url>/g) || []).length !== (sitemap.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) || []).length) errors.push("sitemap.xml: every URL needs a lastmod");

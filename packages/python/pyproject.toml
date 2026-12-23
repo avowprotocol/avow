@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "avowprotocol"
-version = "0.4.1"
+version = "0.4.2"
 description = "Python SDK for the Avow trust protocol, a guard for AI agents (LangChain, browser-use, Playwright) and a self-hosted monitoring dashboard."
 readme = "README.md"
 license = "Apache-2.0"
@@ -26,7 +26,10 @@ classifiers = [
   "Operating System :: OS Independent",
   "Topic :: Security :: Cryptography",
 ]
-dependencies = ["cryptography>=42"]
+dependencies = [
+  "cryptography>=42",
+  "tzdata; sys_platform == 'win32'",  # Windows has no IANA time zone database (limits.hours)
+]
 
 [project.optional-dependencies]
 playwright = ["playwright>=1.40"]
