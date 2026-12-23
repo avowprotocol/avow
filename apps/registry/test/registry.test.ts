@@ -171,6 +171,18 @@ describe('Avow registry', () => {
     expect((await post(app, '/api/v1/intents', { jws: await intent({ ref: 'appt-2' }) })).statusCode).toBe(403);
   });
 
+  it('ignores a revocation another domain publishes for this operator\'s jti', async () => {
+    const list: { jti: string }[] = [];
+    const { app, card, intent } = await setup(list); // fetchRevocations serves this list for whatever domain is asked
+    await post(app, '/api/v1/cards', { jws: card });
+    const { code } = (await post(app, '/api/v1/intents', { jws: await intent() })).json();
+    list.push({ jti: JSON.parse(Buffer.from(card.split('.')[1]!, 'base64url').toString()).jti });
+    expect((await post(app, '/api/v1/revocations/sync', { domain: 'attacker.example' })).json()).toMatchObject({ cards_revoked: 0 });
+    expect((await app.inject({ url: `/api/v1/verify/code/${code}` })).json()).toMatchObject({ status: 'valid', agent: { revoked: false } });
+    expect((await post(app, '/api/v1/cards', { jws: card })).statusCode).toBe(200);
+    expect((await post(app, '/api/v1/intents', { jws: await intent({ ref: 'appt-2' }) })).statusCode).toBe(201);
+  });
+
   it('explains any object, and records log heads that only move forward', async () => {
     const { app, card, agent } = await setup();
     await post(app, '/api/v1/cards', { jws: card });
