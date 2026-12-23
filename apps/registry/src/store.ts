@@ -68,7 +68,8 @@ export interface Store {
   countIntent(jti: string, field: 'lookups' | 'reports'): Promise<void>;
 
   revoke(r: RevocationRecord): Promise<void>;
-  isRevoked(jti: string): Promise<RevocationRecord | null>;
+  /** A revocation counts only for the domain that published it: `iss` is `avow:<domain>`. */
+  isRevoked(jti: string, iss: string): Promise<RevocationRecord | null>;
 
   putLogHead(h: LogHeadRecord): Promise<{ ok: boolean; reason?: string }>;
   getLogHead(log: string): Promise<LogHeadRecord | null>;
@@ -116,8 +117,8 @@ export function memoryStore(): Store {
         .sort((a, b) => b.createdAt - a.createdAt).slice(0, limit).map((i) => ({ ...i, lookups: i.lookups ?? 0, reports: i.reports ?? 0 }));
     },
     async countIntent(jti, field) { const i = byJti.get(jti); if (i) i[field] = (i[field] ?? 0) + 1; },
-    async revoke(r) { revoked.set(r.jti, r); },
-    async isRevoked(jti) { return revoked.get(jti) ?? null; },
+    async revoke(r) { const k = `${r.iss}|${r.jti}`; if (!revoked.has(k)) revoked.set(k, r); },
+    async isRevoked(jti, iss) { return revoked.get(`${iss}|${jti}`) ?? null; },
     async putLogHead(h) {
       const cur = heads.get(h.log);
       if (cur && h.seq <= cur.seq) return { ok: false, reason: `log head must move forward (current seq ${cur.seq})` };

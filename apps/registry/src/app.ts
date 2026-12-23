@@ -117,7 +117,9 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     }
     return o.resolveKey(iss, kid);
   });
-  const isRevoked = async (_iss: string, jti: string) => Boolean(await o.store.isRevoked(jti));
+  /** Revoked only if the signer's own domain published the revocation: another domain listing the jti changes nothing. */
+  const revokedFor = (iss: string, jti: string) => o.store.isRevoked(jti, `avow:${parseAvowId(iss)?.domain ?? ''}`);
+  const isRevoked = async (iss: string, jti: string) => Boolean(await revokedFor(iss, jti));
 
   app.addHook('onRequest', async (req, reply) => {
     const origin = req.headers.origin;
@@ -256,7 +258,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
     const card = await o.store.getCard(intent.iss);
     const p = intent.payload as IntentPayload & { to: { type: string; hint: string | null } };
-    const revoked = (await o.store.isRevoked(intent.jti)) ?? (card ? await o.store.isRevoked((card.payload as CardPayload).jti) : null);
+    const revoked = (await revokedFor(intent.iss, intent.jti)) ?? (card ? await revokedFor(card.id, (card.payload as CardPayload).jti) : null);
     const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
     bump('code_lookup', status);
     o.store.countIntent(intent.jti, 'lookups').catch(() => undefined);
@@ -290,7 +292,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     const rows = await o.store.listIntents(auth.iss, limit, before);
     const codes = await Promise.all(rows.map(async (i) => {
       const p = i.payload as IntentPayload & { to?: { hint?: string | null } };
-      const status = card.revoked || (await o.store.isRevoked(i.jti)) ? 'revoked' : i.expiresAt < t ? 'expired' : 'valid';
+      const status = card.revoked || (await revokedFor(i.iss, i.jti)) ? 'revoked' : i.expiresAt < t ? 'expired' : 'valid';
       return {
         code: i.code, status, purpose: p.purpose, purpose_text: p.purpose_text ?? null, channel: p.channel ?? null, to_hint: p.to?.hint ?? null,
         created_at: i.createdAt, expires_at: i.expiresAt, lookups: i.lookups ?? 0, reports: i.reports ?? 0,
