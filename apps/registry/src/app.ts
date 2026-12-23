@@ -6,6 +6,7 @@ import {
 } from '@avowprotocol/sdk';
 import { newCode, spacedCode } from './codes.js';
 import { rateLimiter } from './limits.js';
+import { replayGuard, verifyRequest } from './requests.js';
 import { ADMIN_CSP, ADMIN_PAGE } from './admin-page.js';
 import { optedOut, parseHit, visitorCounter } from './analytics.js';
 import { utcDay, type CardRecord, type Level, type StatRow, type Store } from './store.js';
@@ -95,6 +96,8 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const lookupLimit = rateLimiter(30, 60);      // verify-code lookups per IP, per minute
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
   const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
+  const historyLimit = rateLimiter(30, 60);     // code-history reads per IP, per minute
+  const freshRequest = replayGuard();
   const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
   const seenVisitor = visitorCounter();
   const ownHosts = (() => { try { return [new URL(o.publicUrl).hostname]; } catch { return []; } })();
@@ -256,6 +259,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     const revoked = (await o.store.isRevoked(intent.jti)) ?? (card ? await o.store.isRevoked((card.payload as CardPayload).jti) : null);
     const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
     bump('code_lookup', status);
+    o.store.countIntent(intent.jti, 'lookups').catch(() => undefined);
     return {
       status,
       message: status === 'valid' ? 'This code was registered by the AI agent below for this contact.'
@@ -267,6 +271,33 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       },
       reports: card ? await o.store.countReports(card.id) : 0,
     };
+  });
+
+  /**
+   * The owner's code history: every code the agent registered (kept 90 days after it ends), with its
+   * status, times, and how often it was checked and reported. Private: the request must be signed
+   * with the agent's own key (see requests.ts), so nobody else can see who an agent has contacted.
+   */
+  app.get<{ Querystring: { limit?: string; before?: string } }>('/api/v1/codes', async (req, reply) => {
+    if (!historyLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const t = now();
+    const auth = await verifyRequest(req.headers.authorization, { resolveKey: keysFor(), audience: o.publicUrl, now: t, fresh: freshRequest });
+    if (!auth.ok) return reply.code(401).send({ error: auth.error, detail: auth.detail });
+    const card = await o.store.getCard(auth.iss);
+    if (!card) return reply.code(404).send({ error: 'unknown_agent', detail: `no Agent Card registered for ${auth.iss}` });
+    const limit = Math.min(Math.max(Number(req.query.limit ?? 50) || 50, 1), 100);
+    const before = req.query.before !== undefined && /^\d{1,12}$/.test(req.query.before) ? Number(req.query.before) : undefined;
+    const rows = await o.store.listIntents(auth.iss, limit, before);
+    const codes = await Promise.all(rows.map(async (i) => {
+      const p = i.payload as IntentPayload & { to?: { hint?: string | null } };
+      const status = card.revoked || (await o.store.isRevoked(i.jti)) ? 'revoked' : i.expiresAt < t ? 'expired' : 'valid';
+      return {
+        code: i.code, status, purpose: p.purpose, purpose_text: p.purpose_text ?? null, channel: p.channel ?? null, to_hint: p.to?.hint ?? null,
+        created_at: i.createdAt, expires_at: i.expiresAt, lookups: i.lookups ?? 0, reports: i.reports ?? 0,
+      };
+    }));
+    bump('code_history', 'read');
+    return { agent: { id: card.id, name: (card.payload as CardPayload).name, revoked: card.revoked }, codes, next_before: rows.length === limit ? rows[rows.length - 1].createdAt : null };
   });
 
   /** Explains any Avow object: valid or not, who signed it, what it says. */
@@ -357,7 +388,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       const i = await o.store.getIntentByCode(digits, now());
       // A code nobody registered (or that has expired) is reported as a possible fake, so scam
       // numbers and patterns can be spotted. It is never linked to any agent.
-      if (i) agentId = i.iss;
+      if (i) { agentId = i.iss; o.store.countIntent(i.jti, 'reports').catch(() => undefined); }
       else { agentId = `code:${digits}`; fake = true; }
     } else if (!(await o.store.getCard(target))) return reply.code(404).send({ error: 'unknown_agent' });
     bump('report', reason);

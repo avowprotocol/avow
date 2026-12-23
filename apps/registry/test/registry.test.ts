@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { CompactSign, importJWK } from 'jose';
 import { describe, expect, it } from 'vitest';
 import { createCard, createIntent, createReceipt, generateKeyPair, staticResolver } from '@avowprotocol/sdk';
 import { buildRegistry, maskNumber } from '../src/app.js';
@@ -316,5 +317,58 @@ describe('analytics and owner dashboard', () => {
     store.bump = async () => { throw new Error('stats down'); };
     expect((await post(app, '/api/v1/cards', { jws: card })).statusCode).toBe(201);
     expect((await hit(app, { path: '/' })).statusCode).toBe(204);
+  });
+});
+
+describe('code history (private to the agent)', () => {
+  const signRequest = async (signer: { privateJwk: any; kid: string; iss: string }, over: Record<string, unknown> = {}, typ = 'avow-request+jwt') => {
+    const t = now();
+    const payload = { iss: signer.iss, aud: 'https://avowprotocol.dev', iat: t, exp: t + 120, jti: randomUUID(), ...over };
+    return new CompactSign(new TextEncoder().encode(JSON.stringify(payload)))
+      .setProtectedHeader({ alg: 'EdDSA', typ, kid: signer.kid, iss: signer.iss })
+      .sign(await importJWK(signer.privateJwk, 'EdDSA'));
+  };
+  const history = (app: any, jws?: string, q = '') => app.inject({ url: `/api/v1/codes${q}`, headers: jws ? { authorization: `Avow ${jws}` } : {} });
+
+  it('lists the agent\'s codes with status, times, lookups and reports', async () => {
+    const { app, card, intent, agent } = await setup();
+    await post(app, '/api/v1/cards', { jws: card });
+    const a = (await post(app, '/api/v1/intents', { jws: await intent({ ref: 'a', exp: now() + 1800 }) })).json().code;
+    const b = (await post(app, '/api/v1/intents', { jws: await intent({ ref: 'b', exp: now() + 600 }) })).json().code;
+    await app.inject({ url: `/api/v1/verify/code/${a}` });
+    await app.inject({ url: `/api/v1/verify/code/${a}` });
+    await post(app, '/api/v1/reports', { target: a, reason: 'scam' });
+    const r = await history(app, await signRequest(agent));
+    expect(r.statusCode).toBe(200);
+    const d = r.json();
+    expect(d.agent).toMatchObject({ id: agent.iss, name: 'Mira', revoked: false });
+    expect(d.codes).toHaveLength(2);
+    const byCode = Object.fromEntries(d.codes.map((c: any) => [c.code, c]));
+    expect(byCode[a]).toMatchObject({ status: 'valid', purpose: 'appointment', channel: 'voice', lookups: 2, reports: 1, to_hint: maskNumber('+447700900123') });
+    expect(byCode[b]).toMatchObject({ status: 'valid', lookups: 0, reports: 0 });
+    expect(byCode[a].expires_at - byCode[a].created_at).toBeGreaterThan(1700);
+    expect(r.body).not.toContain('7700900123');
+    // paging
+    const p1 = (await history(app, await signRequest(agent), '?limit=1')).json();
+    expect(p1.codes).toHaveLength(1);
+    expect(p1.next_before).toBeTypeOf('number');
+  });
+
+  it('refuses requests without a valid, fresh, single-use signature from the agent key', async () => {
+    const { app, card, agent } = await setup();
+    await post(app, '/api/v1/cards', { jws: card });
+    expect((await history(app)).statusCode).toBe(401);
+    const stranger = await generateKeyPair();
+    const fake = await signRequest({ privateJwk: stranger.privateJwk, kid: agent.kid, iss: agent.iss });
+    expect((await history(app, fake)).json().error).toBe('bad_signature');
+    expect((await history(app, await signRequest(agent, {}, 'avow-intent+jwt'))).json().error).toBe('bad_typ');
+    expect((await history(app, await signRequest(agent, { aud: 'https://evil.example' }))).json().error).toBe('bad_audience');
+    expect((await history(app, await signRequest(agent, { iat: now() - 1000, exp: now() - 10 }))).json().error).toBe('expired');
+    expect((await history(app, await signRequest(agent, { exp: now() + 3600 }))).json().error).toBe('bad_time');
+    const once = await signRequest(agent);
+    expect((await history(app, once)).statusCode).toBe(200);
+    const again = await history(app, once);
+    expect(again.statusCode).toBe(401);
+    expect(again.json().error).toBe('replayed');
   });
 });

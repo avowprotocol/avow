@@ -24,6 +24,9 @@ export interface IntentRecord {
   payload: Record<string, any>;  // counterparty value already replaced by a hash
   expiresAt: number;
   createdAt: number;
+  /** How many times the code was looked up, and reported (counts only). */
+  lookups?: number;
+  reports?: number;
 }
 
 export interface RevocationRecord { jti: string; iss: string; at: number; reason: string | null }
@@ -59,6 +62,10 @@ export interface Store {
   getIntentByCode(code: string, now: number): Promise<IntentRecord | null>;
   getIntentByJti(jti: string): Promise<IntentRecord | null>;
   purgeIntents(before: number): Promise<number>;
+  /** An agent's intents, newest first; `before` is an exclusive created_at cursor. */
+  listIntents(iss: string, limit: number, before?: number): Promise<IntentRecord[]>;
+  /** Adds 1 to an intent's lookup or report counter. */
+  countIntent(jti: string, field: 'lookups' | 'reports'): Promise<void>;
 
   revoke(r: RevocationRecord): Promise<void>;
   isRevoked(jti: string): Promise<RevocationRecord | null>;
@@ -100,9 +107,15 @@ export function memoryStore(): Store {
     async getIntentByJti(jti) { return byJti.get(jti) ?? null; },
     async purgeIntents(before) {
       let n = 0;
-      for (const [code, i] of intents) if (i.expiresAt < before) { intents.delete(code); byJti.delete(i.jti); n++; }
+      for (const [code, i] of intents) if (i.expiresAt < before) intents.delete(code);
+      for (const [jti, i] of byJti) if (i.expiresAt < before) { byJti.delete(jti); n++; }
       return n;
     },
+    async listIntents(iss, limit, before) {
+      return [...byJti.values()].filter((i) => i.iss === iss && (before === undefined || i.createdAt < before))
+        .sort((a, b) => b.createdAt - a.createdAt).slice(0, limit).map((i) => ({ ...i, lookups: i.lookups ?? 0, reports: i.reports ?? 0 }));
+    },
+    async countIntent(jti, field) { const i = byJti.get(jti); if (i) i[field] = (i[field] ?? 0) + 1; },
     async revoke(r) { revoked.set(r.jti, r); },
     async isRevoked(jti) { return revoked.get(jti) ?? null; },
     async putLogHead(h) {

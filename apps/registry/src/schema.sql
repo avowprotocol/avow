@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS avow_intents (
 );
 CREATE INDEX IF NOT EXISTS avow_intents_code ON avow_intents (code, expires_at DESC);
 CREATE INDEX IF NOT EXISTS avow_intents_expiry ON avow_intents (expires_at);
+-- Per-code counters for the owner's code history (counts only, nothing about who looked).
+ALTER TABLE avow_intents ADD COLUMN IF NOT EXISTS lookups integer NOT NULL DEFAULT 0;
+ALTER TABLE avow_intents ADD COLUMN IF NOT EXISTS reports integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS avow_intents_iss ON avow_intents (iss, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS avow_revocations (
   jti     text PRIMARY KEY,

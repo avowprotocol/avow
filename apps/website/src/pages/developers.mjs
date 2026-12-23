@@ -9,6 +9,7 @@ const toc = [
   ["send", "5. Send an action"],
   ["receive", "6. Receive and check"],
   ["receipts", "7. Receipts"],
+  ["verify-codes", "Verify codes for calls"],
   ["delegation", "Delegated grants"],
   ["a2a-mcp", "A2A and MCP"],
   ["cli", "CLI"],
@@ -26,7 +27,7 @@ export default function developers() {
     <p class="eyebrow">Developers</p>
     <h1>Sign, send, verify, record</h1>
     <p class="lead">The TypeScript SDK <code>@avowprotocol/sdk</code>, the <code>avow</code> CLI and the <a href="#python">Python SDK <code>avowprotocol</code></a> cover the whole of Avow Core: the five objects, delegated grants, replay protection, duplicate detection and receipt chains. The Python package also has a <a href="#guard">guard</a> for agents that use browsers and apps.</p>
-    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code>, <code>@avowprotocol/cli</code>, <code>@avowprotocol/mcp</code>, version 0.2.0) and PyPI (<code>avowprotocol</code>, version 0.4.0), but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
+    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code>, <code>@avowprotocol/cli</code>, <code>@avowprotocol/mcp</code>, version 0.2.0) and PyPI (<code>avowprotocol</code>, version 0.4.1), but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
   </div>
 </header>
 
@@ -234,6 +235,27 @@ const report = await verifyReceiptChain(allReceipts, { resolveKey });`,
     )}
     <p>Publish the latest receipt hash of each log (the log head) to a registry periodically, so anyone can show the history wasn't rewritten.</p>
 
+    <h2 id="verify-codes">Verify codes for calls and messages</h2>
+    <p>When your agent calls or messages a person, register its intent with the registry and get a 6-digit code to say or send. The person enters it at <a href="/v/">avowprotocol.dev/v</a> and sees who is calling, why, and for whom.</p>
+    <ul>
+      <li><strong>You choose how long a code is valid.</strong> It is valid until the intent's <code>exp</code>: set it when you sign the intent, from one minute up to 7 days. For a phone call, 15 to 60 minutes is usual.</li>
+      <li><strong>An expired code is never renewed.</strong> A code proves one contact, now. For the next call, sign a new intent and get a new code. That is one step with the CLI below.</li>
+      <li><strong>For demos and tests</strong> use the permanent demo code <a href="/v/?code=000000"><code>000 000</code></a>. It always shows a fictional agent and never expires.</li>
+    </ul>
+    ${codeBlock(
+      `# one step: sign the intent with the agent key, register it, print the code (CLI 0.3.0 or later)
+npx @avowprotocol/cli code new --key mira.private.jwk.json \\
+    --to +447700900123 --purpose appointment --minutes 30 \\
+    --text "Confirming your appointment on Friday."
+
+# your agent's codes: status, created, valid until, checks and reports
+npx @avowprotocol/cli code history --key mira.private.jwk.json`,
+      "sh",
+      "Terminal"
+    )}
+    <p>Over HTTP: <code>POST /api/v1/intents</code> with <code>{"jws": "&lt;signed intent&gt;"}</code> returns <code>{code, spoken, verify_url, expires_at}</code>. The agent's Agent Card must be registered first.</p>
+    <p><strong>Code history is private.</strong> <code>GET /api/v1/codes?limit=50</code> lists the agent's codes (kept 90 days after they end) with <code>status</code>, <code>created_at</code>, <code>expires_at</code>, <code>lookups</code> and <code>reports</code>. Only the agent's owner can read it: send <code>Authorization: Avow &lt;request&gt;</code>, a JWS signed with the agent key with header <code>{"alg": "EdDSA", "typ": "avow-request+jwt", "kid", "iss"}</code> and payload <code>{"iss": "&lt;agent id&gt;", "aud": "https://avowprotocol.dev", "iat", "exp", "jti"}</code>. It may live at most 5 minutes and works once. Page with <code>?before=&lt;next_before&gt;</code>.</p>
+
     <h2 id="delegation">Delegated grants</h2>
     <p>Only an agent whose grant includes <code>agent.delegate</code> (or <code>agent.*</code>) can pass part of its grant to another agent; otherwise the chain fails with <code>delegation_not_allowed</code>. The child does not need <code>agent.delegate</code> unless it delegates further. The child grant's <code>iss</code> is the parent's <code>sub</code>, its <code>parent</code> is the parent's hash, and it can only narrow: fewer scopes, stricter limits, earlier expiry. Chains travel leaf first.</p>
     ${codeBlock(
@@ -333,6 +355,8 @@ npx avow verify <jws>                 # verify any Avow object
 npx avow chain verify <file>          # verify a receipt chain
 npx avow grant verify-chain <file>    # verify a delegated grant chain
 npx avow tool hash <tool.json>        # description_hash for a card's tools list
+npx avow code new --key ... --to ... --purpose ... --minutes 30   # verify code in one step
+npx avow code history --key ...      # your agent's codes (private)
 npx avow --help                       # options for each command`,
       "sh",
       "Terminal"
@@ -502,7 +526,7 @@ MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR
         programmingLanguage: "Python",
         runtimePlatform: "Python 3.9+",
         license: "https://www.apache.org/licenses/LICENSE-2.0",
-        version: "0.4.0",
+        version: "0.4.1",
         author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
         creator: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
       },
