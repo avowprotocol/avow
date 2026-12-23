@@ -178,6 +178,14 @@ export AVOW_MONITOR_SMTP_HOST=smtp.example.com AVOW_MONITOR_SMTP_PORT=587 \
 avow-monitor --trust trust.json          # operator keys you trust; or --well-known
 ```
 
+On Windows (PowerShell):
+
+```powershell
+$env:AVOW_MONITOR_ADMIN_TOKEN = python -c "import secrets;print(secrets.token_urlsafe(24))"
+$env:AVOW_MONITOR_INGEST_TOKEN = python -c "import secrets;print(secrets.token_urlsafe(24))"
+avow-monitor --trust trust.json
+```
+
 Then connect each guard:
 
 ```python
@@ -187,7 +195,8 @@ MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR
 
 The monitor listens on 127.0.0.1:8790 by default: put it behind HTTPS (nginx, Caddy) to reach
 it from other machines, and pass `--secure-cookies`. If the monitor is down, agents keep working
-under their rules and send their receipts later. `examples/monitor_demo.py` runs a monitor with
+under their rules and send their receipts later. Stop always wins: if an action is waiting for a
+person's approval when Stop is pressed, a later "yes" does not let it run. `examples/monitor_demo.py` runs a monitor with
 two demo agents on your computer.
 
 ## Conformance

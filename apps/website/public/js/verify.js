@@ -357,7 +357,13 @@
     if (demo) cfg = ["ok", "Demo result: this is what a verified call looks like", "000 000 is Avow's demo code. It always shows the fictional agent below. No real call or message uses this code, so if someone gives it to you on a real call, hang up."];
     var card = el("div", { class: "result-card " + cfg[0] }, [head(cfg[0], cfg[1], cfg[2])]);
     var body = el("div", { class: "result-body" });
+    // The agent's public report count (the registry sends it with every lookup).
+    var nRep = typeof data.reports === "number" && isFinite(data.reports) && data.reports >= 0 ? Math.floor(data.reports) : null;
+    if (nRep && !demo) {
+      body.appendChild(el("p", { class: "result-reports", role: "note", text: "⚠ " + nRep + (nRep === 1 ? " person has" : " people have") + " reported this agent. Be careful: do not share codes, passwords or payment details." }));
+    }
     body.appendChild(details(primary, data, level, st !== "valid"));
+    if (nRep === 0 && !demo && st === "valid") body.appendChild(el("p", { class: "small muted", text: "No reports from the public about this agent so far." }));
     card.appendChild(body);
     // Report sits right under the result, where people look first. Only a registered agent can be reported:
     // the code itself, or the signer the registry knows. Never an unverified claim, and never the demo.

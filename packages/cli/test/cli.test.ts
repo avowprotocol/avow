@@ -38,7 +38,8 @@ describe('avow keygen', () => {
     expect(priv).toMatchObject({ kty: 'OKP', crv: 'Ed25519', iss: 'avow:example.com:org:example' });
     expect(pub.d).toBeUndefined();
     expect(pub.kid).toBe(priv.kid);
-    expect((await stat(join(dir, 'example.private.jwk.json'))).mode & 0o777).toBe(0o600);
+    // Windows has no Unix file modes: there the private key is protected by the user's folder permissions.
+    if (process.platform !== 'win32') expect((await stat(join(dir, 'example.private.jwk.json'))).mode & 0o777).toBe(0o600);
     expect(text()).toContain('https://example.com/.well-known/avow/jwks.json');
     expect(await avow('keygen', '--iss', 'avow:example.com:org:example')).toBe(2);
     expect(err.join()).toContain('already exists');

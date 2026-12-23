@@ -6,7 +6,7 @@ import { memoryStore } from '../src/store.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 
-async function setup(revoked: { jti: string }[] = [], extra: { adminTokenSha256?: string } = {}) {
+async function setup(revoked: { jti: string }[] = [], extra: { adminTokenSha256?: string; verifyUrl?: string } = {}) {
   const opKeys = await generateKeyPair();
   const agentKeys = await generateKeyPair();
   const operator = { ...opKeys, iss: 'avow:voiceops.example:org:voiceops' };
@@ -110,6 +110,10 @@ describe('Avow registry', () => {
     expect(v.json()).toMatchObject({ status: 'valid', agent: { name: 'Mira', ai: true, level: 'L1', principal: { name: 'Northwind Clinic' } }, intent: { purpose: 'appointment', to_hint: maskNumber('+447700900123') } });
     expect(v.body).not.toContain('7700900123');
     expect(v.body).not.toContain('+447700900123');
+    // Locally the website runs on its own port: verify links can point there.
+    const local = await setup([], { verifyUrl: 'http://localhost:4321' });
+    await post(local.app, '/api/v1/cards', { jws: local.card });
+    expect((await post(local.app, '/api/v1/intents', { jws: await local.intent() })).json().verify_url).toMatch(/^http:\/\/localhost:4321\/v\/\d{6}$/);
     // Unknown and malformed codes.
     expect((await app.inject({ url: '/api/v1/verify/code/100000' })).json().status).toBe('unknown');
     expect((await app.inject({ url: '/api/v1/verify/code/12' })).statusCode).toBe(400);

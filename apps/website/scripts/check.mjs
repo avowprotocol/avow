@@ -4,7 +4,7 @@
 // feed and llms.txt agree with the AVOW_NOINDEX mode the site was built in.
 //   npm run check
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { join, resolve, dirname, relative } from "node:path";
+import { join, resolve, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
@@ -37,7 +37,7 @@ const robotsTxt = existsSync(join(dist, "robots.txt")) ? readFileSync(join(dist,
 const noindex = /Disallow: \/\s*$/m.test(robotsTxt);
 for (const f of files) {
   const html = readFileSync(f, "utf8");
-  const rel = "/" + relative(dist, f);
+  const rel = "/" + relative(dist, f).split(sep).join("/");
   if (!/<title>[^<]+<\/title>/.test(html)) errors.push(`${rel}: missing <title>`);
   if (!/<meta name="description" content="[^"]+"/.test(html)) errors.push(`${rel}: missing description`);
   if (!/<link rel="canonical"/.test(html)) errors.push(`${rel}: missing canonical`);

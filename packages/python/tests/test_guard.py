@@ -168,6 +168,40 @@ def test_kill_switch():
     assert guard.check(Action("browser.click", "crm.example.com")).allowed
 
 
+def test_stop_while_waiting_for_approval_wins():
+    """Stop pressed (e.g. in Avow Monitor) while a person is still deciding: the later approval
+    must not let the action run."""
+    holder = {}
+
+    def approver(action, decision):
+        holder["guard"].stop("Avow Monitor: owner pressed stop")
+        return Approval(True, by={"type": "tel", "value": "+919800000000"})
+
+    guard, events, _ = make(approver=approver)
+    holder["guard"] = guard
+    ran = []
+    with pytest.raises(ActionBlocked) as e:
+        guard.perform(Action("payment.initiate", amount={"value": 499, "currency": "INR"}), lambda: ran.append(1))
+    assert not ran and e.value.decision.code == "stopped"
+    r = guard.log.entries()[-1]
+    assert r["outcome"] == "denied" and r["detail"]["code"] == "stopped"
+    assert [ev["type"] for ev in events] == ["needs_approval", "stopped", "approved", "blocked"]
+
+
+def test_grant_expiring_while_waiting_for_approval_wins():
+    clock = Clock()
+
+    def approver(action, decision):
+        clock.t += 2 * 86400  # the person answers two days later
+        return Approval(True, by={"type": "tel", "value": "+919800000000"})
+
+    guard, _, _ = make(approver=approver, clock=clock)
+    ran = []
+    with pytest.raises(ActionBlocked) as e:
+        guard.perform(Action("payment.initiate", amount={"value": 499, "currency": "INR"}), lambda: ran.append(1))
+    assert not ran and e.value.decision.code == "expired"
+
+
 def test_failures_are_recorded_and_reraised():
     guard, _, _ = make()
 
@@ -190,9 +224,11 @@ def test_receipt_chain_verifies_and_detects_tampering(tmp_path):
     assert guard.log.verify(resolve, now=NOW).ok
     reloaded = ReceiptLog(path)
     assert len(reloaded) == 3 and reloaded.verify(resolve, now=NOW).ok
-    lines = open(path).read().splitlines()
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
     del lines[1]  # hide the denied action
-    open(path, "w").write("\n".join(lines) + "\n")
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write("\n".join(lines) + "\n")
     assert not ReceiptLog(path).verify(resolve, now=NOW).ok
 
 

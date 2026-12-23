@@ -16,8 +16,10 @@ export interface RegistryOptions {
   resolveKey: KeyResolver;
   /** Fetches an operator's revocation list (`/.well-known/avow/revoked.json`); returns revoked jtis. */
   fetchRevocations?: (domain: string) => Promise<{ jti: string; at?: number; reason?: string }[]>;
-  /** Public base URL of the verify page, e.g. https://avowprotocol.dev */
+  /** Public base URL of the registry, e.g. https://avowprotocol.dev */
   publicUrl: string;
+  /** Base URL of the verify page, for verify links (default: publicUrl, as in production where both share one domain). */
+  verifyUrl?: string;
   /** Secret salt for hashing counterparty numbers and IPs (never logged). */
   salt: string;
   /** The registry's own public JWK set, served at /.well-known/avow/jwks.json. */
@@ -229,13 +231,13 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       to: { type: to.type, hash: to.hash ?? (to.value ? salted(`${to.type}:${to.value}`) : null), hint: to.type === 'tel' || to.type === 'whatsapp' ? (to.value ? maskNumber(to.value) : null) : null },
     };
     const existing = await o.store.getIntentByJti(p.jti);
-    if (existing) return { code: existing.code, spoken: spacedCode(existing.code), verify_url: `${o.publicUrl}/v/${existing.code}`, expires_at: existing.expiresAt };
+    if (existing) return { code: existing.code, spoken: spacedCode(existing.code), verify_url: `${o.verifyUrl ?? o.publicUrl}/v/${existing.code}`, expires_at: existing.expiresAt };
     for (let i = 0; i < 8; i++) {
       const code = newCode();
       // The signed intent is not kept: it contains the person's number. Its verified payload (number hashed) is enough.
       if (await o.store.putIntent({ code, jti: p.jti, iss, jws: '', payload: stored, expiresAt: p.exp, createdAt: now() })) {
         bump('intent_registered', String(p.purpose).slice(0, 64));
-        return reply.code(201).send({ code, spoken: spacedCode(code), verify_url: `${o.publicUrl}/v/${code}`, expires_at: p.exp });
+        return reply.code(201).send({ code, spoken: spacedCode(code), verify_url: `${o.verifyUrl ?? o.publicUrl}/v/${code}`, expires_at: p.exp });
       }
     }
     return reply.code(503).send({ error: 'no_code', detail: 'could not allocate a verify code, try again' });
