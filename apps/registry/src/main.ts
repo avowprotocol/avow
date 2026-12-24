@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { generateKeyPair, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
+import { generateKeyPair, isFetchableDomain, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
 import { buildRegistry } from './app.js';
 import { memoryStore, type Store } from './store.js';
 
@@ -27,7 +27,8 @@ const key = env.REGISTRY_KEY_FILE ? JSON.parse(readFileSync(env.REGISTRY_KEY_FIL
 const jwks = { keys: [publicJwkOf(key)] };
 
 const fetchRevocations = async (domain: string) => {
-  const res = await fetch(`https://${domain}/.well-known/avow/revoked.json`, { signal: AbortSignal.timeout(8000) });
+  if (!isFetchableDomain(domain)) throw new Error(`${domain} is not a public DNS name`);
+  const res = await fetch(`https://${domain}/.well-known/avow/revoked.json`, { redirect: 'error', signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`${domain} answered ${res.status}`);
   const body = (await res.json()) as { revoked?: { jti: string; at?: number; reason?: string }[] };
   return Array.isArray(body.revoked) ? body.revoked : [];

@@ -37,6 +37,7 @@ from .replay import MemoryReplayStore, ReplayStore, memory_replay_store
 from .resolvers import (
     card_key_resolver,
     chain_resolvers,
+    is_fetchable_domain,
     static_resolver,
     well_known_card_resolver,
     well_known_card_url,
@@ -78,7 +79,7 @@ __all__ = [
     "verify_grant_chain", "assert_grant_chain", "verify_receipt_chain",
     "memory_replay_store", "MemoryReplayStore", "ReplayStore",
     "well_known_resolver", "static_resolver", "card_key_resolver", "chain_resolvers",
-    "well_known_card_resolver", "well_known_revocations", "well_known_jwks_url", "well_known_card_url",
+    "well_known_card_resolver", "is_fetchable_domain", "well_known_revocations", "well_known_jwks_url", "well_known_card_url",
     "check_action", "status_for",
     "HEADER", "avow_headers", "read_avow_headers", "verify_http_request",
     "Signer", "KeyResolver", "RevocationChecker",

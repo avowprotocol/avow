@@ -33,6 +33,7 @@ export {
   wellKnownRevocations,
   wellKnownJwksUrl,
   wellKnownCardUrl,
+  isFetchableDomain,
   type CardResolver,
   type WellKnownOptions,
 } from './resolvers.js';
