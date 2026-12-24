@@ -379,3 +379,14 @@ def test_guarded_page():
     ]
     assert "secret customer text" not in str(guard.log.receipts)
     assert {ev["type"] for ev in guard.log.entries()[1]["evidence"]} == {"screenshot.before", "screenshot.after"}
+
+
+def test_csv_cells_escape_tab_and_carriage_return_too():
+    from avow.guard.receipt_log import _csv_cell as guard_cell
+    from avow.monitor.server import _csv_cell as monitor_cell
+
+    for cell in (guard_cell, monitor_cell):
+        for bad in ("=1+1", "+1", "-1", "@x", "\tx", "\rx"):
+            assert cell(bad) == "'" + bad
+        assert cell("crm.example.com") == "crm.example.com"
+        assert cell(None) == ""

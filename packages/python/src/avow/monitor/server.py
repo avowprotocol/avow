@@ -46,7 +46,7 @@ def _epoch(value: Optional[str]) -> Optional[int]:
 def _csv_cell(value: Any) -> str:
     text = "" if value is None else str(value)
     # A cell starting with one of these is a formula to Excel and Sheets (CSV injection).
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def receipts_csv(rows: List[Dict[str, Any]]) -> str:
