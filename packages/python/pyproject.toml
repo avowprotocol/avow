@@ -36,6 +36,7 @@ playwright = ["playwright>=1.40"]
 langchain = ["langchain-core>=0.3"]
 browser-use = ["browser-use>=1.0"]
 test = ["pytest>=7"]
+fuzz = ["hypothesis>=6.100"]
 
 [project.scripts]
 avow-monitor = "avow.monitor.__main__:main"
