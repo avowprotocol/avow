@@ -170,6 +170,7 @@
   function showNotFound(code) {
     show(el("div", { class: "result-card bad" }, [
       head("bad", "No match for " + code.slice(0, 3) + " " + code.slice(3), "No current call or message uses this code. Check the digits, or the code may have expired."),
+      reportBox(code, true),
       adviceBlock()
     ]));
   }
@@ -268,10 +269,11 @@
     ["other", "Something else"]
   ];
 
-  // Report form: sends { target, reason, detail } to the registry. target is the verify code or the agent's Avow ID.
-  function reportBox(target) {
+  // Report form: sends { target, reason, detail, from } to the registry. target is the verify code or the agent's Avow ID.
+  // fake: the code is not registered, so the report is about a possible fake and can carry the caller's number.
+  function reportBox(target, fake) {
     var box = el("div", { class: "result-actions report" });
-    var open = el("button", { type: "button", class: "btn", "aria-expanded": "false", text: "Report this contact" });
+    var open = el("button", { type: "button", class: "btn btn-report", "aria-expanded": "false", text: fake ? "Report this code" : "Report this contact" });
     var formEl = el("form", { class: "report-form", hidden: "hidden", novalidate: "novalidate" });
     var reason = el("select", { id: "report-reason", required: "required" }, [el("option", { value: "", text: "Choose a reason" })]);
     REPORT_REASONS.forEach(function (r) { reason.appendChild(el("option", { value: r[0], text: r[1] })); });
@@ -280,12 +282,19 @@
     var msg = el("p", { class: "small", role: "status", "aria-live": "polite" });
     formEl.appendChild(el("label", { for: "report-reason", text: "Why are you reporting this?" }));
     formEl.appendChild(reason);
+    var from = el("input", { id: "report-from", type: "tel", inputmode: "tel", autocomplete: "off", maxlength: "20", placeholder: "+91 98765 43210" });
+    if (fake) {
+      formEl.appendChild(el("label", { for: "report-from", text: "The number that called or messaged you (optional, with country code)" }));
+      formEl.appendChild(from);
+    }
     formEl.appendChild(el("label", { for: "report-detail", text: "Details" }));
     formEl.appendChild(detail);
-    formEl.appendChild(el("p", { class: "small muted", text: "Reports are counted on this agent's public record. Your phone number and name are not sent." }));
+    formEl.appendChild(el("p", { class: "small muted", text: fake
+      ? "This code is not registered with Avow. Your report is kept to help spot scam numbers. Your own number and name are not sent."
+      : "Reports are counted on this agent's public record. Your phone number and name are not sent." }));
     formEl.appendChild(send);
     formEl.appendChild(msg);
-    box.appendChild(el("h3", { text: "Something wrong with this contact?" }));
+    box.appendChild(el("h3", { text: fake ? "Someone gave you this code?" : "Something wrong with this contact?" }));
     box.appendChild(open);
     box.appendChild(formEl);
     open.addEventListener("click", function () {
@@ -296,13 +305,17 @@
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!reason.value) { msg.textContent = "Please choose a reason."; reason.focus(); return; }
+      var fromVal = fake ? from.value.replace(/[\s().-]/g, "") : "";
+      if (fromVal && !/^\+[1-9]\d{6,14}$/.test(fromVal)) { msg.textContent = "Please write the number with its country code, like +91 98765 43210, or leave it empty."; from.focus(); return; }
       send.disabled = true;
       msg.textContent = "Sending…";
-      request(API + "/api/v1/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target: target, reason: reason.value, detail: detail.value.trim().slice(0, 1000) }) })
+      request(API + "/api/v1/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fromVal ? { target: target, reason: reason.value, detail: detail.value.trim().slice(0, 1000), from: fromVal } : { target: target, reason: reason.value, detail: detail.value.trim().slice(0, 1000) }) })
         .then(function (res) {
           if (res.status === 201) {
             formEl.textContent = "";
-            formEl.appendChild(el("p", { role: "status", text: "Thank you. Your report is recorded and counted on this agent's public record." }));
+            formEl.appendChild(el("p", { role: "status", text: fake
+              ? "Thank you. Your report is recorded and helps warn others about this number."
+              : "Thank you. Your report is recorded and counted on this agent's public record." }));
             open.hidden = true;
             return;
           }
@@ -339,11 +352,31 @@
       invalid: ["bad", "Not valid", "The signature or contents did not check out." + (reason ? " " + reason : "")],
       unknown: ["warn", "Result unclear", "The registry answered, but did not say clearly whether this is valid."]
     }[st];
+    // The registry's demo code: a fixed, fictional example. Say so loudly and never offer a report.
+    var demo = data.demo === true && st === "valid";
+    // L0 means only "signed with some key": nobody checked the organisation it names, so it must never look verified.
+    var selfAsserted = st === "valid" && level === "L0" && !demo;
+    if (selfAsserted) cfg = ["warn", "Signed, but not verified", "Nobody checked that this agent belongs to the organisation it names. Anyone can create one that claims any name, so this does not show who is really contacting you."];
+    if (demo) cfg = ["ok", "Demo result: this is what a verified call looks like", "000 000 is Avow's demo code. It always shows the fictional agent below. No real call or message uses this code, so if someone gives it to you on a real call, hang up."];
     var card = el("div", { class: "result-card " + cfg[0] }, [head(cfg[0], cfg[1], cfg[2])]);
     var body = el("div", { class: "result-body" });
-    body.appendChild(details(primary, data, level, st !== "valid"));
+    // The agent's public report count (the registry sends it with every lookup).
+    var nRep = typeof data.reports === "number" && isFinite(data.reports) && data.reports >= 0 ? Math.floor(data.reports) : null;
+    if (nRep && !demo) {
+      body.appendChild(el("p", { class: "result-reports", role: "note", text: "⚠ " + nRep + (nRep === 1 ? " person has" : " people have") + " reported this agent. Be careful: do not share codes, passwords or payment details." }));
+    }
+    body.appendChild(details(primary, data, level, st !== "valid" || selfAsserted));
+    if (nRep === 0 && !demo && st === "valid" && !selfAsserted) body.appendChild(el("p", { class: "small muted", text: "No reports from the public about this agent so far." }));
     card.appendChild(body);
-    if (st === "valid") {
+    // Report sits right under the result, where people look first. Only a registered agent can be reported:
+    // the code itself, or the signer the registry knows. Never an unverified claim, and never the demo.
+    var known = obj(data.agent) || obj(data.signer);
+    var target = ctx && ctx.code ? ctx.code : (known && st !== "invalid" ? str(known.id) : "");
+    if (target && !demo && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
+    if (selfAsserted) {
+      // Its links and contact details are the submitter's own claims, so don't present them as the organisation's.
+      card.appendChild(adviceBlock());
+    } else if (st === "valid") {
       card.appendChild(actions(data));
       card.appendChild(el("div", { class: "result-actions" }, [el("p", { class: "small muted", text: "Check that the number calling you is one of the numbers listed. A verified result never asks for passwords, PINs, one-time codes or payment." })]));
     } else {
@@ -351,10 +384,6 @@
       if (st === "expired") card.appendChild(actions(data));
       card.appendChild(adviceBlock());
     }
-    // Only a registered agent can be reported: the code itself, or the signer the registry knows. Never an unverified claim.
-    var known = obj(data.agent) || obj(data.signer);
-    var target = ctx && ctx.code ? ctx.code : (known && st !== "invalid" ? str(known.id) : "");
-    if (target && st !== "unknown" && (ctx && ctx.code || st === "valid" || st === "revoked")) card.appendChild(reportBox(target));
     show(card);
   }
 
@@ -415,6 +444,14 @@
     checkCode(code);
   });
   if (jwsButton) jwsButton.addEventListener("click", function () { checkJws(jwsInput.value); });
+  // One click to the demo result, without leaving the page (the link still works without JavaScript).
+  var demoButton = document.getElementById("try-demo");
+  if (demoButton) demoButton.addEventListener("click", function (e) {
+    e.preventDefault();
+    codeInput.value = "000 000";
+    history.replaceState(null, "", "/v/000000");
+    checkCode("000000");
+  });
 
   // Deep links: /v/482913, /v/?code=482913, /verify?code=482913, #jws=<token>
   var m = location.pathname.match(/\/v\/(\d{3}[\s-]?\d{3})\/?$/) || null;

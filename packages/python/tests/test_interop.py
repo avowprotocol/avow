@@ -48,6 +48,7 @@ def node(req: dict) -> dict:
         input=json.dumps({"sdk": str(SDK), **req}),
         capture_output=True,
         text=True,
+        encoding="utf-8",  # Windows defaults to the ANSI code page
         cwd=str(ROOT),
         timeout=60,
     )

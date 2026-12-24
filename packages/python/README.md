@@ -109,6 +109,96 @@ A guard constrains only agents that act through it: run the agent where the guar
 only way to act (its own browser profile, OS user or VM). `examples/guard_demo.py` shows
 allow / block / ask in a terminal.
 
+## Connectors for agent frameworks
+
+### LangChain / LangGraph
+
+```sh
+pip install "avowprotocol[langchain]"
+```
+
+```python
+from avow.guard import Action
+from avow.integrations.langchain import guard_tools
+
+tools = guard_tools(guard, [send_email, lookup_customer, pay_invoice, delete_records], actions={
+    "send_email": "message.send",
+    "lookup_customer": "data.read:crm",
+    "pay_invoice": lambda a: Action("payment.initiate", amount={"value": a["amount"], "currency": "INR"}),
+})
+agent = create_react_agent(llm, tools)   # or llm.bind_tools(tools), AgentExecutor, ...
+```
+
+Every tool call is checked against the agent's grant before it runs. Blocked calls don't run;
+the model gets `Blocked by Avow: <code>: <reason>` as the tool result and can explain or try
+something else. Tools you don't map become `tool.<name>` (allow them one by one, or `tool.*`).
+Tool arguments are never written to receipts. Sync and async tools are supported.
+Full example: `examples/langchain_agent.py`.
+
+### browser-use agents
+
+With [browser-use](https://github.com/browser-use/browser-use) 1.0+ (`pip install "avowprotocol[browser-use]"`, Python 3.11+),
+mark the browser and your custom actions; every page action the agent's code takes is checked:
+
+```python
+from browser_use import Agent, Browser, Tools
+from avow.integrations.browser_use import allowed_domains, guard_browser, guard_tools
+
+browser = guard_browser(guard, Browser("chromium", allowed_domains=allowed_domains(guard)))
+tools = guard_tools(guard, my_tools, actions={"lookup_price": "data.read:prices"})
+Agent("Find the top story on Hacker News", llm=llm, browser=browser, tools=tools).run_sync()
+```
+
+Navigation, clicks, typing, Enter, uploads and downloads become `browser.navigate:<host>`,
+`browser.click:<host>`, `browser.type:<host>`, `browser.submit:<host>`, `browser.upload:<host>` and
+`browser.download:<host>`; other browser commands that change something become
+`browser.cdp.<domain>.<method>:<host>` (denied unless granted), custom actions `tool.<name>`.
+Blocked actions don't run: the model gets `Blocked by Avow: <code>: <reason>` and carries on.
+Typed text never goes into receipts. If a link, redirect or script takes the page to a host the
+grant does not allow, the guard records it, alerts, and resets the tab to about:blank. Reads
+(screenshots, page queries, `js()`) need no grant; pass `scripts=True` to make `js()` an action too.
+browser-use runs model-written Python and is not a sandbox: see the module docstring for the limits.
+Full example: `examples/browser_use_agent.py`.
+
+## Avow Monitor: one dashboard for all your guarded agents
+
+A self-hosted dashboard (standard library only, SQLite). Guards send their signed receipts to it;
+the monitor checks every signature and that no receipt is missing or changed, shows today's
+activity, blocked actions and alerts per agent, emails alerts (one summary per batch, urgent ones
+at once), and has a **Stop** button per agent that takes effect at the agent's next check-in
+(a few seconds). Nothing leaves your own server.
+
+```sh
+export AVOW_MONITOR_ADMIN_TOKEN="$(python -c 'import secrets;print(secrets.token_urlsafe(24))')"
+export AVOW_MONITOR_INGEST_TOKEN="$(python -c 'import secrets;print(secrets.token_urlsafe(24))')"
+# optional email alerts
+export AVOW_MONITOR_SMTP_HOST=smtp.example.com AVOW_MONITOR_SMTP_PORT=587 \
+       AVOW_MONITOR_SMTP_USER=alerts@example.com AVOW_MONITOR_SMTP_PASSWORD=... \
+       AVOW_MONITOR_SMTP_TO=owner@example.com
+avow-monitor --trust trust.json          # operator keys you trust; or --well-known
+```
+
+On Windows (PowerShell):
+
+```powershell
+$env:AVOW_MONITOR_ADMIN_TOKEN = python -c "import secrets;print(secrets.token_urlsafe(24))"
+$env:AVOW_MONITOR_INGEST_TOKEN = python -c "import secrets;print(secrets.token_urlsafe(24))"
+avow-monitor --trust trust.json
+```
+
+Then connect each guard:
+
+```python
+from avow.guard import MonitorLink
+MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR_INGEST_TOKEN"]).start()
+```
+
+The monitor listens on 127.0.0.1:8790 by default: put it behind HTTPS (nginx, Caddy) to reach
+it from other machines, and pass `--secure-cookies`. If the monitor is down, agents keep working
+under their rules and send their receipts later. Stop always wins: if an action is waiting for a
+person's approval when Stop is pressed, a later "yes" does not let it run. `examples/monitor_demo.py` runs a monitor with
+two demo agents on your computer.
+
 ## Conformance
 
 Avow Core 0.2 conformant: `tests/test_conformance.py` runs every vector in
