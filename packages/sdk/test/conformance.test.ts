@@ -11,6 +11,8 @@ import {
   limitsWidening,
   toolDescriptionHash,
   memoryReplayStore,
+  scopeAllowed,
+  scopeCovers,
   staticResolver,
   verify,
   verifyGrantChain,
@@ -137,5 +139,18 @@ describe('conformance: limits.json', () => {
   }
   for (const v of file.vectors) {
     it(`contact ${v.id}`, () => expect(contactAllowed(v.history, v.limit, file.now)).toBe(v.expect.allowed));
+  }
+});
+
+describe('conformance: actions.json', () => {
+  const file = load('actions.json');
+  for (const v of file.scope_covers) {
+    it(`covers ${v.id}`, () => expect(scopeCovers(v.granted, v.requested)).toBe(v.expect));
+  }
+  for (const v of file.deny) {
+    it(`deny ${v.id}`, () => {
+      // The guard's rule: an action must be in scopes and not in deny.
+      expect(scopeAllowed(v.scopes, v.action) && !scopeAllowed(v.deny, v.action)).toBe(v.expect_allowed);
+    });
   }
 });

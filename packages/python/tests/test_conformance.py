@@ -13,6 +13,8 @@ from avow import (
     hash,
     limits_widening,
     memory_replay_store,
+    scope_allowed,
+    scope_covers,
     static_resolver,
     tool_description_hash,
     verify,
@@ -179,6 +181,23 @@ def test_contact_allowed(v):
     assert contact_allowed(v["history"], v["limit"], LIMITS["now"]) == v["expect"]["allowed"]
 
 
+# ----------------------------------------------------------------- actions.json
+
+ACTIONS = load_vectors("actions.json")
+
+
+@pytest.mark.parametrize("v", ACTIONS["scope_covers"], ids=_ids(ACTIONS["scope_covers"]))
+def test_scope_covers(v):
+    assert scope_covers(v["granted"], v["requested"]) is v["expect"]
+
+
+@pytest.mark.parametrize("v", ACTIONS["deny"], ids=_ids(ACTIONS["deny"]))
+def test_action_deny(v):
+    # The guard's rule: an action must be in scopes and not in deny.
+    allowed = scope_allowed(v["scopes"], v["action"]) and not scope_allowed(v["deny"], v["action"])
+    assert allowed is v["expect_allowed"]
+
+
 def test_every_vector_file_is_covered():
     import os
 
@@ -186,5 +205,5 @@ def test_every_vector_file_is_covered():
 
     files = sorted(os.listdir(CONFORMANCE / "vectors"))
     assert files == sorted(
-        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json"]
+        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json"]
     )
