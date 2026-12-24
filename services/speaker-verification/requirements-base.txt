@@ -1,0 +1,14 @@
+# Everything except the model libraries. The fast tests need only this (plus requirements-dev.txt).
+fastapi==0.115.6
+uvicorn==0.34.0
+python-multipart==0.0.20
+numpy==1.26.4
+scipy==1.14.1
+soundfile==0.12.1
+matplotlib==3.9.4
+# Avow receipts (consent) and envelope encryption
+avowprotocol==0.3.0
+cryptography==44.0.0
+# Per-customer keys in Vault Transit, and the voiceprint database
+hvac==2.3.0
+psycopg[binary]==3.2.3
