@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -162,11 +162,12 @@ The five objects: ${pillars.map((p) => `${p.object} (${p.key.toLowerCase()}: ${p
 - [Verify a call or message](${u("/v/")}): enter a 6-digit Avow verify code to see who is contacting you, for whom and why
 - [Use cases](${u("/use-cases/")}): problems in banking, health, government, commerce and more
 
-## Packages (npm, Apache-2.0)
+## Packages (Apache-2.0)
 
 - @avowprotocol/sdk: TypeScript SDK to sign and verify Avow objects. Install: npm install @avowprotocol/sdk
 - @avowprotocol/cli: command-line tool. Run: npx @avowprotocol/cli --help
 - @avowprotocol/mcp: read-only MCP server so AI assistants can check verify codes, agents, signed objects and MCP tools. Claude Code: claude mcp add avow -- npx -y @avowprotocol/mcp (official MCP Registry name: io.github.avowprotocol/avow)
+- avowprotocol (PyPI): Python SDK, same objects and checks as the TypeScript SDK, plus avow.guard: enforces an Avow Grant on agents that use browsers and apps (allow, block, ask a person, kill switch, alerts, signed receipts; Playwright adapter; LangChain/LangGraph and browser-use connectors), and Avow Monitor, a self-hosted dashboard with email alerts and a Stop button per agent. Install: pip install avowprotocol
 
 ## Blog
 
@@ -210,7 +211,7 @@ ${posts
   return { dist, specFile };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   build().catch((e) => {
     console.error(e);
     process.exit(1);

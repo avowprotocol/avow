@@ -265,5 +265,6 @@ const VALIDATORS: Record<AvowTyp, (p: Obj) => void> = {
 /** Throws an AvowError describing the first problem found in the payload. */
 export function validatePayload(typ: AvowTyp, payload: unknown): void {
   if (!isObject(payload)) throw new AvowError('invalid_payload', 'payload must be a JSON object');
+  if (!Object.hasOwn(VALIDATORS, typ)) throw new AvowError('bad_typ', `typ ${JSON.stringify(typ)} is not an Avow object type`);
   VALIDATORS[typ](payload);
 }

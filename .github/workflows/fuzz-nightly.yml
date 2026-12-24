@@ -1,0 +1,83 @@
+name: Nightly Fuzz Tests
+
+# Runs high-iteration fuzz tests for the Python and TypeScript JWS / object parsers
+# every night (and on manual trigger). Any crash opens (or updates) a GitHub issue.
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Run TypeScript SDK fuzz tests
+        id: ts_fuzz
+        continue-on-error: true
+        env:
+          AVOW_FUZZ_ITERATIONS: "5000"
+        run: |
+          npm ci
+          npm run build -w @avowprotocol/sdk
+          npx --workspace=@avowprotocol/sdk vitest run test/fuzz.test.ts
+
+      - name: Run Python SDK fuzz tests
+        id: py_fuzz
+        continue-on-error: true
+        env:
+          AVOW_FUZZ_EXAMPLES: "1000"
+        run: |
+          pip install -e "./packages/python[test,fuzz]"
+          python -m pytest -q packages/python/tests/test_fuzz.py
+
+      - name: File issue on fuzz failure
+        if: steps.ts_fuzz.outcome == 'failure' || steps.py_fuzz.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const failed = [];
+            if ('${{ steps.ts_fuzz.outcome }}' === 'failure') failed.push('TypeScript SDK (`packages/sdk/test/fuzz.test.ts`)');
+            if ('${{ steps.py_fuzz.outcome }}' === 'failure') failed.push('Python SDK (`packages/python/tests/test_fuzz.py`)');
+            const title = 'Nightly fuzz tests found a crash';
+            const body = [
+              'The nightly fuzz workflow detected a failure in:',
+              ...failed.map((f) => `- ${f}`),
+              '',
+              `Workflow run: ${runUrl}`,
+              '',
+              'Reproduce locally using the seed/example printed in the failing job log.',
+            ].join('\n');
+
+            const existing = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'fuzz',
+            });
+            const match = existing.data.find((i) => i.title === title);
+            if (match) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: match.number, body });
+            } else {
+              await github.rest.issues.create({ owner, repo, title, body, labels: ['bug', 'fuzz'] });
+            }
+
+      - name: Fail workflow if any fuzzer crashed
+        if: steps.ts_fuzz.outcome == 'failure' || steps.py_fuzz.outcome == 'failure'
+        run: exit 1
