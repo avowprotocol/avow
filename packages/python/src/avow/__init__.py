@@ -33,6 +33,7 @@ from .ids import format_avow_id, is_avow_id, parse_avow_id
 from .keys import find_key, generate_key_pair, public_jwk_of, thumbprint
 from .limits import contact_allowed, countries_of, limits_widening, merge_limits, within_hours
 from .receipts import verify_receipt_chain
+from .registry import DEFAULT_REGISTRY_URL, RegistryClient, RegistryError
 from .replay import MemoryReplayStore, ReplayStore, memory_replay_store
 from .resolvers import (
     card_key_resolver,
@@ -77,6 +78,7 @@ __all__ = [
     "within_hours", "limits_widening", "merge_limits", "countries_of", "contact_allowed",
     "canonical_json", "tool_description_hash", "check_tool", "calling_code_countries",
     "verify_grant_chain", "assert_grant_chain", "verify_receipt_chain",
+    "DEFAULT_REGISTRY_URL", "RegistryClient", "RegistryError",
     "memory_replay_store", "MemoryReplayStore", "ReplayStore",
     "well_known_resolver", "static_resolver", "card_key_resolver", "chain_resolvers",
     "well_known_card_resolver", "is_fetchable_domain", "well_known_revocations", "well_known_jwks_url", "well_known_card_url",
