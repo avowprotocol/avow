@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import csv
+import io
+
 import pytest
 
 from avow import create_card, create_grant, decode, generate_key_pair, static_resolver
@@ -230,6 +233,35 @@ def test_receipt_chain_verifies_and_detects_tampering(tmp_path):
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write("\n".join(lines) + "\n")
     assert not ReceiptLog(path).verify(resolve, now=NOW).ok
+
+
+def test_receipt_log_exports_csv_with_and_without_verification(tmp_path):
+    path = str(tmp_path / "receipts.jsonl")
+    guard, _, resolve = make(receipts=path)
+    guard.perform(Action("browser.navigate", "crm.example.com"), lambda: None)
+    with pytest.raises(ActionBlocked):
+        guard.perform(Action("browser.navigate", "evil.example.com"), lambda: None)
+    guard.perform(Action("browser.click", "crm.example.com", "=cmd"), lambda: None)
+
+    out = io.StringIO()
+    guard.log.export_csv(out)
+    rows = list(csv.reader(io.StringIO(out.getvalue())))
+    assert rows[0] == ["time", "action", "outcome", "code", "reason", "target", "seq", "confirmed", "verified"]
+    assert [r[2] for r in rows[1:]] == ["done", "denied", "done"]
+    assert all(r[8] == "" for r in rows[1:])  # not verified without a resolver
+    assert "'=cmd" in [r[5] for r in rows[1:]]  # escaped for spreadsheets
+
+    target = tmp_path / "receipts.csv"
+    guard.log.export_csv(target, resolve_key=resolve)
+    verified = list(csv.reader(io.StringIO(target.read_text(encoding="utf-8"))))
+    assert all(r[8] == "yes" for r in verified[1:])
+
+    lines = open(path).read().splitlines()
+    del lines[1]  # hide the denied action
+    open(path, "w").write("\n".join(lines) + "\n")
+    tampered = io.StringIO()
+    ReceiptLog(path).export_csv(tampered, resolve_key=resolve)
+    assert all(r[8] == "no" for r in list(csv.reader(io.StringIO(tampered.getvalue())))[1:])
 
 
 def test_expired_grant_refuses_to_start():
