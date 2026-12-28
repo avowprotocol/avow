@@ -66,7 +66,8 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const ipOf = (req: FastifyRequest) => salted(`ip:${req.ip}`);
   const writeLimit = rateLimiter(60, 60);       // per IP, per minute
   const issuerLimit = rateLimiter(600, 60);     // intents per issuer, per minute
-  const lookupLimit = rateLimiter(30, 60);      // verify-code lookups per IP, per minute
+  const lookupLimit = rateLimiter(30, 60);      // verify-code / verify / receipts check per IP, per minute
+  const readLimit = rateLimiter(120, 60);       // card, agent, and log-head reads per IP, per minute
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
   const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
   const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
@@ -167,12 +168,14 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Params: { id: string } }>('/api/v1/cards/:id', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const c = await o.store.getCard(req.params.id);
     if (!c) return reply.code(404).send({ error: 'not_found' });
     return { agent: publicAgent(c), jws: c.jws, reports: await o.store.countReports(c.id) };
   });
 
   app.get<{ Querystring: { domain?: string; number?: string; limit?: string } }>('/api/v1/agents', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const { domain, number } = req.query;
     if (!domain && !number) return reply.code(400).send({ error: 'bad_request', detail: 'search by ?domain= or ?number= (E.164, e.g. +447700900123)' });
     if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +447700900123' });
@@ -295,6 +298,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Querystring: { log?: string } }>('/api/v1/log-heads', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     if (!req.query.log) return reply.code(400).send({ error: 'bad_request', detail: '?log=<avow id>' });
     const h = await o.store.getLogHead(req.query.log);
     return h ?? reply.code(404).send({ error: 'not_found' });
@@ -302,6 +306,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
 
   /** Checks a set of receipts against the published head: proves nothing was removed or rewritten. */
   app.post('/api/v1/receipts/check', async (req, reply) => {
+    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const receipts = (req.body as { receipts?: unknown } | null)?.receipts;
     if (!Array.isArray(receipts) || !receipts.length || receipts.length > 1000 || receipts.some((r) => typeof r !== 'string')) return reply.code(400).send({ error: 'bad_request', detail: 'send { "receipts": ["<jws>", ...] } (oldest first, at most 1000)' });
     const chain = await verifyReceiptChain(receipts as string[], { resolveKey: keysFor(), now: now() });
