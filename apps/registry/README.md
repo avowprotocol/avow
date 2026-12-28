@@ -14,7 +14,8 @@ npm test -w @avowprotocol/registry
 | `PUBLIC_URL` | Base URL of the verify page, used in verify links |
 | `AVOW_SALT` | Secret (32+ characters) used to hash phone numbers and IPs. **Required in production.** |
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API from browsers |
-| `REGISTRY_KEY_FILE` | The registry's private JWK (for level attestations); generated per start if absent |
+| `REGISTRY_KEY_JWK` | The registry's private Ed25519 JWK as a JSON string (preferred; inject at runtime via `infisical run`) |
+| `REGISTRY_KEY_FILE` | Fallback path to the registry's private JWK file (used by production docker-compose and local dev if `REGISTRY_KEY_JWK` is unset). Required in production unless `REGISTRY_KEY_JWK` is set; an ephemeral key is generated per start only outside production. |
 | `ADMIN_TOKEN_SHA256` | Hex SHA-256 of the owner's admin token. Turns on the dashboard at `/admin` and `/api/v1/admin/*` (404 when unset). |
 
 ## Owner dashboard and analytics
