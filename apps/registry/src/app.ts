@@ -70,7 +70,33 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const readLimit = rateLimiter(120, 60);       // card, agent, and log-head reads per IP, per minute
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
   const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
+  const wrongCodeMax = 10;                      // wrong verify codes per IP before lockout
+  const wrongCodeWindow = 600;                  // 10 minutes (seconds)
+  const wrongCodeFailures = new Map<string, number[]>(); // wrong verify-code timestamps per IP hash
   const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
+  const pruneWrongCodes = (ip: string, t: number): number[] => {
+    const from = t - wrongCodeWindow;
+    const h = wrongCodeFailures.get(ip);
+    if (!h) return [];
+    let i = 0;
+    while (i < h.length && h[i]! <= from) i++;
+    if (i) h.splice(0, i);
+    if (!h.length) wrongCodeFailures.delete(ip);
+    return h;
+  };
+  const isWrongCodeLocked = (ip: string, t: number): boolean => pruneWrongCodes(ip, t).length >= wrongCodeMax;
+  const recordWrongCode = (ip: string, t: number): void => {
+    const from = t - wrongCodeWindow;
+    let h = pruneWrongCodes(ip, t);
+    if (!h.length) {
+      if (wrongCodeFailures.size >= 50_000) {
+        for (const [k, v] of wrongCodeFailures) if (!v.length || v[v.length - 1]! <= from) wrongCodeFailures.delete(k);
+      }
+      h = [];
+      wrongCodeFailures.set(ip, h);
+    }
+    if (h.length < wrongCodeMax) h.push(t);
+  };
   const seenVisitor = visitorCounter();
   const ownHosts = (() => { try { return [new URL(o.publicUrl).hostname]; } catch { return []; } })();
   const adminHash = /^[0-9a-f]{64}$/i.test(o.adminTokenSha256 ?? '') ? Buffer.from(o.adminTokenSha256!, 'hex') : null;
@@ -221,16 +247,22 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Params: { code: string } }>('/api/v1/verify/code/:code', async (req, reply) => {
-    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const ip = ipOf(req);
+    const t = now();
+    if (isWrongCodeLocked(ip, t)) return reply.code(429).send({ error: 'too_many_requests', detail: 'Too many wrong verify codes. Please try again later.' });
+    if (!lookupLimit(ip)) return reply.code(429).send({ error: 'too_many_requests' });
     const code = req.params.code.replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) return reply.code(400).send({ error: 'bad_code', detail: 'a verify code has 6 digits' });
-    const intent = await o.store.getIntentByCode(code, now());
-    if (!intent) bump('code_lookup', 'unknown');
-    if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
+    const intent = await o.store.getIntentByCode(code, t);
+    if (!intent) {
+      recordWrongCode(ip, t);
+      bump('code_lookup', 'unknown');
+      return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
+    }
     const card = await o.store.getCard(intent.iss);
     const p = intent.payload as IntentPayload & { to: { type: string; hint: string | null } };
     const revoked = (await o.store.isRevoked(intent.jti)) ?? (card ? await o.store.isRevoked((card.payload as CardPayload).jti) : null);
-    const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
+    const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < t ? 'expired' : 'valid';
     bump('code_lookup', status);
     return {
       status,

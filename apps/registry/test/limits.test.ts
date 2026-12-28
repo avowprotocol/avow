@@ -65,18 +65,21 @@ describe('HTTP sliding-window burst limits', () => {
   }
 
   it('caps burst requests per IP on verify-code lookups and receipts/check at 30', async () => {
-    const { app } = await createTestApp();
+    const { app, card, intent } = await createTestApp();
+    await app.inject({ method: 'POST', url: '/api/v1/cards', headers: { 'x-forwarded-for': '198.51.100.1' }, payload: { jws: card } });
+    const created = await app.inject({ method: 'POST', url: '/api/v1/intents', headers: { 'x-forwarded-for': '198.51.100.1' }, payload: { jws: intent } });
+    const validCode = created.json().code as string;
 
     const codeStatuses: number[] = [];
     for (let i = 0; i < 35; i++) {
-      const r = await app.inject({ url: '/api/v1/verify/code/000000', headers: { 'x-forwarded-for': '203.0.113.10' } });
+      const r = await app.inject({ url: `/api/v1/verify/code/${validCode}`, headers: { 'x-forwarded-for': '203.0.113.10' } });
       codeStatuses.push(r.statusCode);
     }
     expect(codeStatuses.filter((s) => s !== 429).length).toBe(30);
     expect(codeStatuses.filter((s) => s === 429).length).toBe(5);
 
     // Different IP is counted independently.
-    const otherIp = await app.inject({ url: '/api/v1/verify/code/000000', headers: { 'x-forwarded-for': '203.0.113.11' } });
+    const otherIp = await app.inject({ url: `/api/v1/verify/code/${validCode}`, headers: { 'x-forwarded-for': '203.0.113.11' } });
     expect(otherIp.statusCode).not.toBe(429);
 
     // receipts/check shares lookupLimit (30/min/IP).
@@ -137,5 +140,38 @@ describe('HTTP sliding-window burst limits', () => {
     }
     expect(allowed).toBe(600);
     expect(limited).toBe(5);
+  });
+
+  it('locks out an IP after 10 wrong verify codes in 10 minutes without blocking valid codes or other IPs', async () => {
+    const { app, card, intent, advance } = await createTestApp();
+    await app.inject({ method: 'POST', url: '/api/v1/cards', headers: { 'x-forwarded-for': '198.51.100.1' }, payload: { jws: card } });
+    const created = await app.inject({ method: 'POST', url: '/api/v1/intents', headers: { 'x-forwarded-for': '198.51.100.1' }, payload: { jws: intent } });
+    expect(created.statusCode).toBe(201);
+    const validCode = created.json().code as string;
+
+    // 10 valid lookups do not trigger lockout.
+    for (let i = 0; i < 10; i++) {
+      const ok = await app.inject({ url: `/api/v1/verify/code/${validCode}`, headers: { 'x-forwarded-for': '203.0.113.70' } });
+      expect(ok.statusCode).toBe(200);
+    }
+
+    // 10 wrong codes from attacker IP return 404; 11th request (even valid code) is locked out with 429.
+    for (let i = 0; i < 10; i++) {
+      const wrongCode = String(i).padStart(6, '0');
+      const r = await app.inject({ url: `/api/v1/verify/code/${wrongCode}`, headers: { 'x-forwarded-for': '203.0.113.71' } });
+      expect(r.statusCode).toBe(404);
+      advance(30); // spread inside 10-minute window (total elapsed: 300s)
+    }
+    const blockedValid = await app.inject({ url: `/api/v1/verify/code/${validCode}`, headers: { 'x-forwarded-for': '203.0.113.71' } });
+    expect(blockedValid.statusCode).toBe(429);
+
+    // Another IP is unaffected.
+    const otherIp = await app.inject({ url: `/api/v1/verify/code/${validCode}`, headers: { 'x-forwarded-for': '203.0.113.72' } });
+    expect(otherIp.statusCode).toBe(200);
+
+    // After the oldest wrong code leaves the 10-minute window, the IP is unblocked.
+    advance(301);
+    const unblocked = await app.inject({ url: `/api/v1/verify/code/${validCode}`, headers: { 'x-forwarded-for': '203.0.113.71' } });
+    expect(unblocked.statusCode).toBe(200);
   });
 });
