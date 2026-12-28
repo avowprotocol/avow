@@ -33,7 +33,7 @@ export interface RegistryOptions {
 const MAX_BODY = 64 * 1024;
 const MAX_INTENT_SECONDS = 7 * 86400;
 /** Usage counters the dashboard charts per day, besides website metrics. */
-export const USAGE_METRICS = ['visitor', 'pageview', 'card_registered', 'card_updated', 'intent_registered', 'code_lookup', 'verify_api', 'report', 'revocation_sync', 'log_head'] as const;
+export const USAGE_METRICS = ['visitor', 'pageview', 'card_registered', 'card_updated', 'intent_registered', 'code_lookup', 'verify_api', 'report', 'report_fake_code', 'revocation_sync', 'log_head'] as const;
 const REPORT_REASONS = ['scam', 'impersonation', 'ignored_opt_out', 'not_ai_disclosed', 'wrong_purpose', 'harassment', 'other'] as const;
 
 /** Numbers a card lists for its phone and messaging channels, in E.164. */
@@ -66,7 +66,8 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const ipOf = (req: FastifyRequest) => salted(`ip:${req.ip}`);
   const writeLimit = rateLimiter(60, 60);       // per IP, per minute
   const issuerLimit = rateLimiter(600, 60);     // intents per issuer, per minute
-  const lookupLimit = rateLimiter(30, 60);      // verify-code lookups per IP, per minute
+  const lookupLimit = rateLimiter(30, 60);      // verify-code / verify / receipts check per IP, per minute
+  const readLimit = rateLimiter(120, 60);       // card, agent, and log-head reads per IP, per minute
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
   const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
   const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
@@ -167,12 +168,14 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Params: { id: string } }>('/api/v1/cards/:id', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const c = await o.store.getCard(req.params.id);
     if (!c) return reply.code(404).send({ error: 'not_found' });
     return { agent: publicAgent(c), jws: c.jws, reports: await o.store.countReports(c.id) };
   });
 
   app.get<{ Querystring: { domain?: string; number?: string; limit?: string } }>('/api/v1/agents', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const { domain, number } = req.query;
     if (!domain && !number) return reply.code(400).send({ error: 'bad_request', detail: 'search by ?domain= or ?number= (E.164, e.g. +447700900123)' });
     if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +447700900123' });
@@ -295,6 +298,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Querystring: { log?: string } }>('/api/v1/log-heads', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     if (!req.query.log) return reply.code(400).send({ error: 'bad_request', detail: '?log=<avow id>' });
     const h = await o.store.getLogHead(req.query.log);
     return h ?? reply.code(404).send({ error: 'not_found' });
@@ -302,6 +306,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
 
   /** Checks a set of receipts against the published head: proves nothing was removed or rewritten. */
   app.post('/api/v1/receipts/check', async (req, reply) => {
+    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const receipts = (req.body as { receipts?: unknown } | null)?.receipts;
     if (!Array.isArray(receipts) || !receipts.length || receipts.length > 1000 || receipts.some((r) => typeof r !== 'string')) return reply.code(400).send({ error: 'bad_request', detail: 'send { "receipts": ["<jws>", ...] } (oldest first, at most 1000)' });
     const chain = await verifyReceiptChain(receipts as string[], { resolveKey: keysFor(), now: now() });
@@ -312,20 +317,32 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
 
   app.post('/api/v1/reports', async (req, reply) => {
     if (!reportLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
-    const b = (req.body ?? {}) as { target?: unknown; reason?: unknown; detail?: unknown };
+    const b = (req.body ?? {}) as { target?: unknown; reason?: unknown; detail?: unknown; from?: unknown };
     const target = typeof b.target === 'string' ? b.target.trim().slice(0, 200) : '';
     const reason = String(b.reason ?? '');
     if (!target) return reply.code(400).send({ error: 'bad_request', detail: 'target: an agent ID or a verify code' });
     if (!(REPORT_REASONS as readonly string[]).includes(reason)) return reply.code(400).send({ error: 'bad_reason', detail: `one of: ${REPORT_REASONS.join(', ')}` });
+    // The number that contacted the person (optional): the caller's, never the reporter's.
+    const from = typeof b.from === 'string' ? b.from.replace(/[\s().-]/g, '') : '';
+    if (from && !/^\+[1-9]\d{6,14}$/.test(from)) return reply.code(400).send({ error: 'bad_number', detail: 'from: the number that contacted you, in E.164 form, e.g. +919876543210' });
+    const text = typeof b.detail === 'string' ? b.detail.slice(0, 1000) : '';
+    const detail = [from ? `from ${from}` : '', text].filter(Boolean).join(' | ') || null;
     let agentId = target;
-    if (/^\d{6}$/.test(target.replace(/\s/g, ''))) {
-      const i = await o.store.getIntentByCode(target.replace(/\s/g, ''), now());
-      if (!i) return reply.code(404).send({ error: 'unknown_code' });
-      agentId = i.iss;
+    let fake = false;
+    const digits = target.replace(/\s/g, '');
+    if (/^\d{6}$/.test(digits)) {
+      const i = await o.store.getIntentByCode(digits, now());
+      // A code nobody registered (or that has expired) is reported as a possible fake, so scam
+      // numbers and patterns can be spotted. It is never linked to any agent.
+      if (i) agentId = i.iss;
+      else { agentId = `code:${digits}`; fake = true; }
     } else if (!(await o.store.getCard(target))) return reply.code(404).send({ error: 'unknown_agent' });
     bump('report', reason);
-    await o.store.addReport({ target: agentId, reason, detail: typeof b.detail === 'string' ? b.detail.slice(0, 1000) : null, at: now(), ipHash: ipOf(req) });
-    return reply.code(201).send({ ok: true, message: 'Thank you. The report is recorded and shown on this agent\'s page.' });
+    if (fake) bump('report_fake_code', reason);
+    await o.store.addReport({ target: agentId, reason, detail, at: now(), ipHash: ipOf(req) });
+    return reply.code(201).send(fake
+      ? { ok: true, fake_code: true, message: 'Thank you. This code is not registered with Avow. Your report is kept to help spot scam numbers.' }
+      : { ok: true, message: 'Thank you. The report is recorded and shown on this agent\'s page.' });
   });
 
   // ---- Website analytics -------------------------------------------------------------------------------------------
