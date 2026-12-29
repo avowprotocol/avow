@@ -59,3 +59,28 @@ CREATE TABLE IF NOT EXISTS avow_stats_daily (
   count   integer NOT NULL DEFAULT 0,
   PRIMARY KEY (day, metric, key)
 );
+
+-- Developer Portal accounts, email OTPs, and sessions (PRJ-059-T-0024).
+CREATE TABLE IF NOT EXISTS avow_portal_users (
+  id            text PRIMARY KEY,
+  email         text UNIQUE NOT NULL,
+  created_at    bigint NOT NULL,
+  last_login_at bigint
+);
+
+CREATE TABLE IF NOT EXISTS avow_portal_otps (
+  email       text PRIMARY KEY,
+  code_hash   text NOT NULL,
+  attempts    integer NOT NULL DEFAULT 0,
+  expires_at  bigint NOT NULL,
+  created_at  bigint NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS avow_portal_sessions (
+  token_hash  text PRIMARY KEY,
+  user_id     text NOT NULL REFERENCES avow_portal_users(id) ON DELETE CASCADE,
+  expires_at  bigint NOT NULL,
+  created_at  bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS avow_portal_sessions_user ON avow_portal_sessions (user_id);
+CREATE INDEX IF NOT EXISTS avow_portal_sessions_expiry ON avow_portal_sessions (expires_at);

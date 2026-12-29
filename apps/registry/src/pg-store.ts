@@ -78,6 +78,64 @@ export async function pgStore(url: string): Promise<Store & { close(): Promise<v
         newestReports: newestReports.rows.map((r) => ({ reason: r.reason, target: r.target, created: Number(r.at) })),
       };
     },
+    async upsertPortalUser(id, email, now) {
+      const r = await q(
+        `INSERT INTO avow_portal_users (id, email, created_at, last_login_at) VALUES ($1, $2, $3, $3)
+         ON CONFLICT (email) DO UPDATE SET last_login_at = EXCLUDED.last_login_at
+         RETURNING id, email, created_at, last_login_at`,
+        [id, email, now],
+      );
+      const row = r.rows[0];
+      return { id: row.id, email: row.email, createdAt: Number(row.created_at), lastLoginAt: row.last_login_at !== null ? Number(row.last_login_at) : null };
+    },
+    async getPortalUser(id) {
+      const r = await q('SELECT id, email, created_at, last_login_at FROM avow_portal_users WHERE id = $1', [id]);
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return { id: row.id, email: row.email, createdAt: Number(row.created_at), lastLoginAt: row.last_login_at !== null ? Number(row.last_login_at) : null };
+    },
+    async putPortalOtp(otp) {
+      await q(
+        `INSERT INTO avow_portal_otps (email, code_hash, attempts, expires_at, created_at) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (email) DO UPDATE SET code_hash = EXCLUDED.code_hash, attempts = EXCLUDED.attempts, expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at`,
+        [otp.email, otp.codeHash, otp.attempts, otp.expiresAt, otp.createdAt],
+      );
+    },
+    async getPortalOtp(email) {
+      const r = await q('SELECT email, code_hash, attempts, expires_at, created_at FROM avow_portal_otps WHERE email = $1', [email]);
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return { email: row.email, codeHash: row.code_hash, attempts: Number(row.attempts), expiresAt: Number(row.expires_at), createdAt: Number(row.created_at) };
+    },
+    async incrementPortalOtpAttempts(email) {
+      const r = await q('UPDATE avow_portal_otps SET attempts = attempts + 1 WHERE email = $1 RETURNING attempts', [email]);
+      return r.rows[0] ? Number(r.rows[0].attempts) : 0;
+    },
+    async deletePortalOtp(email) { await q('DELETE FROM avow_portal_otps WHERE email = $1', [email]); },
+    async putPortalSession(s) {
+      await q('INSERT INTO avow_portal_sessions (token_hash, user_id, expires_at, created_at) VALUES ($1,$2,$3,$4)', [s.tokenHash, s.userId, s.expiresAt, s.createdAt]);
+    },
+    async getPortalSession(tokenHash, now) {
+      const r = await q(
+        `SELECT s.token_hash, s.user_id, s.expires_at, s.created_at, u.email, u.created_at AS u_created_at, u.last_login_at
+         FROM avow_portal_sessions s JOIN avow_portal_users u ON u.id = s.user_id
+         WHERE s.token_hash = $1 AND s.expires_at > $2`,
+        [tokenHash, now],
+      );
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return {
+        session: { tokenHash: row.token_hash, userId: row.user_id, expiresAt: Number(row.expires_at), createdAt: Number(row.created_at) },
+        user: { id: row.user_id, email: row.email, createdAt: Number(row.u_created_at), lastLoginAt: row.last_login_at !== null ? Number(row.last_login_at) : null },
+      };
+    },
+    async deletePortalSession(tokenHash) { await q('DELETE FROM avow_portal_sessions WHERE token_hash = $1', [tokenHash]); },
+    async purgePortalExpired(now) {
+      await Promise.all([
+        q('DELETE FROM avow_portal_otps WHERE expires_at <= $1', [now]),
+        q('DELETE FROM avow_portal_sessions WHERE expires_at <= $1', [now]),
+      ]);
+    },
     async close() { await pool.end(); },
   };
 }
