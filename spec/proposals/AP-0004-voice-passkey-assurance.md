@@ -97,7 +97,7 @@ This draft proposes recording structured evidence inside `detail` (additive for 
   "detail": {
     "amr": ["voice", "passcode"],
     "assurance": "high",
-    "auth_ref": "vp_01J9X7K2Q8M4N6P3R5S7T9V1",
+    "auth_ref": "vp_example_0001",
     "auth_at": 1798540000
   },
   "display": "Rescheduled the appointment after verifying voice and passcode."
