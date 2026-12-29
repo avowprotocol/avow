@@ -27,6 +27,7 @@ export async function build({ quiet = false } = {}) {
   const how = (await imp("../src/pages/how.mjs")).default;
   const useCases = (await imp("../src/pages/usecases.mjs")).default;
   const developers = (await imp("../src/pages/developers.mjs")).default;
+  const quickstart = (await imp("../src/pages/quickstart.mjs")).default;
   const spec = (await imp("../src/pages/spec.mjs")).default;
   const verify = (await imp("../src/pages/verify.mjs")).default;
   const community = (await imp("../src/pages/community.mjs")).default;
@@ -60,6 +61,7 @@ export async function build({ quiet = false } = {}) {
     ["/how-it-works/", how()],
     ["/use-cases/", useCases({ usecases, regulations })],
     ["/developers/", developers()],
+    ["/quickstart/", quickstart()],
     ["/spec/", spec({ specSource, specPath: specRel })],
     ["/verify/", verify("/verify/")],
     ["/v/", verify("/v/")],
@@ -107,6 +109,7 @@ export async function build({ quiet = false } = {}) {
     "/how-it-works/": ["src/pages/how.mjs"],
     "/use-cases/": ["src/pages/usecases.mjs", "src/data"],
     "/developers/": ["src/pages/developers.mjs"],
+    "/quickstart/": ["src/pages/quickstart.mjs"],
     "/spec/": ["src/pages/spec.mjs", specFile],
     "/verify/": ["src/pages/verify.mjs"],
     "/community/": ["src/pages/community.mjs"],
@@ -158,6 +161,7 @@ The five objects: ${pillars.map((p) => `${p.object} (${p.key.toLowerCase()}: ${p
 - [Specification: Avow Core ${config.specVersion}](${u("/spec/")}): the normative draft; Markdown source at ${config.repo}/blob/main/${specRel}
 - [How it works](${u("/how-it-works/")}): the five objects in plain language, with examples
 - [Developers](${u("/developers/")}): TypeScript SDK (@avowprotocol/sdk) and CLI quickstart
+- [JS Quickstart](${u("/quickstart/")}): verify your first AI agent in 10 minutes with Node.js and @avowprotocol/sdk
 - [FAQ](${u("/faq/")}): short answers, including how Avow differs from MCP, A2A, AP2 and STIR/SHAKEN
 - [Verify a call or message](${u("/v/")}): enter a 6-digit Avow verify code to see who is contacting you, for whom and why
 - [Use cases](${u("/use-cases/")}): problems in banking, health, government, commerce and more
