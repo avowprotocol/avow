@@ -31,8 +31,19 @@ var currentEmail='';
 
 function setMsg(id,text,cls){var el=$(id);el.textContent=text||'';el.className='msg '+(cls||'muted')}
 
+function csrfToken(){
+  var m=/(?:^|;\s*)avow_portal_csrf=([^;]+)/.exec(document.cookie||'');
+  return m?decodeURIComponent(m[1]):'';
+}
+
 async function api(path,opts){
-  var r=await fetch(path,Object.assign({credentials:'same-origin',cache:'no-store'},opts||{}));
+  opts=opts||{};
+  var headers=Object.assign({},opts.headers||{});
+  if(opts.method&&opts.method.toUpperCase()!=='GET'){
+    var tok=csrfToken();
+    if(tok)headers['x-csrf-token']=tok;
+  }
+  var r=await fetch(path,Object.assign({credentials:'same-origin',cache:'no-store'},opts,{headers:headers}));
   var b=null;try{b=await r.json()}catch(e){}
   return {ok:r.ok,status:r.status,body:b||{}};
 }
@@ -111,8 +122,10 @@ export const PORTAL_CSP = [
   `style-src 'sha256-${sha256(CSS)}'`,
   `script-src 'sha256-${sha256(SCRIPT)}'`,
   "connect-src 'self'",
+  "img-src 'self'",
+  "object-src 'none'",
   "base-uri 'none'",
-  "form-action 'none'",
+  "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ');
 
