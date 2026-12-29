@@ -22,6 +22,7 @@ export default function developers() {
     <p class="eyebrow">Developers</p>
     <h1>Sign, send, verify, record</h1>
     <p class="lead">The TypeScript SDK <code>@avowprotocol/sdk</code> and the <code>avow</code> CLI cover the whole of Avow Core: the five objects, delegated grants, replay protection, duplicate detection and receipt chains. Node 20+, ESM, Ed25519 via WebCrypto.</p>
+    <p class="notice"><strong>New to Avow?</strong> Try the <a href="/quickstart/">10-minute JS quickstart</a> to sign and verify your first agent action in Node.js.</p>
     <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code>, <code>@avowprotocol/cli</code>, <code>@avowprotocol/mcp</code>, version 0.2.0), but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
   </div>
 </header>
