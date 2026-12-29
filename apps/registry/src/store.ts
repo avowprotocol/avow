@@ -30,6 +30,10 @@ export interface RevocationRecord { jti: string; iss: string; at: number; reason
 export interface LogHeadRecord { log: string; seq: number; hash: string; at: number }
 export interface ReportRecord { target: string; reason: string; detail: string | null; at: number; ipHash: string }
 
+export interface PortalUser { id: string; email: string; createdAt: number; lastLoginAt: number | null }
+export interface PortalOtpRecord { email: string; codeHash: string; attempts: number; expiresAt: number; createdAt: number }
+export interface PortalSessionRecord { tokenHash: string; userId: string; expiresAt: number; createdAt: number }
+
 /** One row of the daily usage aggregates: never anything about a single person. */
 export interface StatRow { day: string; metric: string; key: string; count: number }
 
@@ -74,6 +78,17 @@ export interface Store {
   /** Aggregate rows from `fromDay` (inclusive, "YYYY-MM-DD"). */
   stats(fromDay: string): Promise<StatRow[]>;
   adminOverview(now: number, limit?: number): Promise<AdminOverview>;
+
+  upsertPortalUser(id: string, email: string, now: number): Promise<PortalUser>;
+  getPortalUser(id: string): Promise<PortalUser | null>;
+  putPortalOtp(otp: PortalOtpRecord): Promise<void>;
+  getPortalOtp(email: string): Promise<PortalOtpRecord | null>;
+  incrementPortalOtpAttempts(email: string): Promise<number>;
+  deletePortalOtp(email: string): Promise<void>;
+  putPortalSession(session: PortalSessionRecord): Promise<void>;
+  getPortalSession(tokenHash: string, now: number): Promise<{ session: PortalSessionRecord; user: PortalUser } | null>;
+  deletePortalSession(tokenHash: string): Promise<void>;
+  purgePortalExpired(now: number): Promise<void>;
 }
 
 export function memoryStore(): Store {
@@ -84,6 +99,10 @@ export function memoryStore(): Store {
   const heads = new Map<string, LogHeadRecord>();
   const reports: ReportRecord[] = [];
   const stats = new Map<string, StatRow>();
+  const portalUsers = new Map<string, PortalUser>(); // by id
+  const portalUserByEmail = new Map<string, string>(); // email -> id
+  const portalOtps = new Map<string, PortalOtpRecord>(); // by email
+  const portalSessions = new Map<string, PortalSessionRecord>(); // by tokenHash
   return {
     async putCard(c) { cards.set(c.id, c); },
     async getCard(id) { return cards.get(id) ?? null; },
@@ -134,6 +153,47 @@ export function memoryStore(): Store {
           .map((c) => ({ id: c.id, name: c.payload?.name ?? null, operator: c.domain, level: c.level, revoked: c.revoked, created: created(c) })),
         newestReports: [...reports].sort((a, b) => b.at - a.at).slice(0, limit).map((r) => ({ reason: r.reason, target: r.target, created: r.at })),
       };
+    },
+    async upsertPortalUser(id, email, now) {
+      const existingId = portalUserByEmail.get(email);
+      if (existingId) {
+        const u = portalUsers.get(existingId)!;
+        u.lastLoginAt = now;
+        return { ...u };
+      }
+      const u: PortalUser = { id, email, createdAt: now, lastLoginAt: now };
+      portalUsers.set(id, u);
+      portalUserByEmail.set(email, id);
+      return { ...u };
+    },
+    async getPortalUser(id) {
+      const u = portalUsers.get(id);
+      return u ? { ...u } : null;
+    },
+    async putPortalOtp(otp) { portalOtps.set(otp.email, { ...otp }); },
+    async getPortalOtp(email) {
+      const o = portalOtps.get(email);
+      return o ? { ...o } : null;
+    },
+    async incrementPortalOtpAttempts(email) {
+      const o = portalOtps.get(email);
+      if (!o) return 0;
+      o.attempts += 1;
+      return o.attempts;
+    },
+    async deletePortalOtp(email) { portalOtps.delete(email); },
+    async putPortalSession(session) { portalSessions.set(session.tokenHash, { ...session }); },
+    async getPortalSession(tokenHash, now) {
+      const s = portalSessions.get(tokenHash);
+      if (!s || s.expiresAt <= now) return null;
+      const u = portalUsers.get(s.userId);
+      if (!u) return null;
+      return { session: { ...s }, user: { ...u } };
+    },
+    async deletePortalSession(tokenHash) { portalSessions.delete(tokenHash); },
+    async purgePortalExpired(now) {
+      for (const [k, v] of portalOtps) if (v.expiresAt <= now) portalOtps.delete(k);
+      for (const [k, v] of portalSessions) if (v.expiresAt <= now) portalSessions.delete(k);
     },
   };
 }

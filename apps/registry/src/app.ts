@@ -8,6 +8,7 @@ import { newCode, spacedCode } from './codes.js';
 import { rateLimiter } from './limits.js';
 import { ADMIN_CSP, ADMIN_PAGE } from './admin-page.js';
 import { optedOut, parseHit, visitorCounter } from './analytics.js';
+import { registerPortalRoutes, type PortalOtpSender } from './portal.js';
 import { utcDay, type CardRecord, type Level, type StatRow, type Store } from './store.js';
 
 export interface RegistryOptions {
@@ -26,6 +27,8 @@ export interface RegistryOptions {
   corsOrigins?: string[];
   /** Hex SHA-256 of the owner's admin token. Without it the admin dashboard and its API answer 404. */
   adminTokenSha256?: string;
+  /** Sends the 6-digit Developer Portal OTP email. */
+  sendPortalOtp?: PortalOtpSender;
   now?: () => number;
   logger?: boolean;
 }
@@ -402,6 +405,15 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   app.get('/api/v1/admin/recent', { preHandler: adminAuth }, async () => {
     const ov = await o.store.adminOverview(now());
     return { cards: ov.newestCards, reports: ov.newestReports };
+  });
+
+  registerPortalRoutes(app, {
+    store: o.store,
+    salt: o.salt,
+    publicUrl: o.publicUrl,
+    now,
+    ipOf,
+    sendPortalOtp: o.sendPortalOtp,
   });
 
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found' }));
