@@ -44,6 +44,7 @@ export default function developers() {
   <article class="doc-body">
     <h2 id="install">Install</h2>
     ${codeBlock(`npm install @avowprotocol/sdk`, "sh", "Terminal")}
+    <p class="small muted">Using Python? Install the Python SDK with <code>pip install avowprotocol</code> (see <code>packages/python</code> in the repository).</p>
     <p>The SDK exports these functions:</p>
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
