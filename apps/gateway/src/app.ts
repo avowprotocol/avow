@@ -93,7 +93,8 @@ export function buildGateway(o: GatewayOptions): Gateway {
   // ---- Auth: one bearer token per platform, compared in constant time on its SHA-256 (design §6) --------------------
   app.addHook('onRequest', async (req, reply) => {
     reply.header('cache-control', 'no-store');
-    if (!req.url.startsWith('/v1/')) return;
+    // The matched route, not req.url: the router decodes the path, so "/%761/..." reaches the /v1 routes.
+    if (!req.routeOptions.url?.startsWith('/v1/')) return;
     const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '');
     const given = m ? createHash('sha256').update(m[1]!).digest() : null;
     if (!given || !tokenHashes.some((h) => h.length === given.length && timingSafeEqual(h, given))) {
