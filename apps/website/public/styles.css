@@ -475,3 +475,14 @@ textarea.token-input:focus { border-color: var(--accent); outline: none; box-sha
 .btn-report { color: var(--bad); border-color: var(--bad); font-weight: 650; justify-self: start; min-height: 44px; }
 .btn-report:hover { background: var(--bad-soft); border-color: var(--bad); }
 .result-reports { margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); font-weight: 650; }
+
+/* Developer docs site structure (/docs/) */
+.docs-group { margin-bottom: 1.2rem; }
+.docs-group-h { margin: 0 0 0.35rem; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, var(--ink-2)); }
+.docs-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin: 1rem 0 1.6rem; }
+.docs-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); text-decoration: none; color: inherit; }
+.docs-card:hover { border-color: var(--accent); }
+.docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 2.5rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+.docs-pager a { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.docs-pager a:hover { border-color: var(--accent); }
+@media (max-width: 640px) { .docs-pager { grid-template-columns: 1fr; } }

@@ -27,6 +27,7 @@ export async function build({ quiet = false } = {}) {
   const how = (await imp("../src/pages/how.mjs")).default;
   const useCases = (await imp("../src/pages/usecases.mjs")).default;
   const developers = (await imp("../src/pages/developers.mjs")).default;
+  const docs = await imp("../src/pages/docs.mjs");
   const spec = (await imp("../src/pages/spec.mjs")).default;
   const verify = (await imp("../src/pages/verify.mjs")).default;
   const community = (await imp("../src/pages/community.mjs")).default;
@@ -63,6 +64,13 @@ export async function build({ quiet = false } = {}) {
     ["/how-it-works/", how()],
     ["/use-cases/", useCases({ usecases, regulations })],
     ["/developers/", developers()],
+    ["/docs/", docs.docsOverview()],
+    ["/docs/concepts/", docs.docsConcepts()],
+    ["/docs/sdk-js/", docs.docsSdkJs()],
+    ["/docs/sdk-python/", docs.docsSdkPython()],
+    ["/docs/cli-mcp/", docs.docsCliMcp()],
+    ["/docs/registry-api/", docs.docsRegistryApi()],
+    ["/docs/deployment/", docs.docsDeployment()],
     ["/spec/", spec({ specSource, specPath: specRel })],
     ["/verify/", verify("/verify/")],
     ["/v/", verify("/v/")],
@@ -113,6 +121,13 @@ export async function build({ quiet = false } = {}) {
     "/how-it-works/": ["src/pages/how.mjs"],
     "/use-cases/": ["src/pages/usecases.mjs", "src/data"],
     "/developers/": ["src/pages/developers.mjs"],
+    "/docs/": ["src/pages/docs.mjs"],
+    "/docs/concepts/": ["src/pages/docs.mjs"],
+    "/docs/sdk-js/": ["src/pages/docs.mjs"],
+    "/docs/sdk-python/": ["src/pages/docs.mjs"],
+    "/docs/cli-mcp/": ["src/pages/docs.mjs"],
+    "/docs/registry-api/": ["src/pages/docs.mjs"],
+    "/docs/deployment/": ["src/pages/docs.mjs"],
     "/spec/": ["src/pages/spec.mjs", specFile],
     "/verify/": ["src/pages/verify.mjs"],
     "/community/": ["src/pages/community.mjs"],
@@ -167,6 +182,7 @@ The five objects: ${pillars.map((p) => `${p.object} (${p.key.toLowerCase()}: ${p
 - [Specification: Avow Core ${config.specVersion}](${u("/spec/")}): the normative draft; Markdown source at ${config.repo}/blob/main/${specRel}
 - [How it works](${u("/how-it-works/")}): the five objects in plain language, with examples
 - [Developers](${u("/developers/")}): TypeScript SDK (@avowprotocol/sdk) and CLI quickstart
+- [Developer Docs](${u("/docs/")}): structured developer docs (concepts, JS & Python SDKs, CLI, MCP, Registry API, self-hosting)
 - [FAQ](${u("/faq/")}): short answers, including how Avow differs from MCP, A2A, AP2 and STIR/SHAKEN
 - [Playground](${u("/playground/")}): make, check and tamper with signed Avow objects and receipt chains in the browser, nothing to install
 - [Verify a call or message](${u("/v/")}): enter a 6-digit Avow verify code to see who is contacting you, for whom and why
