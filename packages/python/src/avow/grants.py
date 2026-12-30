@@ -79,6 +79,12 @@ def verify_grant_chain(
             e = to_avow_error(err)
             return _fail(e.code, f"{_label(i)}: {e.message}")
 
+    # What each grant really allows: an unset limit is inherited from above (section 6.3), so merge from the root down.
+    inherited: List[Dict[str, Any]] = [{}] * len(grants)
+    acc: Dict[str, Any] = {}
+    for j in range(len(grants) - 1, -1, -1):
+        acc = inherited[j] = merge_limits(acc, grants[j].get("limits") or {})
+
     for i, child in enumerate(grants):
         is_last = i == len(grants) - 1
         if child.get("parent") is None:
@@ -106,7 +112,7 @@ def verify_grant_chain(
         extra = scopes_not_covered(child["scopes"], parent["scopes"])
         if extra:
             return _fail("scope_widened", f"{_label(i)} adds scopes the parent does not have: {', '.join(extra)}")
-        looser = limits_widening(child.get("limits") or {}, parent.get("limits") or {})
+        looser = limits_widening(child.get("limits") or {}, inherited[i + 1])
         if looser:
             return _fail("limit_widened", f"{_label(i)}: {looser}")
         if child["exp"] > parent["exp"]:
