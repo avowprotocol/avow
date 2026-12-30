@@ -2,6 +2,9 @@ import {
   BASES,
   CARD_KINDS,
   COUNTERPARTY_TYPES,
+  GATEWAY_CHANNELS,
+  GATEWAY_MODES,
+  MAX_CARD_GATEWAYS,
   MAX_DISPLAY_LENGTH,
   OUTCOMES,
   PURPOSES,
@@ -175,6 +178,33 @@ function validateCard(p: Obj): void {
   stringArray(p.max_scopes, `${path}.max_scopes`, isValidScope, scopeHint);
   if (p.keys !== undefined) validateJwkSet(p.keys, `${path}.keys`);
   if (p.tools !== undefined) validateTools(p.tools, `${path}.tools`);
+  validateGatewayFields(p, sub, path);
+}
+
+const isMachineId = (v: unknown): v is string => parseAvowId(v)?.kind === 'machine';
+
+/** AP-0002 (draft) card fields: `gateway`, `custody` and `gateways`. All optional. */
+function validateGatewayFields(p: Obj, sub: string, path: string): void {
+  if (p.gateway !== undefined) {
+    const g = p.gateway;
+    if (!isObject(g)) fail(`${path}.gateway`, 'must be {"channels": [...], "mode": "hook" | "sip" | "proxy"}');
+    if (p.kind !== 'machine') fail(`${path}.gateway`, 'is only allowed on a card of kind "machine": a gateway is a machine');
+    const channels = stringArray(g.channels, `${path}.gateway.channels`, (c) => (GATEWAY_CHANNELS as readonly string[]).includes(c), `expected one of: ${GATEWAY_CHANNELS.join(', ')}`);
+    if (channels.length === 0) fail(`${path}.gateway.channels`, 'must list at least one channel');
+    if (new Set(channels).size !== channels.length) fail(`${path}.gateway.channels`, 'must not repeat a channel');
+    if (!(GATEWAY_MODES as readonly string[]).includes(g.mode as string)) fail(`${path}.gateway.mode`, `must be one of: ${GATEWAY_MODES.join(', ')}`);
+  }
+  if (p.custody !== undefined) {
+    if (!isObject(p.custody)) fail(`${path}.custody`, 'must be {"gateway": "<gateway Avow ID>"}');
+    if (!isMachineId(p.custody.gateway)) fail(`${path}.custody.gateway`, 'must be the Avow ID of a gateway, kind "machine" (e.g. "avow:example.com:machine:voice-gateway")');
+    if (p.custody.gateway === sub) fail(`${path}.custody.gateway`, 'must not be the card itself');
+  }
+  if (p.gateways !== undefined) {
+    const list = stringArray(p.gateways, `${path}.gateways`, isMachineId, 'each must be the Avow ID of a gateway, kind "machine"');
+    if (list.length === 0 || list.length > MAX_CARD_GATEWAYS) fail(`${path}.gateways`, `must list 1 to ${MAX_CARD_GATEWAYS} gateways`);
+    if (new Set(list).size !== list.length) fail(`${path}.gateways`, 'must not repeat a gateway');
+    if (list.includes(sub)) fail(`${path}.gateways`, 'must not list the card itself');
+  }
 }
 
 function validateTools(v: unknown, path: string): void {
@@ -252,6 +282,12 @@ function validateReceipt(p: Obj): void {
     });
   }
   if (p.detail !== undefined && !isObject(p.detail)) fail(`${path}.detail`, 'must be an object');
+  if (p.subject !== undefined) {
+    const subject = requireAvowId(p, 'subject', path);
+    const kind = parseAvowId(subject)!.kind;
+    if (kind !== 'agent' && kind !== 'machine') fail(`${path}.subject`, 'must be the Avow ID of an agent or machine');
+    if (subject === p.iss) fail(`${path}.subject`, 'must differ from iss: a receipt about the signer itself has no subject');
+  }
 }
 
 const VALIDATORS: Record<AvowTyp, (p: Obj) => void> = {

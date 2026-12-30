@@ -86,6 +86,25 @@ export interface CardPayload extends BasePayload {
   opt_out?: { say?: string; url?: string };
   /** Tool descriptions the operator signs (§4.1, added in 0.2). */
   tools?: CardTool[];
+  /** This machine is an Avow Gateway (AP-0002 §1, draft): it signs and witnesses for agents that do not sign themselves. */
+  gateway?: CardGateway;
+  /** This agent's signing key is held by a gateway (AP-0002 §2, draft): verifiers show it as Wrapped, not Verified. */
+  custody?: { gateway: string };
+  /** Gateways this agent routes through while holding its own key (AP-0002 §3, draft). */
+  gateways?: string[];
+}
+
+/** Channels a gateway can cover (AP-0002 §1). */
+export type GatewayChannel = 'voice' | 'whatsapp' | 'sms' | 'email' | 'http' | 'mcp';
+/**
+ * How a gateway sees traffic (AP-0002 §1): `hook` (the platform reports every step, including tool
+ * actions), `proxy` (it sits in the request path) or `sip` (it sees only call start and end).
+ */
+export type GatewayMode = 'hook' | 'sip' | 'proxy';
+
+export interface CardGateway {
+  channels: GatewayChannel[];
+  mode: GatewayMode;
 }
 
 export interface IntentPayload extends BasePayload {
@@ -167,6 +186,12 @@ export interface ReceiptPayload extends BasePayload {
   confirmed_by?: CounterpartyRef;
   evidence?: Evidence[];
   detail?: Record<string, unknown>;
+  /**
+   * The agent or machine this receipt is about, when a gateway (iss) signs it on that party's
+   * behalf (AP-0002 §3, draft). Such a receipt is witnessed: it proves the gateway saw the action,
+   * not that the subject signed anything.
+   */
+  subject?: string;
 }
 
 export type AnyPayload = CardPayload | IntentPayload | GrantPayload | EnvelopePayload | ReceiptPayload;

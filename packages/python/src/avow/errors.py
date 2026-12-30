@@ -21,6 +21,8 @@ ERROR_CODES = frozenset(
         "log_mismatch", "seq_gap", "prev_mismatch",
         # Tool descriptions (§4.1)
         "tool_not_listed", "tool_mismatch",
+        # Gateways and witnessed receipts (AP-0002, draft)
+        "not_a_gateway", "not_seen_by_gateway",
     ]
 )
 

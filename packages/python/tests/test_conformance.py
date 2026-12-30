@@ -124,6 +124,29 @@ def test_receipt_chain(v):
         assert r.head == v["expect"]["head"]
 
 
+# ---------------------------------------------- witnessed-receipts.json (AP-0002)
+
+WITNESSED = load_vectors("witnessed-receipts.json")
+
+
+@pytest.mark.parametrize("v", WITNESSED["vectors"], ids=_ids(WITNESSED["vectors"]))
+def test_witnessed_receipt(v):
+    from avow import verify_witnessed_receipt
+
+    r = verify_witnessed_receipt(v["receipt"], DOMAIN_RESOLVER, v["gateway_card"], v["subject_card"], now=WITNESSED["now"])
+    got = {"ok": True, "label": r["label"], "gateway": r["gateway"], "subject": r["subject"]} if r["ok"] else {"ok": False, "error": r["code"]}
+    assert got == v["expect"], r.get("reason")
+
+
+@pytest.mark.parametrize("c", WITNESSED["chains"], ids=_ids(WITNESSED["chains"]))
+def test_witnessed_chain(c):
+    from avow import verify
+
+    gw = verify(c["gateway_card"], DOMAIN_RESOLVER, now=WITNESSED["now"], expect_typ="avow-card+jwt")["payload"]
+    r = verify_receipt_chain(c["receipts"], card_key_resolver(gw, DOMAIN_RESOLVER), now=WITNESSED["now"])
+    assert {"ok": r.ok, "head": r.head} == c["expect"], r.reason
+
+
 # -------------------------------------------------------------------- hash.json
 
 HASHES = load_vectors("hash.json")
@@ -239,5 +262,5 @@ def test_every_vector_file_is_covered():
 
     files = sorted(os.listdir(CONFORMANCE / "vectors"))
     assert files == sorted(
-        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json"]
+        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json", "witnessed-receipts.json"]
     )

@@ -66,7 +66,7 @@ Two kinds of keys, with different jobs:
 
 IDs:
 - Agent: `avow:<operator domain>:agent:<name>`, for example `avow:connect.sharyx.ai:agent:greenleaf-priya`.
-- Gateway: `avow:<gateway operator domain>:machine:<name>`, for example `avow:connect.sharyx.ai:machine:voice-gateway-che1`. Its card has `"gateway": true` (AP-0002).
+- Gateway: `avow:<gateway operator domain>:machine:<name>`, for example `avow:connect.sharyx.ai:machine:voice-gateway-che1`. Its card has `"gateway": {"channels": ["voice"], "mode": "hook"}` (AP-0002 §1).
 
 **Custody is visible.** An agent whose key lives in a gateway has `"custody": {"gateway": "<gateway id>"}` in its card (AP-0002). The verify page reads this and shows **Wrapped by SharyX voice gateway**. An agent that later adopts the SDK and holds its own key drops the field and becomes **Verified**.
 

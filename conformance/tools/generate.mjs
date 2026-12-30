@@ -28,6 +28,8 @@ const ID = {
   scheduler: 'avow:voiceops.example:agent:scheduler',
   rogue: 'avow:rogue.example:org:rogue',
   frontdesk: 'avow:hospital.example:agent:frontdesk',
+  gateway: 'avow:voiceops.example:machine:voice-gateway',
+  priya: 'avow:voiceops.example:agent:priya',
 };
 
 // Which Avow ID each test key signs for, and where its public key is published.
@@ -38,6 +40,7 @@ const KEYS = {
   mira: { iss: ID.mira, publish: null }, // listed in Mira's card only
   scheduler: { iss: ID.scheduler, publish: null }, // listed in Scheduler's card only
   attacker: { iss: ID.mira, publish: null }, // never published anywhere
+  gateway: { iss: ID.gateway, publish: null }, // listed in the gateway's card only (AP-0002 vectors)
 };
 
 const exists = (p) => access(p).then(() => true, () => false);
@@ -848,6 +851,69 @@ const receiptVectors = [
   { id: 'log-mismatch', description: 'A receipt from another log spliced in.', receipts: [receipts[0], receipts[1], otherLog], expect: { ok: false, broken_at: 2, error: 'log_mismatch' } },
 ];
 
+// ================================================================ witnessed-receipts.json (AP-0002, draft)
+const gatewayCardPayload = (jti, gateway) => ({
+  iss: ID.operator,
+  sub: ID.gateway,
+  iat: NOW - 30 * DAY,
+  exp: NOW + 365 * DAY,
+  jti,
+  kind: 'machine',
+  name: 'VoiceOps voice gateway',
+  operator: { id: ID.operator, name: 'VoiceOps', domain: 'voiceops.example' },
+  ai: false,
+  purposes: ['appointment', 'support'],
+  max_scopes: ['call.place', 'message.send'],
+  keys: { keys: [K.gateway.publicJwk] },
+  ...(gateway ? { gateway } : {}),
+});
+const hookGatewayCard = await sign('card', gatewayCardPayload('card-gateway-hook', { channels: ['voice', 'whatsapp'], mode: 'hook' }), signer('operator'));
+const sipGatewayCard = await sign('card', gatewayCardPayload('card-gateway-sip', { channels: ['voice'], mode: 'sip' }), signer('operator'));
+const plainMachineCard = await sign('card', gatewayCardPayload('card-gateway-none', null), signer('operator'));
+const priyaPayload = (jti, extra) => ({
+  iss: ID.operator,
+  sub: ID.priya,
+  iat: NOW - 30 * DAY,
+  exp: NOW + 365 * DAY,
+  jti,
+  kind: 'agent',
+  name: 'Priya',
+  operator: { id: ID.operator, name: 'VoiceOps', domain: 'voiceops.example' },
+  principal: { id: ID.principal, name: 'Northwind Clinic', domain: 'northwind.example' },
+  ai: true,
+  purposes: ['appointment'],
+  max_scopes: ['call.place', 'message.send'],
+  display: 'Priya is an AI assistant for Northwind Clinic. Its key is held by the VoiceOps voice gateway.',
+  ...extra,
+});
+const priyaCard = await sign('card', priyaPayload('card-priya-custody', { custody: { gateway: ID.gateway } }), signer('operator'));
+const priyaOtherGatewayCard = await sign('card', priyaPayload('card-priya-other', { custody: { gateway: 'avow:voiceops.example:machine:other-gateway' } }), signer('operator'));
+const witnessed = [];
+for (const [i, r] of [
+  { action: 'call.start', outcome: 'done', display: 'The gateway saw Priya start the call.' },
+  { action: 'message.send', outcome: 'done', display: 'The gateway saw Priya send the appointment details.' },
+  { action: 'call.end', outcome: 'done', display: 'The gateway saw the call end.' },
+].entries()) {
+  witnessed.push(await avow.createWitnessedReceipt({ iat: NOW + i * 60, jti: `witnessed-${i + 1}`, subject: ID.priya, ...r }, signer('gateway'), witnessed[i - 1]));
+}
+const witnessResolver = avow.staticResolver(
+  Object.fromEntries(Object.values(K).filter((k) => k.publish).reduce((m, k) => m.set(k.publish, [...(m.get(k.publish) ?? []), k.publicJwk]), new Map())),
+);
+const witnessedVectors = [
+  { id: 'witnessed-valid', description: 'A hook gateway witnesses an action of an agent whose key it holds (custody).', receipt: witnessed[1], gateway_card: hookGatewayCard, subject_card: priyaCard, expect: { ok: true, label: 'wrapped', gateway: ID.gateway, subject: ID.priya } },
+  { id: 'custody-mismatch', description: 'The agent\'s card names a different gateway in custody.', receipt: witnessed[1], gateway_card: hookGatewayCard, subject_card: priyaOtherGatewayCard, expect: { ok: false, error: 'not_a_gateway' } },
+  { id: 'card-without-gateway', description: 'The signer\'s card has no "gateway" field: it is not a gateway.', receipt: witnessed[1], gateway_card: plainMachineCard, subject_card: priyaCard, expect: { ok: false, error: 'not_a_gateway' } },
+  { id: 'sip-call-start', description: 'A sip gateway may witness call.start.', receipt: witnessed[0], gateway_card: sipGatewayCard, subject_card: priyaCard, expect: { ok: true, label: 'wrapped', gateway: ID.gateway, subject: ID.priya } },
+  { id: 'sip-non-call-action', description: 'A sip gateway cannot see tool actions, so it cannot witness message.send.', receipt: witnessed[1], gateway_card: sipGatewayCard, subject_card: priyaCard, expect: { ok: false, error: 'not_seen_by_gateway' } },
+  { id: 'subject-mismatch', description: 'The subject card is for Mira, but the receipt is about Priya.', receipt: witnessed[1], gateway_card: hookGatewayCard, subject_card: miraCard, expect: { ok: false, error: 'sub_mismatch' } },
+];
+for (const v of witnessedVectors) {
+  const r = await avow.verifyWitnessedReceipt(v.receipt, { resolveKey: witnessResolver, gatewayCard: v.gateway_card, subjectCard: v.subject_card, now: NOW + 600 });
+  const got = r.ok ? { ok: true, label: r.label, gateway: r.gateway, subject: r.subject } : { ok: false, error: r.code };
+  if (JSON.stringify(got) !== JSON.stringify(v.expect)) throw new Error(`witnessed vector ${v.id} does not match the SDK: ${JSON.stringify(got)}`);
+}
+const witnessedChain = { id: 'witnessed-chain', description: 'Three witnessed receipts in the gateway\'s own log (log = iss = gateway).', receipts: witnessed, gateway_card: hookGatewayCard, expect: { ok: true, head: await avow.hash(witnessed[2]) } };
+
 // ================================================================ hash.json
 const hashVectors = [];
 for (const [id, input] of [['empty-string', ''], ['ascii', 'hello'], ['utf8', 'நன்றி ₹10,000'], ['jws', rootGrant], ['body', BODY]]) {
@@ -872,6 +938,11 @@ await writeJson(join(vectorsDir, 'verify.json'), { ...header('Signing and verifi
 await writeJson(join(vectorsDir, 'grant-chains.json'), { ...header('Grant delegation chains (§6.2)'), vectors: grantVectors.map((v) => ({ now: NOW, ...v })) });
 await writeJson(join(vectorsDir, 'check-action.json'), { ...header('Receiving an action: envelope, intent, grants and card together (§7, §9.1)'), vectors: checkVectors });
 await writeJson(join(vectorsDir, 'receipt-chains.json'), { ...header('Receipt hash chains (§8)'), vectors: receiptVectors });
+await writeJson(join(vectorsDir, 'witnessed-receipts.json'), {
+  ...header('Gateways and witnessed receipts (proposal AP-0002, draft: NOT normative for Core 0.2)', { now: NOW + 600 }),
+  chains: [witnessedChain],
+  vectors: witnessedVectors,
+});
 await writeJson(join(vectorsDir, 'hash.json'), { ...header('Avow hashes (§3.3)'), vectors: hashVectors });
 await writeJson(join(vectorsDir, 'tools.json'), {
   ...header('Signed tool descriptions (§4.1)'),
@@ -887,5 +958,6 @@ await writeJson(join(vectorsDir, 'limits.json'), {
 });
 const count =
   verifyVectors.length + grantVectors.length + checkVectors.length + receiptVectors.length + hashVectors.length +
-  canonicalVectors.length + toolHashVectors.length + toolCheckVectors.length + limitsWideningVectors.length + contactVectors.length;
+  canonicalVectors.length + toolHashVectors.length + toolCheckVectors.length + limitsWideningVectors.length + contactVectors.length +
+  witnessedVectors.length + 1;
 console.log(`Wrote ${count} vectors to ${vectorsDir}`);

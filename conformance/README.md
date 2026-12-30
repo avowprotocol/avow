@@ -16,6 +16,7 @@ conformance/
     hash.json              the sha256:<base64url> hash (§3.3)
     tools.json             canonical JSON, tool description hashes and tool checks (§4.1)
     limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
+    witnessed-receipts.json  gateways and witnessed receipts (proposal AP-0002, draft: not normative yet)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 
@@ -104,6 +105,21 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 - `limits_widening`: is `child` looser than `parent` under §6.3? Expect `widened`.
 - `vectors`: with `history` (Unix times of earlier contacts with one person) and `limit` (`max_contacts_per_person`), may one more contact happen at the file's `now`? Expect `allowed`.
 
+## witnessed-receipts.json (proposal AP-0002, draft)
+
+**Not normative for Core 0.2.** These vectors track [AP-0002](../spec/proposals/AP-0002-witnessed-receipts.md) and will become normative only if it is accepted. A gateway is an Avow `machine` whose card has `gateway: {channels, mode}`; it signs receipts *about* an agent (`subject`), in its own log.
+
+- `vectors`: each has `receipt`, `gateway_card` and `subject_card`. Check, in order:
+  1. Verify both cards with the domain keys (`keys/jwks/<domain>.json`). Never take keys from a card you have not verified.
+  2. Verify `receipt` (typ `avow-receipt+jwt`). The gateway's key is in the verified `gateway_card`'s `keys`, or in its domain's keys.
+  3. The receipt must have `subject` (`invalid_payload`), `iss` equal to `gateway_card.sub` (`issuer_mismatch`), and `log` equal to `iss` (`log_mismatch`).
+  4. `gateway_card` must have `gateway` (`not_a_gateway`).
+  5. `subject_card.sub` must equal `subject` (`sub_mismatch`), and `subject_card` must name the gateway in `custody.gateway` or in `gateways` (`not_a_gateway`).
+  6. A gateway with `mode: "sip"` sees only `call.start` and `call.end`; any other `action` is `not_seen_by_gateway`.
+
+  Expect `{ "ok": true, "label": "wrapped", "gateway", "subject" }` or `{ "ok": false, "error" }`.
+- `chains`: witnessed receipts in the gateway's log, checked as in receipt-chains.json with the gateway card's keys. Expect `ok` and `head`.
+
 ## Error codes
 
 | Code | Status | Meaning |
@@ -130,6 +146,7 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 | `duplicate_intent` | 409 | another intent already used this `iss` + `ref` |
 | `log_mismatch`, `seq_gap`, `prev_mismatch` | n/a | the receipt chain is broken |
 | `tool_not_listed`, `tool_mismatch` | n/a | the tool is not in the card, or its description differs from the signed one |
+| `not_a_gateway`, `not_seen_by_gateway` | n/a | (AP-0002 draft) the signer is not a gateway the agent named, or a `sip` gateway claims an action it cannot see |
 
 ## Regenerating
 

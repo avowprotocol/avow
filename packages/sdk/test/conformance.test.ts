@@ -17,6 +17,7 @@ import {
   verify,
   verifyGrantChain,
   verifyReceiptChain,
+  verifyWitnessedReceipt,
   type CardPayload,
   type JwkSet,
   type KeyResolver,
@@ -98,6 +99,23 @@ describe('conformance: receipt-chains.json', async () => {
       const r = await verifyReceiptChain(v.receipts, { resolveKey, now: file.now });
       expect({ ok: r.ok, brokenAt: r.brokenAt, error: r.code }).toEqual({ ok: v.expect.ok, brokenAt: v.expect.broken_at, error: v.expect.error });
       if (v.expect.head) expect(r.head).toBe(v.expect.head);
+    });
+  }
+});
+
+describe('conformance: witnessed-receipts.json (AP-0002, draft)', async () => {
+  const file = load('witnessed-receipts.json');
+  for (const v of file.vectors) {
+    it(`${v.id}: ${v.description}`, async () => {
+      const r = await verifyWitnessedReceipt(v.receipt, { resolveKey: domainResolver, gatewayCard: v.gateway_card, subjectCard: v.subject_card, now: file.now });
+      expect(r.ok ? { ok: true, label: r.label, gateway: r.gateway, subject: r.subject } : { ok: false, error: r.code }).toEqual(v.expect);
+    });
+  }
+  for (const c of file.chains) {
+    it(`${c.id}: ${c.description}`, async () => {
+      const gw = (await verify(c.gateway_card, { resolveKey: domainResolver, now: file.now, expectTyp: 'avow-card+jwt' })).payload;
+      const r = await verifyReceiptChain(c.receipts, { resolveKey: cardKeyResolver(gw, domainResolver), now: file.now });
+      expect({ ok: r.ok, head: r.head }).toEqual(c.expect);
     });
   }
 });

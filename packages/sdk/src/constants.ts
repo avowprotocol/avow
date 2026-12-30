@@ -89,3 +89,12 @@ export const DEFAULT_INTENT_TTL_SECONDS = 3600;
 export const MAX_DISPLAY_LENGTH = 280;
 /** The scope a grant needs before it can have a delegated child grant (§6.2). */
 export const DELEGATE_SCOPE = 'agent.delegate';
+
+/** Channels an Avow Gateway can cover (AP-0002 §1, draft). */
+export const GATEWAY_CHANNELS = ['voice', 'whatsapp', 'sms', 'email', 'http', 'mcp'] as const;
+/** How a gateway sees traffic (AP-0002 §1, draft). */
+export const GATEWAY_MODES = ['hook', 'sip', 'proxy'] as const;
+/** The only actions a `sip`-mode gateway can witness: it sees call start and end, not tool actions (AP-0002 §3). */
+export const SIP_GATEWAY_ACTIONS = ['call.start', 'call.end'] as const;
+/** Most gateways one card may list in `gateways`. */
+export const MAX_CARD_GATEWAYS = 16;

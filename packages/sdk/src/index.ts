@@ -39,6 +39,19 @@ export {
 } from './resolvers.js';
 export { checkAction, statusFor, type CheckActionInput, type CheckActionResult } from './check.js';
 export {
+  trustLabel,
+  statusLabel,
+  STATUS_TEXT,
+  createWitnessedReceipt,
+  verifyWitnessedReceipt,
+  type TrustLabel,
+  type StatusLabel,
+  type StatusInput,
+  type WitnessedReceiptInput,
+  type WitnessedReceiptOptions,
+  type WitnessedReceiptResult,
+} from './gateway.js';
+export {
   HEADER,
   avowHeaders,
   readAvowHeaders,

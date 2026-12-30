@@ -8,6 +8,9 @@ from .constants import (
     BASES,
     CARD_KINDS,
     COUNTERPARTY_TYPES,
+    GATEWAY_CHANNELS,
+    GATEWAY_MODES,
+    MAX_CARD_GATEWAYS,
     MAX_DISPLAY_LENGTH,
     OUTCOMES,
     PURPOSES,
@@ -263,6 +266,51 @@ def _validate_card(p: Obj) -> None:
         _validate_jwk_set(p["keys"], f"{path}.keys")
     if "tools" in p:
         _validate_tools(p["tools"], f"{path}.tools")
+    _validate_gateway_fields(p, sub, path)
+
+
+def _is_machine_id(v: Any) -> bool:
+    parsed = parse_avow_id(v) if isinstance(v, str) else None
+    return bool(parsed) and parsed["kind"] == "machine"
+
+
+def _validate_gateway_fields(p: Obj, sub: str, path: str) -> None:
+    """AP-0002 (draft) card fields: ``gateway``, ``custody`` and ``gateways``. All optional."""
+    if "gateway" in p:
+        g = p["gateway"]
+        if not _is_object(g):
+            _fail(f"{path}.gateway", 'must be {"channels": [...], "mode": "hook" | "sip" | "proxy"}')
+        if p.get("kind") != "machine":
+            _fail(f"{path}.gateway", 'is only allowed on a card of kind "machine": a gateway is a machine')
+        channels = _string_array(
+            g.get("channels"), f"{path}.gateway.channels", lambda c: c in GATEWAY_CHANNELS,
+            "expected one of: " + ", ".join(GATEWAY_CHANNELS),
+        )
+        if len(channels) == 0:
+            _fail(f"{path}.gateway.channels", "must list at least one channel")
+        if len(set(channels)) != len(channels):
+            _fail(f"{path}.gateway.channels", "must not repeat a channel")
+        if not (isinstance(g.get("mode"), str) and g["mode"] in GATEWAY_MODES):
+            _fail(f"{path}.gateway.mode", "must be one of: " + ", ".join(GATEWAY_MODES))
+    if "custody" in p:
+        c = p["custody"]
+        if not _is_object(c):
+            _fail(f"{path}.custody", 'must be {"gateway": "<gateway Avow ID>"}')
+        if not _is_machine_id(c.get("gateway")):
+            _fail(
+                f"{path}.custody.gateway",
+                'must be the Avow ID of a gateway, kind "machine" (e.g. "avow:example.com:machine:voice-gateway")',
+            )
+        if c["gateway"] == sub:
+            _fail(f"{path}.custody.gateway", "must not be the card itself")
+    if "gateways" in p:
+        lst = _string_array(p["gateways"], f"{path}.gateways", _is_machine_id, 'each must be the Avow ID of a gateway, kind "machine"')
+        if len(lst) == 0 or len(lst) > MAX_CARD_GATEWAYS:
+            _fail(f"{path}.gateways", f"must list 1 to {MAX_CARD_GATEWAYS} gateways")
+        if len(set(lst)) != len(lst):
+            _fail(f"{path}.gateways", "must not repeat a gateway")
+        if sub in lst:
+            _fail(f"{path}.gateways", "must not list the card itself")
 
 
 def _validate_tools(v: Any, path: str) -> None:
@@ -356,6 +404,12 @@ def _validate_receipt(p: Obj) -> None:
                 )
     if "detail" in p and not _is_object(p["detail"]):
         _fail(f"{path}.detail", "must be an object")
+    if "subject" in p:
+        subject = _require_avow_id(p, "subject", path)
+        if parse_avow_id(subject)["kind"] not in ("agent", "machine"):
+            _fail(f"{path}.subject", "must be the Avow ID of an agent or machine")
+        if subject == p.get("iss"):
+            _fail(f"{path}.subject", "must differ from iss: a receipt about the signer itself has no subject")
 
 
 _VALIDATORS: Dict[str, Callable[[Obj], None]] = {

@@ -78,3 +78,12 @@ DEFAULT_INTENT_TTL_SECONDS = 3600
 MAX_DISPLAY_LENGTH = 280
 #: The scope a grant needs before it can have a delegated child grant (§6.2).
 DELEGATE_SCOPE = "agent.delegate"
+
+#: Channels an Avow Gateway can cover (AP-0002 §1, draft).
+GATEWAY_CHANNELS = ("voice", "whatsapp", "sms", "email", "http", "mcp")
+#: How a gateway sees traffic (AP-0002 §1, draft).
+GATEWAY_MODES = ("hook", "sip", "proxy")
+#: The only actions a ``sip``-mode gateway can witness: call start and end, not tool actions (AP-0002 §3).
+SIP_GATEWAY_ACTIONS = ("call.start", "call.end")
+#: Most gateways one card may list in ``gateways``.
+MAX_CARD_GATEWAYS = 16
