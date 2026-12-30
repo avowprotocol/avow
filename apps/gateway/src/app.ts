@@ -7,10 +7,11 @@ import {
 import type { LoadedAgent } from './agents.js';
 import { createWitnessedReceipt } from './avow.js';
 import { checkAction, checkCall, REASON_TEXT, type Decision } from './policy.js';
+import { optoutTarget, personHashOf, registerMessages } from './messages.js';
 import { registerProxy } from './proxy.js';
 import type { RegistryClient } from './registry-client.js';
 import type { CallRecord, ReceiptRow, Store } from './store.js';
-import { E164, cleanText, sayLines } from './text.js';
+import { E164, cleanText, isStopKeyword, sayLines } from './text.js';
 
 export const GATEWAY_VERSION = 'avow-gateway/0.1';
 
@@ -30,7 +31,8 @@ export interface GatewayOptions {
   /** Minutes between log-head publications (0: only on demand and at close). */
   logHeadMinutes?: number;
   now?: () => number;
-  logger?: boolean;
+  /** true/false, or Fastify logger options (e.g. a stream, for tests). */
+  logger?: boolean | { level?: string; stream?: { write(line: string): void } };
   /** Environment for proxy-mode inject_headers (default process.env). */
   env?: Record<string, string | undefined>;
   /** fetch used to reach upstream APIs and MCP servers (tests). */
@@ -55,15 +57,17 @@ const bodyOf = (req: FastifyRequest): Body => (req.body && typeof req.body === '
 export interface Gateway extends FastifyInstance {
   /** Publishes the newest receipt of the gateway log to the registry, if it changed. */
   publishLogHead(): Promise<{ seq: number; hash: string } | null>;
+  /** Writes a failed receipt for allowed messages whose intent expired with no result; returns how many. */
+  sweepMessages(): Promise<number>;
 }
 
 export function buildGateway(o: GatewayOptions): Gateway {
-  const app = Fastify({ logger: o.logger ?? false, bodyLimit: 32 * 1024 }) as unknown as Gateway;
+  const app = Fastify({ logger: (o.logger ?? false) as boolean, bodyLimit: 32 * 1024 }) as unknown as Gateway;
   const now = o.now ?? (() => Math.floor(Date.now() / 1000));
   const agents = new Map(o.agents.map((a) => [a.id, a]));
   const tokenHashes = o.platformTokens.map((h) => Buffer.from(h, 'hex'));
   const limiters = new Map(o.agents.map((a) => [a.id, rateLimiter(a.config.rate_limit_per_minute, 60)]));
-  const personHash = (to: string) => `sha256:${createHash('sha256').update(`${o.salt}|tel:${to}`).digest('base64url')}`;
+  const personHash = (to: string) => personHashOf(o.salt, { type: 'tel', value: to });
   const log = o.gatewayId;
   const status = { lastHead: null as { seq: number; hash: string; at: number } | null, lastHeadError: null as string | null, registryOk: null as boolean | null };
 
@@ -115,6 +119,13 @@ export function buildGateway(o: GatewayOptions): Gateway {
     return out;
   };
   const denyBody = (d: Extract<Decision, { result: 'deny' }> | { reason: string; display: string }, extra: Body = {}) => ({ result: 'deny', reason: d.reason, display: d.display, ...extra });
+
+  // ---- Messaging and email (docs/gateway/messaging-design.md) ---------------------------------------------------------
+  const messages = registerMessages(app, {
+    agents, agentFor, store: o.store, registry: o.registry, isRevoked: o.isRevoked, now, salt: o.salt, writeReceipt,
+    registryStatus: (ok) => { status.registryOk = ok; },
+  });
+  app.decorate('sweepMessages', messages.sweep);
 
   // ---- Health ------------------------------------------------------------------------------------------------------
   app.get('/health', async () => {
@@ -345,16 +356,26 @@ export function buildGateway(o: GatewayOptions): Gateway {
   app.post('/v1/agents/:id/stop', setStop(true));
   app.post('/v1/agents/:id/resume', setStop(false));
 
+  // Opt-outs (design §6.6, messaging design §4): a number or an email address; with `text`, only when it is a stop word.
   app.post('/v1/optouts', async (req, reply) => {
     const b = bodyOf(req);
-    const to = typeof b.to === 'string' ? b.to.trim() : '';
-    if (!E164.test(to)) return reply.code(400).send({ error: 'bad_request', detail: 'to must be an E.164 number' });
+    const target = optoutTarget(b.to);
+    if (!target) return reply.code(400).send({ error: 'bad_request', detail: 'to must be an E.164 number or an email address' });
     const scope = b.agent === undefined || b.agent === '*' ? '*' : b.agent;
     if (scope !== '*' && !agents.has(scope as string)) return reply.code(404).send({ error: 'unknown_agent' });
-    const person = personHash(to);
+    const channel = cleanText(b.channel, 20);
+    if (b.text !== undefined) {
+      const extra = scope === '*' ? {} : agents.get(scope as string)!.config.messages?.stop_words ?? {};
+      if (!isStopKeyword(b.text, cleanText(b.language, 10), extra)) return { ok: true, optout: false };
+    }
+    const person = personHashOf(o.salt, target);
     await o.store.addOptout(person, scope as string, now());
-    const r = await writeReceipt({ ...(scope === '*' ? {} : { subject: scope as string }), action: 'optout.record', outcome: 'done', detail: { counterparty: { type: 'tel', hash: person }, scope, source: cleanText(b.source, 40) ?? 'platform' }, display: 'A person asked not to be contacted again.' });
-    return { ok: true, receipt_seq: r.seq };
+    const r = await writeReceipt({
+      ...(scope === '*' ? {} : { subject: scope as string }), action: 'optout.record', outcome: 'done',
+      detail: { counterparty: { type: target.type, hash: person }, scope, source: cleanText(b.source, 40) ?? 'platform', ...(channel ? { channel } : {}), ...(b.text !== undefined ? { trigger: 'stop_keyword' } : {}) },
+      display: 'A person asked not to be contacted again.',
+    });
+    return { ok: true, optout: true, receipt_seq: r.seq };
   });
 
   app.get<{ Querystring: { log?: string; from_seq?: string; limit?: string } }>('/v1/receipts', async (req, reply) => {
@@ -385,11 +406,15 @@ export function buildGateway(o: GatewayOptions): Gateway {
   });
   let timer: NodeJS.Timeout | null = null;
   if ((o.logHeadMinutes ?? 0) > 0) {
-    timer = setInterval(() => { app.publishLogHead().catch((e) => app.log.warn({ err: (e as Error).message }, 'log head not published')); }, o.logHeadMinutes! * 60_000);
+    timer = setInterval(() => {
+      messages.sweep().catch((e) => app.log.warn({ err: (e as Error).message }, 'message sweep failed'))
+        .finally(() => app.publishLogHead().catch((e) => app.log.warn({ err: (e as Error).message }, 'log head not published')));
+    }, o.logHeadMinutes! * 60_000);
     timer.unref();
   }
   app.addHook('onClose', async () => {
     if (timer) clearInterval(timer);
+    await messages.sweep().catch(() => undefined);
     await app.publishLogHead().catch(() => undefined);
   });
 

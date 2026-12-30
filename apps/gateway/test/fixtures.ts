@@ -31,7 +31,7 @@ export interface World {
   load(over?: Partial<AgentConfig>): Promise<LoadedAgent>;
 }
 
-export async function world(opts: { limits?: GrantLimits; scopes?: string[]; maxScopes?: string[]; confirm?: string[]; custody?: string | null; purposes?: string[]; grantExp?: number; now?: number } = {}): Promise<World> {
+export async function world(opts: { limits?: GrantLimits; scopes?: string[]; maxScopes?: string[]; confirm?: string[]; custody?: string | null; purposes?: string[]; grantExp?: number; now?: number; channels?: { type: string; numbers?: string[] }[] } = {}): Promise<World> {
   const o = await generateKeyPair(), a = await generateKeyPair(), g = await generateKeyPair();
   const operator = { ...o, iss: OPERATOR_ID };
   const agentKey = { ...a, iss: AGENT_ID };
@@ -41,7 +41,7 @@ export async function world(opts: { limits?: GrantLimits; scopes?: string[]; max
   const custody = opts.custody === undefined ? GATEWAY_ID : opts.custody;
   const cardJws = await createCard({
     sub: AGENT_ID, kind: 'agent', name: 'Priya', operator: { id: OPERATOR_ID, name: 'Green Leaf Clinic' }, ai: true,
-    channels: [{ type: 'voice', numbers: ['+918031904402'] }], purposes: opts.purposes ?? ['appointment', 'support'],
+    channels: opts.channels ?? [{ type: 'voice', numbers: ['+918031904402'] }], purposes: opts.purposes ?? ['appointment', 'support'],
     max_scopes: opts.maxScopes ?? ['call.place', 'message.send', 'booking.create', 'call.transfer', 'optout.record', 'payment.initiate'],
     keys: { keys: [a.publicJwk] },
     ...(custody ? { custody: { gateway: custody } } : {}),

@@ -32,7 +32,7 @@ export const REASON_TEXT: Record<Reason, string> = {
   limit_exceeded: 'The agent has reached its contact limit.',
   amount_exceeded: 'The amount is above the agent\'s limit.',
   no_route: 'This request is not one the gateway is set up to allow for this agent.',
-  approval_required: 'This needs a person\'s approval, which is not available on calls yet.',
+  approval_required: 'This needs a person\'s approval, which is not available on calls or messages yet.',
 };
 
 const deny = (reason: Reason): Decision => ({ result: 'deny', reason, display: REASON_TEXT[reason] });
@@ -164,5 +164,55 @@ export async function checkRequest(agent: LoadedAgent, r: RequestCheck, st: Poli
     return deny('channel_not_allowed');
   }
   if (l.counterparties && !l.counterparties.some((c) => c.type === r.to.type && c.value === r.to.value)) return deny('counterparty_not_allowed');
+  return { result: 'allow' };
+}
+
+export interface MessageCheck {
+  /** sms, whatsapp, rcs or email. */
+  channel: string;
+  /** The receiver as the intent names it: tel / whatsapp (E.164) or email. */
+  to: CounterpartyRef;
+  purpose: string;
+  personHash: string;
+  /** messages.channels of the agent's gateway config (empty: messages are off for this agent). */
+  enabledChannels: readonly string[];
+}
+
+/**
+ * Messaging (docs/gateway/messaging-design.md §3): the call checks with the message channel and scope
+ * message.send:<channel>, plus what a receiver checks on the intent (card channels). Counters and opt-outs are the
+ * ones calls use, so a call and a message to one person count together.
+ */
+export async function checkMessage(agent: LoadedAgent, m: MessageCheck, st: CallState): Promise<Decision> {
+  const first = await common(agent, st);
+  if (first) return first;
+  const l = agent.effective.limits ?? {};
+  if (!m.enabledChannels.includes(m.channel)) return deny('channel_not_allowed');
+  const action = `message.send:${m.channel}`;
+  if (!scopeAllowed(agent.effective.scopes, action)) return deny('scope_denied');
+  if (!agent.card.purposes.includes(m.purpose)) return deny('purpose_not_in_card');
+  if (l.purposes && !l.purposes.includes(m.purpose)) return deny('purpose_not_allowed');
+  if (agent.card.channels && !agent.card.channels.some((c) => c.type === m.channel)) return deny('channel_not_allowed');
+  if (l.channels && !l.channels.includes(m.channel)) return deny('channel_not_allowed');
+  if (l.countries && m.to.type !== 'email') {
+    const cs = countriesOf(m.to);
+    if (!cs || !cs.some((x) => l.countries!.includes(x))) return deny('country_not_allowed');
+  }
+  if (l.counterparties) {
+    const ok = m.to.type === 'email'
+      ? await (async () => { const h = await hashRef(m.to.value!); return l.counterparties!.some((r) => r.type === 'email' && (r.value?.toLowerCase() === m.to.value || r.hash === h)); })()
+      : await counterpartyListed(l.counterparties, m.to.value!);
+    if (!ok) return deny('counterparty_not_allowed');
+  }
+  if (await st.isOptedOut(m.personHash, agent.id)) return deny('opted_out');
+  if (typeof l.max_contacts_per_day === 'number') {
+    const since = dayStart(st.now, l.hours?.tz) - 1;
+    if ((await st.countContacts(agent.id, since)) >= l.max_contacts_per_day) return deny('limit_exceeded');
+  }
+  if (l.max_contacts_per_person) {
+    const since = st.now - l.max_contacts_per_person.days * 86400;
+    if (!contactAllowed(await st.personContacts(agent.id, m.personHash, since), l.max_contacts_per_person, st.now)) return deny('limit_exceeded');
+  }
+  if ((agent.effective.confirm ?? []).some((s) => scopeCovers(s, action))) return deny('approval_required');
   return { result: 'allow' };
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import type { ActionRecord, CallRecord, ReceiptRow, Store } from './store.js';
+import type { ActionRecord, CallRecord, MessageRecord, ReceiptRow, Store } from './store.js';
 
 const schema = () => readFileSync(new URL('./schema.sql', import.meta.url).pathname.replace(/\/dist\/schema\.sql$/, '/src/schema.sql'), 'utf8');
 
@@ -9,6 +9,11 @@ const call = (r: any): CallRecord => ({
   answer: r.answer, createdAt: Number(r.created_at), endedAt: r.ended_at == null ? null : Number(r.ended_at),
 });
 const action = (r: any): ActionRecord => ({ id: r.id, callId: r.call_id, agent: r.agent, action: r.action, status: r.status, createdAt: Number(r.created_at) });
+const message = (r: any): MessageRecord => ({
+  id: r.id, agent: r.agent, messageRef: r.message_ref, channel: r.channel, status: r.status, intentHash: r.intent_hash, code: r.code,
+  personHash: r.person_hash, bodyHash: r.body_hash, answer: r.answer, sign: r.sign ?? null, createdAt: Number(r.created_at),
+  closedAt: r.closed_at == null ? null : Number(r.closed_at),
+});
 const receipt = (r: any): ReceiptRow => ({ log: r.log, seq: Number(r.seq), hash: r.hash, jws: r.jws, at: Number(r.at) });
 
 export async function pgStore(url: string): Promise<Store> {
@@ -36,6 +41,22 @@ export async function pgStore(url: string): Promise<Store> {
     async getAction(id) { const r = await q('SELECT * FROM gw_actions WHERE id = $1', [id]); return r.rows[0] ? action(r.rows[0]) : null; },
     async updateAction(id, status) { await q('UPDATE gw_actions SET status = $2 WHERE id = $1', [id, status]); },
     async openActions(callId) { return (await q(`SELECT * FROM gw_actions WHERE call_id = $1 AND status = 'allowed' ORDER BY created_at`, [callId])).rows.map(action); },
+    async getMessage(id) { const r = await q('SELECT * FROM gw_messages WHERE id = $1', [id]); return r.rows[0] ? message(r.rows[0]) : null; },
+    async getMessageByRef(agent, ref) { const r = await q('SELECT * FROM gw_messages WHERE agent = $1 AND message_ref = $2', [agent, ref]); return r.rows[0] ? message(r.rows[0]) : null; },
+    async putMessage(m) {
+      const r = await q(
+        `INSERT INTO gw_messages (id, agent, message_ref, channel, status, intent_hash, code, person_hash, body_hash, answer, sign, created_at, closed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (agent, message_ref) DO NOTHING`,
+        [m.id, m.agent, m.messageRef, m.channel, m.status, m.intentHash, m.code, m.personHash, m.bodyHash, JSON.stringify(m.answer), m.sign ? JSON.stringify(m.sign) : null, m.createdAt, m.closedAt ?? null],
+      );
+      return (r.rowCount ?? 0) > 0;
+    },
+    async updateMessage(id, patch) {
+      await q('UPDATE gw_messages SET status = COALESCE($2, status), body_hash = COALESCE($3, body_hash), closed_at = COALESCE($4, closed_at) WHERE id = $1', [id, patch.status ?? null, patch.bodyHash ?? null, patch.closedAt ?? null]);
+    },
+    async staleMessages(before) {
+      return (await q(`SELECT * FROM gw_messages WHERE status = 'allowed' AND COALESCE((sign->>'exp')::bigint, created_at) < $1 ORDER BY created_at LIMIT 500`, [before])).rows.map(message);
+    },
     async addContact(agent, person, at) { await q('INSERT INTO gw_contacts (agent, person_hash, at) VALUES ($1,$2,$3)', [agent, person, at]); },
     async countContacts(agent, since) { return (await q('SELECT count(*)::int AS n FROM gw_contacts WHERE agent = $1 AND at > $2', [agent, since])).rows[0].n; },
     async personContacts(agent, person, since) {
@@ -74,6 +95,7 @@ export async function pgStore(url: string): Promise<Store> {
     async purge(callsBefore, receiptsBefore) {
       await q('DELETE FROM gw_calls WHERE created_at < $1', [callsBefore]);
       await q('DELETE FROM gw_actions WHERE created_at < $1', [callsBefore]);
+      await q('DELETE FROM gw_messages WHERE created_at < $1', [callsBefore]);
       await q('DELETE FROM gw_contacts WHERE at < $1', [callsBefore]);
       // The newest receipt of each log is kept, so the chain can always continue.
       await q('DELETE FROM gw_receipts r WHERE at < $1 AND seq < (SELECT max(seq) FROM gw_receipts x WHERE x.log = r.log)', [receiptsBefore]);

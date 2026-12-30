@@ -66,7 +66,7 @@ All `/v1/*` requests need `Authorization: Bearer <platform token>`. The gateway 
 | `POST /v1/actions/:action/result` | After the tool. Body: `outcome` (`done` or `failed`), optional `evidence` (hashes only) | `{ok}` |
 | `POST /v1/calls/:call/end` | Call over. Body: `end_reason`, `duration_ms`, `evidence` such as `[{type: "transcript", hash}]` | `{ok}`. Allowed actions with no reported result get a `failed` receipt. |
 | `POST /v1/agents/:id/stop`, `/resume` | Stop button | `{ok, stopped}`. Every new call and action is denied at once. |
-| `POST /v1/optouts` | A person asked not to be called. Body: `to`, `agent` (or `*` for all agents) | `{ok}` |
+| `POST /v1/optouts` | A person asked not to be contacted. Body: `to` (number or email), `agent` (or `*` for all agents); optional `text` (an inbound reply: recorded only if it is a stop word such as STOP), `language`, `channel`, `source` | `{ok, optout}` |
 | `GET /v1/receipts?from_seq=&limit=` | Export for audits and Avow Monitor | `{log, receipts: [jws…], next_seq}` |
 | `GET /health` | Liveness (no token needed) | key loaded, agents, receipts, last log head |
 
@@ -81,6 +81,16 @@ All `/v1/*` requests need `Authorization: Bearer <platform token>`. The gateway 
 
 - **Registry down:** the call is allowed with `code: null`, the agent says nothing about a code, and the receipt notes `code: "unavailable"`. With `require_code: true` the call is denied instead.
 - **A receipt cannot be written:** the call or action is denied. There is no action without a record.
+
+## Messages: SMS, WhatsApp, RCS and email
+
+Same token, same checks, same counters and opt-outs as calls (one call and one WhatsApp to a number count as two contacts). Turn it on per agent with a `messages:` section. Design: [docs/gateway/messaging-design.md](../../docs/gateway/messaging-design.md).
+
+| Method and path | When | Answer |
+|---|---|---|
+| `POST /v1/messages` | Before sending. Body: `agent`, `message_ref`, `channel`, `to`, `from`, `purpose`, `purpose_text`, `basis`, `basis_ref`, `on_behalf_of`, `language`, `template`, `body_hash` (or `body`: hashed, then dropped) | `allow` with `message`, `code`, `verify_url`, `verify_line` per language and, for email, `headers` (`Avow-Intent`, `Avow-Grant`, `Avow-Envelope`, `Avow-Verify`); or `deny` |
+| `POST /v1/messages/:id/sign` | Email: once the final text (with the verify line) is known. Body: `to`, `body_hash` or `body` | `{headers: {Avow-Envelope}}` |
+| `POST /v1/messages/:id/result` | After sending. Body: `outcome` (`sent`, `delivered`, `failed`), optional `body_hash` | `{ok}`, and a `message.send:<channel>` receipt |
 
 ## Proxy mode: APIs and MCP tool servers
 
@@ -147,7 +157,7 @@ The end-to-end test runs the real registry in the same process. It covers this f
 - **SIP mode** (design §10), and the inbound `avow_verify_code` tool.
 - **KMS/HSM keys.** Keys are files encrypted with AES-256-GCM under a scrypt-derived key from a passphrase.
 - **Approvals during a call.** `confirm` scopes are denied for now.
-- **Messaging and email adapter.** It will reuse this core. (The API/MCP proxy is built: see Proxy mode.)
+- **Inbound messages** (a person writes first). Only opt-out replies are handled.
 - **Proxy approvals and MCP reads.** `confirm` scopes are refused, not queued; `resources/read` and `prompts/get` pass through unchecked.
 - **Spoken code lines in Tamil and Hindi.** They need review by native speakers.
 - **Several gateway nodes.** With Postgres, receipts are safe across nodes (advisory lock per log), but the per-agent rate limit and in-flight idempotency are per process.

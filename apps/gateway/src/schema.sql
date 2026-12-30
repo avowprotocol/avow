@@ -25,6 +25,26 @@ CREATE TABLE IF NOT EXISTS gw_actions (
 );
 CREATE INDEX IF NOT EXISTS gw_actions_call ON gw_actions (call_id);
 
+-- Messages (docs/gateway/messaging-design.md): no text, no number, no address.
+CREATE TABLE IF NOT EXISTS gw_messages (
+  id          text PRIMARY KEY,
+  agent       text NOT NULL,
+  message_ref text NOT NULL,
+  channel     text NOT NULL,
+  status      text NOT NULL,
+  intent_hash text,
+  code        text,
+  person_hash text NOT NULL,
+  body_hash   text,
+  answer      jsonb NOT NULL,
+  sign        jsonb,
+  created_at  bigint NOT NULL,
+  closed_at   bigint,
+  UNIQUE (agent, message_ref)
+);
+CREATE INDEX IF NOT EXISTS gw_messages_created ON gw_messages (created_at);
+CREATE INDEX IF NOT EXISTS gw_messages_open ON gw_messages (status) WHERE status = 'allowed';
+
 CREATE TABLE IF NOT EXISTS gw_contacts (
   agent       text NOT NULL,
   person_hash text NOT NULL,

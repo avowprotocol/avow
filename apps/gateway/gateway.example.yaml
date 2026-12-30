@@ -55,6 +55,13 @@ agents:
       en: "To check this call is genuine, visit avowprotocol dot dev and enter {code}."
       # ta: "…"   # Tamil and Hindi lines need review by native speakers before use
       # hi: "…"
+    # Messaging and email (docs/gateway/messaging-design.md). Without this section the agent sends no messages.
+    # The card must list these channels and the grant must allow message.send:<channel>.
+    # messages:
+    #   channels: [sms, whatsapp]
+    #   verify_line:
+    #     en: "Check this message is genuine: {url}"
+    #   email: { from_domains: [greenleaf.example], sign_headers: true }
 
   # Proxy mode (docs/gateway/proxy-design.md): an agent that calls APIs and MCP tool servers through the gateway.
   # It uses /proxy/<slug>/<upstream>/… and /mcp/<slug>/<server> with its own bearer token instead of the real URLs.

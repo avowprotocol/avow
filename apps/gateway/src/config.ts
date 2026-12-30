@@ -31,6 +31,21 @@ export interface AgentConfig {
   mcp_servers: McpServerConfig[];
   /** The path segment that names the agent in /proxy/<slug>/… and /mcp/<slug>/… (default: the name part of its ID). */
   slug: string;
+  /** Messaging and email (docs/gateway/messaging-design.md). Absent: the agent sends no messages through the gateway. */
+  messages?: MessagesConfig;
+}
+
+export const MESSAGE_CHANNELS = ['sms', 'whatsapp', 'email', 'rcs'] as const;
+export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
+
+export interface MessagesConfig {
+  /** Channels the gateway lets this agent use (the Grant and Card must allow them too). */
+  channels: MessageChannel[];
+  /** Line to put in each message, per language. `{url}` becomes the verify link, `{code}` the 6 digits. */
+  verify_line: Record<string, string>;
+  email: { from_domains: string[]; sign_headers: boolean };
+  /** Extra opt-out words per language (English words always count). */
+  stop_words: Record<string, string[]>;
 }
 
 export interface RouteConfig {
@@ -89,6 +104,37 @@ export interface GatewayConfig {
   platforms: PlatformConfig[];
   retention_days: { calls: number; receipts: number };
   agents: AgentConfig[];
+}
+
+const VERIFY_LINE_DEFAULT = { en: 'Check this message is genuine: {url}' };
+const DOMAIN_NAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+function messagesConfig(v: unknown, p: string): MessagesConfig | undefined {
+  if (v === undefined || v === null) return undefined;
+  const o = obj(v, p);
+  const channels = list(o.channels, `${p}.channels`).map((c, i) => {
+    if (typeof c !== 'string' || !(MESSAGE_CHANNELS as readonly string[]).includes(c)) fail(`${p}.channels[${i}]`, `must be one of: ${MESSAGE_CHANNELS.join(', ')}`);
+    return c as MessageChannel;
+  });
+  if (!channels.length) fail(`${p}.channels`, 'must list at least one channel');
+  if (new Set(channels).size !== channels.length) fail(`${p}.channels`, 'must not repeat a channel');
+  const lines = o.verify_line === undefined ? VERIFY_LINE_DEFAULT : obj(o.verify_line, `${p}.verify_line`);
+  for (const [lang, t] of Object.entries(lines)) {
+    if (typeof t !== 'string' || !(t.includes('{url}') || t.includes('{code}'))) fail(`${p}.verify_line.${lang}`, 'must be text containing {url} or {code}');
+    if ((t as string).length > 300) fail(`${p}.verify_line.${lang}`, 'is too long (300 characters at most)');
+  }
+  const e = obj(o.email ?? {}, `${p}.email`);
+  const fromDomains = list(e.from_domains, `${p}.email.from_domains`).map((d, i) => {
+    const s = str(d, `${p}.email.from_domains[${i}]`).toLowerCase();
+    if (!DOMAIN_NAME.test(s)) fail(`${p}.email.from_domains[${i}]`, 'must be a domain name such as clinic.example');
+    return s;
+  });
+  if (channels.includes('email') && !fromDomains.length) fail(`${p}.email.from_domains`, 'must list the sender domains when the email channel is on');
+  const stop: Record<string, string[]> = {};
+  for (const [lang, words] of Object.entries(obj(o.stop_words ?? {}, `${p}.stop_words`))) {
+    stop[lang] = list(words, `${p}.stop_words.${lang}`).map((w, i) => str(w, `${p}.stop_words.${lang}[${i}]`).slice(0, 40));
+  }
+  return { channels, verify_line: lines as Record<string, string>, email: { from_domains: fromDomains, sign_headers: bool(e.sign_headers, `${p}.email.sign_headers`, true) }, stop_words: stop };
 }
 
 const SAY_DEFAULT = { en: 'To check this call is genuine, visit avowprotocol dot dev and enter {code}.' };
@@ -167,6 +213,7 @@ export function validateConfig(raw: unknown, baseDir = process.cwd()): GatewayCo
       upstreams: list(o.upstreams, `${p}.upstreams`).map((u, j) => upstream(u, `${p}.upstreams[${j}]`)),
       mcp_servers: list(o.mcp_servers, `${p}.mcp_servers`).map((m, j) => mcpServer(m, `${p}.mcp_servers[${j}]`)),
       slug: slugOf(o.slug, id, `${p}.slug`),
+      ...(o.messages !== undefined && o.messages !== null ? { messages: messagesConfig(o.messages, `${p}.messages`)! } : {}),
     };
   });
   const slugs = new Set<string>();
