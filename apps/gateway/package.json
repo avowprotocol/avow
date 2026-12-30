@@ -1,0 +1,28 @@
+{
+  "name": "@avowprotocol/gateway",
+  "version": "0.1.0",
+  "description": "Avow Gateway: adds Avow identity, permission checks, verify codes and witnessed receipts to agents that do not sign Avow objects themselves (hook mode for AI call platforms).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "main": "dist/main.js",
+  "bin": { "avow-gateway": "dist/cli.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/cli.js run",
+    "test": "tsc -p tsconfig.json --noEmit && vitest run"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@avowprotocol/sdk": "^0.4.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

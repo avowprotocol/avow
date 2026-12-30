@@ -1,0 +1,57 @@
+# Avow Gateway config (hook mode). Copy to gateway.yaml and edit.
+# Secrets are NOT in this file: the key passphrase, the hashing salt and the database URL come from the
+# environment variables named under `env`.
+
+gateway:
+  # The gateway is an Avow machine. Publish its public key (avow-gateway keygen) in
+  # https://<domain>/.well-known/avow/jwks.json so the registry accepts its log heads.
+  id: avow:connect.sharyx.ai:machine:voice-gateway-che1
+  name: SharyX voice gateway
+  key_file: ./keys/gateway.key.json
+
+listen:
+  host: 127.0.0.1          # private network only (design §6)
+  port: 8790
+
+registry:
+  url: https://avowprotocol.dev
+  timeout_ms: 1000         # registry answer budget per call; on timeout the call goes ahead without a code
+  log_head_minutes: 10     # publish the newest receipt every N minutes and at shutdown
+
+# Optional: fixed operator keys per domain. Without this the keys are fetched from
+# https://<domain>/.well-known/avow/jwks.json.
+# operator_keys:
+#   connect.sharyx.ai:
+#     keys:
+#       - { kty: OKP, crv: Ed25519, x: "…", kid: "…", alg: EdDSA, use: sig }
+
+env:
+  passphrase: AVOW_GATEWAY_KEY_PASSPHRASE   # decrypts the key files
+  salt: AVOW_GATEWAY_SALT                   # at least 32 random characters; hashes phone numbers
+  database_url: DATABASE_URL                # Postgres; without it the gateway keeps everything in memory
+
+# One entry per call platform. token_sha256 = sha256 of the bearer token (avow-gateway token prints both).
+platforms:
+  - name: sharyx
+    token_sha256: "0000000000000000000000000000000000000000000000000000000000000000"   # keep the quotes
+
+retention_days:
+  calls: 90        # calls, actions and contact counters (at least the longest per-person window is kept)
+  receipts: 365    # the newest receipt is always kept so the chain can continue
+
+agents:
+  - id: avow:connect.sharyx.ai:agent:greenleaf-priya
+    # Signed by the operator's domain key. Must contain "custody": {"gateway": "<gateway.id>"} (AP-0002)
+    # and list the agent key below in "keys".
+    card: ./cards/greenleaf-priya.jwt
+    grant:
+      - ./grants/greenleaf-priya.jwt   # leaf first if there is a delegation chain
+    key_file: ./keys/greenleaf-priya.key.json
+    intent_ttl_seconds: 7200   # verify code stays valid 2 hours after dialling
+    require_code: false        # true: no call when no verify code can be issued
+    rate_limit_per_minute: 120
+    default_purpose: appointment
+    say:
+      en: "To check this call is genuine, visit avowprotocol dot dev and enter {code}."
+      # ta: "…"   # Tamil and Hindi lines need review by native speakers before use
+      # hi: "…"
