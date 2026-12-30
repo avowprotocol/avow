@@ -16,6 +16,8 @@ const toc = [
   ["python", "Python SDK"],
   ["guard", "Guard for browser and app agents"],
   ["connectors", "LangChain, OpenAI Agents and browser-use"],
+  ["gateway", "Avow Gateway (no code changes)"],
+  ["status", "Status lookup for any number or domain"],
   ["monitor", "Avow Monitor"],
   ["conformance", "Conformance"],
 ];
@@ -27,7 +29,7 @@ export default function developers() {
     <p class="eyebrow">Developers</p>
     <h1>Sign, send, verify, record</h1>
     <p class="lead">The TypeScript SDK <code>@avowprotocol/sdk</code>, the <code>avow</code> CLI and the <a href="#python">Python SDK <code>avowprotocol</code></a> cover the whole of Avow Core: the five objects, delegated grants, replay protection, duplicate detection and receipt chains. The Python package also has a <a href="#guard">guard</a> for agents that use browsers and apps.</p>
-    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code> 0.3.0, <code>@avowprotocol/mcp</code> 0.2.1, <code>@avowprotocol/cli</code> 0.3.1) and PyPI (<code>avowprotocol</code>, version 0.6.0), but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
+    <p class="notice"><strong>Pre-release.</strong> The SDK tracks the ${config.specVersion} draft: it writes <code>avow/0.2</code> objects and accepts <code>avow/0.1</code> and <code>avow/0.2</code>. The packages are on npm (<code>@avowprotocol/sdk</code> 0.4.0, <code>@avowprotocol/mcp</code> 0.2.1, <code>@avowprotocol/cli</code> 0.3.1) and PyPI (<code>avowprotocol</code>, version 0.7.0), but argument and return shapes may still change before 1.0. Check the README in the <a href="${config.repo}" rel="noopener">repository</a> for the current state.</p>
   </div>
 </header>
 
@@ -470,6 +472,25 @@ browser = guard_browser(guard, Browser("chromium", allowed_domains=allowed_domai
 Agent("Download last month's invoices from the CRM", llm=llm, browser=browser).run_sync()`, "python", "agent.py")}
     <p>Page actions map to <code>browser.navigate:&lt;host&gt;</code>, <code>browser.click:&lt;host&gt;</code>, <code>browser.type:&lt;host&gt;</code>, <code>browser.submit:&lt;host&gt;</code> and <code>browser.upload:&lt;host&gt;</code>. Pages the agent reaches by a link, redirect or script on a host the grant does not allow are recorded, alerted and reset to a blank page. browser-use runs model-written Python and is not a sandbox; the <a href="${config.repo}/blob/main/packages/python/src/avow/integrations/browser_use.py">module documentation</a> lists the limits. Walkthrough: <a href="/blog/guard-langchain-and-browser-use-agents/">Put your LangChain and browser-use agents behind rules you set once</a>.</p>
 
+    <h2 id="gateway">Avow Gateway: Avow without changing the agent</h2>
+    <p>Many agents will never add an SDK. The <a href="${config.repo}/tree/main/apps/gateway" rel="noopener">Avow Gateway</a> (open source, one Docker image, one settings file) adds Avow for them. It holds the agent's key, checks every call or action against the agent's Grant, enforces limits and Stop, and writes <em>witnessed</em> receipts: signed by the gateway, about the agent (<a href="${config.repo}/blob/main/spec/proposals/AP-0002-witnessed-receipts.md" rel="noopener">AP-0002</a>). Verifiers show such agents as <strong>Wrapped by &lt;gateway operator&gt;</strong>, never as plain Verified.</p>
+    <ul>
+      <li><strong>Hook mode</strong> for call platforms: ask before dialling, get a 6-digit verify code and the line to say, check each tool, end the call with transcript hashes.</li>
+      <li><strong>Proxy mode</strong> for APIs and MCP tool servers: change one base URL. Each request is checked, signed with an Envelope the API can verify, and receipted; blocked MCP tool calls return <code>Blocked by Avow: &lt;code&gt;: &lt;reason&gt;</code>.</li>
+    </ul>
+    ${codeBlock(`npm run build -w @avowprotocol/sdk -w @avowprotocol/gateway
+export AVOW_GATEWAY_KEY_PASSPHRASE='a long passphrase'
+node apps/gateway/dist/cli.js keygen keys/agent.key   # prints the public key for your jwks.json
+node apps/gateway/dist/cli.js run gateway.yaml        # start from apps/gateway/gateway.example.yaml`, "sh", "Terminal")}
+    <p>Design: <a href="${config.repo}/blob/main/docs/gateway/voice-gateway-design.md" rel="noopener">voice (hook mode)</a>, <a href="${config.repo}/blob/main/docs/gateway/proxy-design.md" rel="noopener">API and MCP proxy</a>. In code, <code>createWitnessedReceipt</code>, <code>verifyWitnessedReceipt</code>, <code>trustLabel</code> and <code>statusLabel</code> are in the SDK from 0.4.0 (Python 0.7.0: <code>create_witnessed_receipt</code>, …).</p>
+
+    <h2 id="status">Status lookup for any number, sender, domain or tool server</h2>
+    <p>The registry answers for anything an agent can use to contact someone, even when it knows nothing: <strong>Verified</strong>, <strong>Wrapped</strong>, <strong>Unverified</strong> (no proof, which is not the same as bad) or <strong>Reported</strong>. Open to any website (CORS), no account, and the value you look up is not stored.</p>
+    ${codeBlock(`curl -X POST https://avowprotocol.dev/api/v1/status \\
+  -H "content-type: application/json" -d '{"number": "+919800000000"}'
+# also: {"sender": "VM-CLINIC"}, {"domain": "clinic.example"}, {"url": "https://tools.example/mcp"}, {"id": "avow:…"}`, "sh", "Terminal")}
+    <p>Use POST so the value does not end up in web server logs. People can do the same on the <a href="/verify/">verify page</a>.</p>
+
     <h2 id="monitor">Avow Monitor</h2>
     <p>A self-hosted dashboard for every guarded agent, in the same Python package. Guards send their signed receipts to it; it checks every signature and that no receipt is missing or changed, shows today's activity, blocked actions and alerts per agent, emails alerts, and has a <strong>Stop</strong> button per agent that takes effect within seconds. It runs on your own server: nothing goes to avowprotocol.dev.</p>
     ${codeBlock(`export AVOW_MONITOR_ADMIN_TOKEN=...   # dashboard password, 16+ characters
@@ -516,7 +537,7 @@ MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR
         programmingLanguage: "TypeScript",
         runtimePlatform: "Node.js 20+, Deno, Bun, Cloudflare Workers, browsers",
         license: "https://www.apache.org/licenses/LICENSE-2.0",
-        version: "0.3.0",
+        version: "0.4.0",
         author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
         creator: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
       },
@@ -546,7 +567,7 @@ MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR
         programmingLanguage: "Python",
         runtimePlatform: "Python 3.9+",
         license: "https://www.apache.org/licenses/LICENSE-2.0",
-        version: "0.6.0",
+        version: "0.7.0",
         author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
         creator: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
       },
