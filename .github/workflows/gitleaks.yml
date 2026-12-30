@@ -1,0 +1,47 @@
+name: Secret scan (gitleaks)
+
+# Scans the FULL git history for leaked secrets (API keys, private keys, tokens).
+# The job fails when gitleaks finds anything. Rules: gitleaks defaults plus the
+# allowlist in .gitleaks.toml (conformance test keys are published on purpose).
+# Findings are printed redacted. No secrets are used.
+#
+# The gitleaks binary is downloaded from its GitHub release and checked against a
+# pinned sha256 (the gitleaks GitHub Action needs a paid licence key for organisations).
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitleaks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # sha256 of gitleaks_8.30.1_linux_x64.tar.gz from gitleaks_8.30.1_checksums.txt in that release.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every commit, not only the latest
+          persist-credentials: false
+
+      - name: Download and verify gitleaks
+        run: |
+          set -euo pipefail
+          FILE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$FILE" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$FILE"
+          echo "${GITLEAKS_SHA256}  $FILE" | sha256sum -c -
+          tar -xzf "$FILE" gitleaks
+          ./gitleaks version
+
+      - name: Scan full history
+        run: ./gitleaks git --no-banner --redact --verbose --config .gitleaks.toml .

@@ -160,6 +160,7 @@ class ActionGuard:
         self._clock = clock
         self._approver = approver or deny_all_approver
         self._on_event = on_event
+        self._listeners: List[EventHandler] = []
         self._warn_ratio = limit_warning_ratio
         self._lock = threading.RLock()
         self._stopped: Optional[str] = None
@@ -187,6 +188,11 @@ class ActionGuard:
         self.grant: Dict[str, Any] = dict(result.effective)
         self.limits: Dict[str, Any] = dict(self.grant.get("limits") or {})
         self._grant_ref = avow_hash(self._grants[0])
+
+    @property
+    def card_jws(self) -> str:
+        """The agent's Agent Card as given (a JWS)."""
+        return self._card_jws
 
     def refresh(self) -> None:
         """Re-verify card and grants, for example after a revocation list update."""
@@ -246,6 +252,17 @@ class ActionGuard:
             return Decision(action, "confirm", None, f"{scope} needs a person's approval")
         return Decision(action, "allow")
 
+    def _recheck(self, action: Action) -> Optional[Decision]:
+        """The checks that can change while an action waits for approval (stop, expiry,
+        revocation). Limits are not re-applied: the action was already counted."""
+        if self._stopped is not None:
+            return Decision(action, "deny", "stopped", self._stopped)
+        if self._clock() >= self.grant.get("exp", 0):
+            return Decision(action, "deny", "expired", "the agent's grant expired while waiting for approval")
+        if self._is_revoked is not None and self._is_revoked(self.grant.get("iss", ""), self.grant.get("jti", "")):
+            return Decision(action, "deny", "revoked", "the agent's grant was revoked while waiting for approval")
+        return None
+
     def _day(self, now: float) -> str:
         hours = self.limits.get("hours")
         tz = None
@@ -304,6 +321,13 @@ class ActionGuard:
                 raise ActionBlocked(refused)
             confirmed_by = approval.by
             self._emit("approved", action, None, approval.note or "approved")
+            # Waiting for a person can take minutes: Stop, expiry or revocation in that time still wins.
+            with self._lock:
+                late = self._recheck(action)
+            if late is not None:
+                self._record(action, "denied", late, confirmed_by=confirmed_by)
+                self._emit("blocked", action, late.code, late.reason)
+                raise ActionBlocked(late)
         try:
             result = fn()
         except Exception as exc:  # record and re-raise
@@ -371,8 +395,13 @@ class ActionGuard:
             payload["evidence"] = evidence
         return self.log.append(payload, self._signer, now=int(self._clock()))
 
+    def add_listener(self, handler: EventHandler) -> None:
+        """Also send every event to `handler` (MonitorLink uses this)."""
+        self._listeners.append(handler)
+
     def _emit(self, kind: str, action: Optional[Action], code: Optional[str], reason: str) -> None:
-        if not self._on_event:
+        handlers = ([self._on_event] if self._on_event else []) + list(self._listeners)
+        if not handlers:
             return
         event = {
             "type": kind,
@@ -384,7 +413,8 @@ class ActionGuard:
             "reason": reason,
             "at": int(self._clock()),
         }
-        try:
-            self._on_event(event)
-        except Exception:
-            pass  # an alert channel failing must never let an action through or crash the agent
+        for h in handlers:
+            try:
+                h(event)
+            except Exception:
+                pass  # an alert channel failing must never let an action through or crash the agent

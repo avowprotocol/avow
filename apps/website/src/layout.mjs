@@ -85,6 +85,7 @@ function footer() {
         <li><a href="/how-it-works/">How it works</a></li>
         <li><a href="/spec/">Specification</a></li>
         <li><a href="/use-cases/">Use cases</a></li>
+        <li><a href="/case-studies/sharyx-connect/">Case study: SharyX Connect</a></li>
         <li><a href="/verify/">Verify a call or message</a></li>
       </ul>
     </nav>
@@ -92,6 +93,7 @@ function footer() {
       <h2 class="footer-h">Build</h2>
       <ul>
         <li><a href="/developers/">Developers</a></li>
+        <li><a href="/playground/">Playground</a></li>
         <li><a href="/developers/#conformance">Conformance</a></li>
         <li><a href="/blog/">Blog</a> · <a href="/blog/feed.xml">Feed</a></li>
         <li><a href="${config.github}" rel="noopener">GitHub</a></li>
@@ -128,7 +130,7 @@ export function orgLd() {
     url: `${config.siteUrl}/`,
     logo: `${config.siteUrl}/apple-touch-icon.png`,
     description: config.org.description,
-    sameAs: [config.github, config.repo, "https://www.npmjs.com/org/avowprotocol"],
+    sameAs: [config.github, config.repo, "https://www.npmjs.com/org/avowprotocol", "https://pypi.org/project/avowprotocol/"],
     founder: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
   };
 }
