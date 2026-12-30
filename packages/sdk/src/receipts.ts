@@ -21,7 +21,7 @@ export interface ReceiptChainResult {
 
 /**
  * Verifies a run of consecutive receipts from one log (§8): every signature,
- * one `log`, `seq` increasing by 1 and each `prev` equal to the hash of the
+ * one `log` signed by its owner (iss == log), `seq` increasing by 1 and each `prev` equal to the hash of the
  * receipt before it. The run may start mid-log; a run starting at seq 1 must
  * have no prev.
  */
@@ -59,6 +59,10 @@ export async function verifyReceiptChain(receipts: string[], opts: ReceiptChainO
           reason: `receipt[${i}].prev does not match the hash of receipt[${i - 1}]: the earlier receipt was changed or replaced`,
         };
       }
+    }
+    // Only the log owner may write to its log; otherwise any valid key could extend someone else's chain.
+    if (payload.iss !== payload.log) {
+      return { ok: false, brokenAt: i, code: 'issuer_mismatch', reason: `receipt[${i}] is signed by ${payload.iss}, not by the log owner ${payload.log}` };
     }
     previous = payload;
     previousHash = await hash(jws);
