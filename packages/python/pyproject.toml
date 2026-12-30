@@ -37,6 +37,7 @@ langchain = ["langchain-core>=0.3"]
 openai-agents = ["openai-agents>=0.1; python_version >= '3.10'"]
 browser-use = ["browser-use>=1.0"]
 test = ["pytest>=7"]
+fuzz = ["hypothesis>=6.100"]
 
 [project.scripts]
 avow-monitor = "avow.monitor.__main__:main"
