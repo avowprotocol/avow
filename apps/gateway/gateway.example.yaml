@@ -55,3 +55,27 @@ agents:
       en: "To check this call is genuine, visit avowprotocol dot dev and enter {code}."
       # ta: "…"   # Tamil and Hindi lines need review by native speakers before use
       # hi: "…"
+
+  # Proxy mode (docs/gateway/proxy-design.md): an agent that calls APIs and MCP tool servers through the gateway.
+  # It uses /proxy/<slug>/<upstream>/… and /mcp/<slug>/<server> with its own bearer token instead of the real URLs.
+  - id: avow:connect.sharyx.ai:agent:billing-bot
+    card: ./cards/billing-bot.jwt      # also needs "custody": {"gateway": "<gateway.id>"}
+    grant: ./grants/billing-bot.jwt
+    key_file: ./keys/billing-bot.key.json
+    default_purpose: support
+    proxy_token_sha256: "0000000000000000000000000000000000000000000000000000000000000000"   # avow-gateway token
+    upstreams:
+      - name: payments
+        base_url: https://api.payments.example/v1
+        inject_headers:
+          Authorization: PAYMENTS_API_AUTH   # header ← environment variable; the agent never sees the API key
+        routes:
+          - { method: POST, path: /payments, action: payment.initiate, amount_from: { pointer: /amount, currency: INR } }
+          - { method: GET, path: /payments/:id, action: data.read:payments }
+        # default_action: data.read:payments   # without it, requests no route matches are refused (no_route)
+    mcp_servers:
+      - name: crm
+        url: https://mcp.crm.example/mcp
+        tools:
+          lookup_customer: data.read:crm
+          delete_customer: data.delete:crm   # tools not listed become tool.<name>

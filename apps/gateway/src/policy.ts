@@ -12,7 +12,7 @@ import type { LoadedAgent } from './agents.js';
 export type Reason =
   | 'stopped' | 'revoked' | 'revocation_unavailable' | 'expired' | 'scope_denied' | 'purpose_not_in_card' | 'purpose_not_allowed'
   | 'channel_not_allowed' | 'outside_hours' | 'country_not_allowed' | 'counterparty_not_allowed' | 'opted_out' | 'limit_exceeded'
-  | 'amount_exceeded' | 'approval_required';
+  | 'amount_exceeded' | 'approval_required' | 'no_route';
 
 export type Decision = { result: 'allow' } | { result: 'deny'; reason: Reason; display: string };
 
@@ -31,6 +31,7 @@ export const REASON_TEXT: Record<Reason, string> = {
   opted_out: 'This person asked not to be contacted.',
   limit_exceeded: 'The agent has reached its contact limit.',
   amount_exceeded: 'The amount is above the agent\'s limit.',
+  no_route: 'This request is not one the gateway is set up to allow for this agent.',
   approval_required: 'This needs a person\'s approval, which is not available on calls yet.',
 };
 
@@ -133,5 +134,35 @@ export async function checkAction(agent: LoadedAgent, a: ActionCheck, st: Policy
   }
   // A person must approve these; there is no approver on a live call yet (design §5: pilot denies instead).
   if ((agent.effective.confirm ?? []).some((s) => scopeCovers(s, a.action))) return deny('approval_required');
+  return { result: 'allow' };
+}
+
+export interface RequestCheck extends ActionCheck {
+  /** Purpose of the intent the gateway will sign. */
+  purpose: string;
+  /** Channel the intent names (absent: none). */
+  channel?: string;
+  /** Who receives the request: the upstream's base URL or the MCP server URL. */
+  to: CounterpartyRef;
+}
+
+/**
+ * Proxy mode (docs/gateway/proxy-design.md §3): the action checks, plus what the receiving API will check on the
+ * intent the gateway signs (purpose in card and grant, channel, counterparties), so a request that the API would
+ * refuse is refused here before anything is sent.
+ */
+export async function checkRequest(agent: LoadedAgent, r: RequestCheck, st: PolicyState): Promise<Decision> {
+  const d = await checkAction(agent, r, st);
+  if (d.result === 'deny') return d;
+  const l = agent.effective.limits ?? {};
+  if (!agent.card.purposes.includes(r.purpose)) return deny('purpose_not_in_card');
+  if (l.purposes && !l.purposes.includes(r.purpose)) return deny('purpose_not_allowed');
+  if (r.channel !== undefined) {
+    if (agent.card.channels && !agent.card.channels.some((c) => c.type === r.channel)) return deny('channel_not_allowed');
+    if (l.channels && !l.channels.includes(r.channel)) return deny('channel_not_allowed');
+  } else if (l.channels) {
+    return deny('channel_not_allowed');
+  }
+  if (l.counterparties && !l.counterparties.some((c) => c.type === r.to.type && c.value === r.to.value)) return deny('counterparty_not_allowed');
   return { result: 'allow' };
 }

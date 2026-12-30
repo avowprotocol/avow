@@ -82,6 +82,24 @@ All `/v1/*` requests need `Authorization: Bearer <platform token>`. The gateway 
 - **Registry down:** the call is allowed with `code: null`, the agent says nothing about a code, and the receipt notes `code: "unavailable"`. With `require_code: true` the call is denied instead.
 - **A receipt cannot be written:** the call or action is denied. There is no action without a record.
 
+## Proxy mode: APIs and MCP tool servers
+
+For agents that call APIs and MCP servers (not phone calls). Change the agent's base URL to the gateway; its code
+stays the same. Design: [docs/gateway/proxy-design.md](../../docs/gateway/proxy-design.md).
+
+| Agent calls | Gateway forwards to |
+|---|---|
+| `ANY /proxy/<slug>/<upstream>/<path>` | `<base_url>/<path>` |
+| `POST/GET/DELETE /mcp/<slug>/<server>` | the MCP server's `url` (Streamable HTTP) |
+
+- **Auth:** the agent's own bearer token (`proxy_token_sha256`, made with `avow-gateway token`). Platform tokens do not work here.
+- **Each call:** route → action (scope) → the same policy as hook mode (Stop, revocation, expiry, hours, scope, `max_amount`, purpose, channel, counterparties; `confirm` scopes are refused with `approval_required`). Refused: `403 {"error": "avow_denied", "reason": …}`, not forwarded.
+- **Signed:** allowed calls carry `Avow-Envelope`, `Avow-Intent` and `Avow-Grant` signed with the agent key (spec §9.1). The API checks them with `verifyHttpRequest` from `@avowprotocol/sdk`, with `audience: {type: "url", value: <base_url>}`.
+- **Secrets:** `inject_headers` adds headers such as the API key from environment variables, so the agent never holds them.
+- **MCP:** `tools/call` is checked (tool → action from `tools`, else `tool.<name>`); a refused call gets a JSON-RPC result with `isError: true` and `Blocked by Avow: <code>: <reason>`. `tools/list` answers drop tools the grant does not allow. Other messages pass through. Batches are refused.
+- **Receipts:** one witnessed receipt per call (`done`, `failed` or `denied`) with the route **template**, method, status and body hash; never bodies, real paths or tool arguments. Returned to the agent in `Avow-Receipt`.
+- **Safety:** no redirects followed (same-API redirects are rewritten to the proxy path, others refused); no `..` or encoded slashes; body and response size limits; timeouts.
+
 ## Receipts
 
 Every decision and outcome becomes one receipt in the gateway's log:
@@ -129,6 +147,7 @@ The end-to-end test runs the real registry in the same process. It covers this f
 - **SIP mode** (design §10), and the inbound `avow_verify_code` tool.
 - **KMS/HSM keys.** Keys are files encrypted with AES-256-GCM under a scrypt-derived key from a passphrase.
 - **Approvals during a call.** `confirm` scopes are denied for now.
-- **Messaging, email and API/MCP adapters.** They will reuse this core.
+- **Messaging and email adapter.** It will reuse this core. (The API/MCP proxy is built: see Proxy mode.)
+- **Proxy approvals and MCP reads.** `confirm` scopes are refused, not queued; `resources/read` and `prompts/get` pass through unchecked.
 - **Spoken code lines in Tamil and Hindi.** They need review by native speakers.
 - **Several gateway nodes.** With Postgres, receipts are safe across nodes (advisory lock per log), but the per-agent rate limit and in-flight idempotency are per process.

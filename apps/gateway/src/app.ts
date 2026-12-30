@@ -7,6 +7,7 @@ import {
 import type { LoadedAgent } from './agents.js';
 import { createWitnessedReceipt } from './avow.js';
 import { checkAction, checkCall, REASON_TEXT, type Decision } from './policy.js';
+import { registerProxy } from './proxy.js';
 import type { RegistryClient } from './registry-client.js';
 import type { CallRecord, ReceiptRow, Store } from './store.js';
 import { E164, cleanText, sayLines } from './text.js';
@@ -30,6 +31,10 @@ export interface GatewayOptions {
   logHeadMinutes?: number;
   now?: () => number;
   logger?: boolean;
+  /** Environment for proxy-mode inject_headers (default process.env). */
+  env?: Record<string, string | undefined>;
+  /** fetch used to reach upstream APIs and MCP servers (tests). */
+  fetch?: typeof fetch;
 }
 
 /** Small sliding-window limiter per key (design §12: rate limits per agent). */
@@ -74,6 +79,12 @@ export function buildGateway(o: GatewayOptions): Gateway {
       const p = decode<ReceiptPayload>(jws).payload;
       return { log, seq: p.seq, hash: await hash(jws), jws, at: now() };
     });
+
+  // ---- Proxy mode: /proxy/<agent>/<upstream>/… and /mcp/<agent>/<server> (docs/gateway/proxy-design.md) ------------
+  registerProxy(app, {
+    agents: o.agents, now, writeReceipt, allow: (id) => limiters.get(id)!(id), isRevoked: o.isRevoked,
+    isStopped: (a) => o.store.isStopped(a), env: o.env ?? process.env, ...(o.fetch ? { fetch: o.fetch } : {}),
+  });
 
   // ---- Auth: one bearer token per platform, compared in constant time on its SHA-256 (design §6) --------------------
   app.addHook('onRequest', async (req, reply) => {

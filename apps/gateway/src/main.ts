@@ -34,7 +34,7 @@ export async function startGateway(configPath: string, env: NodeJS.ProcessEnv = 
     gatewayId: config.gateway.id, gatewayName: config.gateway.name, gatewaySigner, agents, store,
     registry: registryClient(config.registry.url, { timeoutMs: config.registry.timeout_ms }),
     salt, platformTokens: config.platforms.map((p) => p.token_sha256), isRevoked,
-    logHeadMinutes: config.registry.log_head_minutes, logger: env.LOG !== 'off',
+    logHeadMinutes: config.registry.log_head_minutes, logger: env.LOG !== 'off', env,
   });
 
   // Retention (design §11): calls and counters for `calls` days (at least the longest per-person window), receipts for `receipts` days.
