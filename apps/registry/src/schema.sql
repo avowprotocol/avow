@@ -84,3 +84,17 @@ CREATE TABLE IF NOT EXISTS avow_portal_sessions (
 );
 CREATE INDEX IF NOT EXISTS avow_portal_sessions_user ON avow_portal_sessions (user_id);
 CREATE INDEX IF NOT EXISTS avow_portal_sessions_expiry ON avow_portal_sessions (expires_at);
+
+CREATE TABLE IF NOT EXISTS avow_portal_keys (
+  kid             text NOT NULL,
+  user_id         text NOT NULL REFERENCES avow_portal_users(id) ON DELETE CASCADE,
+  label           text NOT NULL,
+  public_jwk      jsonb NOT NULL,
+  status          text NOT NULL CHECK (status IN ('active', 'rotated', 'revoked')),
+  replaced_by_kid text,
+  revoked_reason  text,
+  created_at      bigint NOT NULL,
+  updated_at      bigint NOT NULL,
+  PRIMARY KEY (user_id, kid)
+);
+CREATE INDEX IF NOT EXISTS avow_portal_keys_user ON avow_portal_keys (user_id, created_at DESC);

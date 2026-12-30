@@ -33,6 +33,18 @@ export interface ReportRecord { target: string; reason: string; detail: string |
 export interface PortalUser { id: string; email: string; createdAt: number; lastLoginAt: number | null }
 export interface PortalOtpRecord { email: string; codeHash: string; attempts: number; expiresAt: number; createdAt: number }
 export interface PortalSessionRecord { tokenHash: string; userId: string; expiresAt: number; createdAt: number }
+export type PortalKeyStatus = 'active' | 'rotated' | 'revoked';
+export interface PortalKeyRecord {
+  kid: string;
+  userId: string;
+  label: string;
+  publicJwk: Record<string, unknown>;
+  status: PortalKeyStatus;
+  replacedByKid: string | null;
+  revokedReason: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
 
 /** One row of the daily usage aggregates: never anything about a single person. */
 export interface StatRow { day: string; metric: string; key: string; count: number }
@@ -89,6 +101,15 @@ export interface Store {
   getPortalSession(tokenHash: string, now: number): Promise<{ session: PortalSessionRecord; user: PortalUser } | null>;
   deletePortalSession(tokenHash: string): Promise<void>;
   purgePortalExpired(now: number): Promise<void>;
+
+  listPortalKeys(userId: string): Promise<PortalKeyRecord[]>;
+  getPortalKey(userId: string, kid: string): Promise<PortalKeyRecord | null>;
+  createPortalKey(key: PortalKeyRecord): Promise<void>;
+  updatePortalKeyStatus(
+    userId: string,
+    kid: string,
+    patch: { status: PortalKeyStatus; replacedByKid?: string | null; revokedReason?: string | null; updatedAt: number },
+  ): Promise<boolean>;
 }
 
 export function memoryStore(): Store {
@@ -103,6 +124,7 @@ export function memoryStore(): Store {
   const portalUserByEmail = new Map<string, string>(); // email -> id
   const portalOtps = new Map<string, PortalOtpRecord>(); // by email
   const portalSessions = new Map<string, PortalSessionRecord>(); // by tokenHash
+  const portalKeys = new Map<string, PortalKeyRecord>(); // `${userId}|${kid}`
   return {
     async putCard(c) { cards.set(c.id, c); },
     async getCard(id) { return cards.get(id) ?? null; },
@@ -194,6 +216,28 @@ export function memoryStore(): Store {
     async purgePortalExpired(now) {
       for (const [k, v] of portalOtps) if (v.expiresAt <= now) portalOtps.delete(k);
       for (const [k, v] of portalSessions) if (v.expiresAt <= now) portalSessions.delete(k);
+    },
+    async listPortalKeys(userId) {
+      return [...portalKeys.values()]
+        .filter((k) => k.userId === userId)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map((k) => ({ ...k }));
+    },
+    async getPortalKey(userId, kid) {
+      const k = portalKeys.get(`${userId}|${kid}`);
+      return k ? { ...k } : null;
+    },
+    async createPortalKey(key) {
+      portalKeys.set(`${key.userId}|${key.kid}`, { ...key });
+    },
+    async updatePortalKeyStatus(userId, kid, patch) {
+      const k = portalKeys.get(`${userId}|${kid}`);
+      if (!k) return false;
+      k.status = patch.status;
+      if (patch.replacedByKid !== undefined) k.replacedByKid = patch.replacedByKid;
+      if (patch.revokedReason !== undefined) k.revokedReason = patch.revokedReason;
+      k.updatedAt = patch.updatedAt;
+      return true;
     },
   };
 }

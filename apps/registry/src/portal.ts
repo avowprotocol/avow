@@ -1,9 +1,10 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { generateKeyPair } from '@avowprotocol/sdk';
 import { newCode } from './codes.js';
 import { rateLimiter } from './limits.js';
 import { PORTAL_CSP, PORTAL_PAGE } from './portal-page.js';
-import type { Store } from './store.js';
+import type { PortalKeyRecord, PortalUser, Store } from './store.js';
 
 export interface PortalOtpMessage {
   email: string;
@@ -253,5 +254,118 @@ export function registerPortalRoutes(app: FastifyInstance, opts: PortalRouteOpti
     if (token) await store.deletePortalSession(hashToken(token));
     setSessionCookie(reply, '', 0);
     return { ok: true };
+  });
+
+  // ---- Portal Signing Keys (PRJ-059-T-0026) ------------------------------------------------------------------------
+  const requirePortalUser = async (req: FastifyRequest, reply: FastifyReply): Promise<PortalUser | null> => {
+    const token = parseCookie(req.headers.cookie, PORTAL_COOKIE);
+    if (!token) {
+      reply.code(401).send({ error: 'unauthorized' });
+      return null;
+    }
+    const found = await store.getPortalSession(hashToken(token), now());
+    if (!found) {
+      setSessionCookie(reply, '', 0);
+      reply.code(401).send({ error: 'unauthorized' });
+      return null;
+    }
+    return found.user;
+  };
+
+  const publicKeyView = (k: PortalKeyRecord) => ({
+    kid: k.kid,
+    label: k.label,
+    status: k.status,
+    public_jwk: k.publicJwk,
+    replaced_by_kid: k.replacedByKid,
+    revoked_reason: k.revokedReason,
+    created_at: k.createdAt,
+    updated_at: k.updatedAt,
+  });
+
+  app.get('/api/v1/portal/keys', async (req, reply) => {
+    applySecurityHeaders(reply);
+    const user = await requirePortalUser(req, reply);
+    if (!user) return;
+    const keys = await store.listPortalKeys(user.id);
+    return { keys: keys.map(publicKeyView) };
+  });
+
+  app.get('/api/v1/portal/jwks.json', async (req, reply) => {
+    applySecurityHeaders(reply);
+    const user = await requirePortalUser(req, reply);
+    if (!user) return;
+    const keys = await store.listPortalKeys(user.id);
+    return { keys: keys.filter((k) => k.status === 'active').map((k) => k.publicJwk) };
+  });
+
+  app.post('/api/v1/portal/keys', { preHandler: requireCsrf }, async (req, reply) => {
+    applySecurityHeaders(reply);
+    const user = await requirePortalUser(req, reply);
+    if (!user) return;
+    const rawLabel = (req.body as { label?: unknown } | null)?.label;
+    const label = typeof rawLabel === 'string' ? rawLabel.trim().slice(0, 80) : '';
+    if (!label) return reply.code(400).send({ error: 'bad_label', detail: 'Key label is required (1-80 characters).' });
+
+    const existing = await store.listPortalKeys(user.id);
+    if (existing.length >= 50) return reply.code(409).send({ error: 'too_many_keys', detail: 'Maximum 50 keys per account.' });
+
+    const t = now();
+    const pair = await generateKeyPair();
+    const rec: PortalKeyRecord = {
+      kid: pair.kid,
+      userId: user.id,
+      label,
+      publicJwk: pair.publicJwk,
+      status: 'active',
+      replacedByKid: null,
+      revokedReason: null,
+      createdAt: t,
+      updatedAt: t,
+    };
+    await store.createPortalKey(rec);
+    return reply.code(201).send({ key: publicKeyView(rec), private_jwk: pair.privateJwk });
+  });
+
+  app.post<{ Params: { kid: string } }>('/api/v1/portal/keys/:kid/rotate', { preHandler: requireCsrf }, async (req, reply) => {
+    applySecurityHeaders(reply);
+    const user = await requirePortalUser(req, reply);
+    if (!user) return;
+    const cur = await store.getPortalKey(user.id, req.params.kid);
+    if (!cur) return reply.code(404).send({ error: 'not_found', detail: 'Key not found.' });
+    if (cur.status !== 'active') return reply.code(409).send({ error: 'not_active', detail: `Cannot rotate a ${cur.status} key.` });
+
+    const t = now();
+    const pair = await generateKeyPair();
+    const nextRec: PortalKeyRecord = {
+      kid: pair.kid,
+      userId: user.id,
+      label: cur.label,
+      publicJwk: pair.publicJwk,
+      status: 'active',
+      replacedByKid: null,
+      revokedReason: null,
+      createdAt: t,
+      updatedAt: t,
+    };
+    await store.createPortalKey(nextRec);
+    await store.updatePortalKeyStatus(user.id, cur.kid, { status: 'rotated', replacedByKid: nextRec.kid, updatedAt: t });
+    const oldUpdated = (await store.getPortalKey(user.id, cur.kid))!;
+    return { old_key: publicKeyView(oldUpdated), key: publicKeyView(nextRec), private_jwk: pair.privateJwk };
+  });
+
+  app.post<{ Params: { kid: string } }>('/api/v1/portal/keys/:kid/revoke', { preHandler: requireCsrf }, async (req, reply) => {
+    applySecurityHeaders(reply);
+    const user = await requirePortalUser(req, reply);
+    if (!user) return;
+    const cur = await store.getPortalKey(user.id, req.params.kid);
+    if (!cur) return reply.code(404).send({ error: 'not_found', detail: 'Key not found.' });
+    if (cur.status === 'revoked') return reply.code(409).send({ error: 'already_revoked', detail: 'Key is already revoked.' });
+
+    const rawReason = (req.body as { reason?: unknown } | null)?.reason;
+    const reason = typeof rawReason === 'string' && rawReason.trim() ? rawReason.trim().slice(0, 200) : 'revoked by owner';
+    await store.updatePortalKeyStatus(user.id, cur.kid, { status: 'revoked', revokedReason: reason, updatedAt: now() });
+    const updated = (await store.getPortalKey(user.id, cur.kid))!;
+    return { key: publicKeyView(updated) };
   });
 }

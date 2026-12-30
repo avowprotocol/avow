@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { staticResolver } from '@avowprotocol/sdk';
 import { buildRegistry } from '../src/app.js';
+import { portalOtpEmail } from '../src/portal-email.js';
 import { memoryStore } from '../src/store.js';
 
 function createTestRegistry(opts: { now?: () => number; withSender?: boolean; publicUrl?: string } = {}) {
@@ -190,5 +191,90 @@ describe('Developer Portal auth & security (PRJ-059-T-0024 / PRJ-059-T-0027)', (
     const blocked = await app.inject({ method: 'POST', url: '/api/v1/portal/auth/start', headers, payload: { email: 'flood@example.com' } });
     expect(blocked.statusCode).toBe(429);
     expect(blocked.headers['retry-after']).toBe('900');
+  });
+
+  it('creates, rotates, and revokes Ed25519 keys with strict user isolation (PRJ-059-T-0026)', async () => {
+    const { app, sent } = createTestRegistry();
+    const loginAs = async (email: string) => {
+      const { token, csrfCookie } = await getCsrf(app);
+      const baseHeaders = { cookie: csrfCookie, 'x-csrf-token': token };
+      await app.inject({ method: 'POST', url: '/api/v1/portal/auth/start', headers: baseHeaders, payload: { email } });
+      const code = sent[sent.length - 1]!.code;
+      const v = await app.inject({ method: 'POST', url: '/api/v1/portal/auth/verify', headers: baseHeaders, payload: { email, code } });
+      const sessionCookie = cookiePairs(v.headers['set-cookie']).find((c) => c.startsWith('avow_portal='))!;
+      return { cookie: `${csrfCookie}; ${sessionCookie}`, 'x-csrf-token': token };
+    };
+
+    // Unauthenticated access is rejected
+    expect((await app.inject({ url: '/api/v1/portal/keys' })).statusCode).toBe(401);
+
+    const userA = await loginAs('alice@example.com');
+    const userB = await loginAs('bob@example.com');
+
+    // Empty label rejected
+    const badLabel = await app.inject({ method: 'POST', url: '/api/v1/portal/keys', headers: userA, payload: { label: '   ' } });
+    expect(badLabel.statusCode).toBe(400);
+
+    // Create key
+    const created = await app.inject({ method: 'POST', url: '/api/v1/portal/keys', headers: userA, payload: { label: 'Prod Voice' } });
+    expect(created.statusCode).toBe(201);
+    const k1 = created.json().key;
+    expect(k1.status).toBe('active');
+    expect(k1.public_jwk.d).toBeUndefined();
+    expect(created.json().private_jwk.d).toBeTruthy();
+
+    // User B cannot see, rotate, or revoke User A's key
+    expect((await app.inject({ url: '/api/v1/portal/keys', headers: userB })).json().keys).toHaveLength(0);
+    expect((await app.inject({ method: 'POST', url: `/api/v1/portal/keys/${k1.kid}/rotate`, headers: userB })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `/api/v1/portal/keys/${k1.kid}/revoke`, headers: userB })).statusCode).toBe(404);
+
+    // Rotate key
+    const rotated = await app.inject({ method: 'POST', url: `/api/v1/portal/keys/${k1.kid}/rotate`, headers: userA });
+    expect(rotated.statusCode).toBe(200);
+    const k2 = rotated.json().key;
+    expect(k2.kid).not.toBe(k1.kid);
+    expect(k2.status).toBe('active');
+    expect(rotated.json().old_key.status).toBe('rotated');
+    expect(rotated.json().old_key.replaced_by_kid).toBe(k2.kid);
+    expect(rotated.json().private_jwk.d).toBeTruthy();
+
+    // Cannot rotate an already-rotated key
+    expect((await app.inject({ method: 'POST', url: `/api/v1/portal/keys/${k1.kid}/rotate`, headers: userA })).statusCode).toBe(409);
+
+    // JWKS only exposes the active key (and never private material)
+    const jwks = await app.inject({ url: '/api/v1/portal/jwks.json', headers: userA });
+    expect(jwks.statusCode).toBe(200);
+    expect(jwks.json().keys).toHaveLength(1);
+    expect(jwks.json().keys[0].kid).toBe(k2.kid);
+    expect(jwks.json().keys[0].d).toBeUndefined();
+
+    // Revoke key
+    const revoked = await app.inject({
+      method: 'POST',
+      url: `/api/v1/portal/keys/${k2.kid}/revoke`,
+      headers: userA,
+      payload: { reason: 'compromised' },
+    });
+    expect(revoked.statusCode).toBe(200);
+    expect(revoked.json().key.status).toBe('revoked');
+    expect(revoked.json().key.revoked_reason).toBe('compromised');
+    expect((await app.inject({ method: 'POST', url: `/api/v1/portal/keys/${k2.kid}/revoke`, headers: userA })).statusCode).toBe(409);
+
+    const jwksAfter = await app.inject({ url: '/api/v1/portal/jwks.json', headers: userA });
+    expect(jwksAfter.json().keys).toHaveLength(0);
+  });
+
+  it('renders HTML and plain-text OTP email templates safely', () => {
+    const msg = portalOtpEmail({ code: '453177', expiresInMinutes: 10, publicUrl: 'https://avowprotocol.dev/' });
+    expect(msg.subject).toContain('453177');
+    expect(msg.text).toContain('453177');
+    expect(msg.text).toContain('10 minutes');
+    expect(msg.text).toContain('https://avowprotocol.dev/portal');
+    expect(msg.html).toContain('453 177');
+    expect(msg.html).toContain('AVOW DEVELOPER PORTAL');
+
+    const escaped = portalOtpEmail({ code: '<script>', expiresInMinutes: 10, publicUrl: 'https://x.test/"bad' });
+    expect(escaped.html).not.toContain('<script>');
+    expect(escaped.html).toContain('&lt;script&gt;');
   });
 });

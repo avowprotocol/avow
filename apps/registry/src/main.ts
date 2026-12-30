@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import { generateKeyPair, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
 import { buildRegistry } from './app.js';
 import type { PortalOtpSender } from './portal.js';
+import { portalOtpEmail } from './portal-email.js';
 import { memoryStore, type Store } from './store.js';
 
 const env = process.env;
@@ -52,24 +53,16 @@ const smtpTransport = smtpHost && smtpUser && smtpPass
 
 const sendPortalOtp: PortalOtpSender | undefined = smtpTransport && portalFrom
   ? async ({ email, code, expiresInMinutes }) => {
-      await smtpTransport.sendMail({
-        from: portalFrom,
-        to: email,
-        subject: `Your Avow Developer Portal code: ${code}`,
-        text: `Your Avow Developer Portal one-time code is ${code}. It expires in ${expiresInMinutes} minutes.`,
-      });
+      const msg = portalOtpEmail({ code, expiresInMinutes, publicUrl });
+      await smtpTransport.sendMail({ from: portalFrom, to: email, subject: msg.subject, text: msg.text, html: msg.html });
     }
   : resendKey && portalFrom
     ? async ({ email, code, expiresInMinutes }) => {
+        const msg = portalOtpEmail({ code, expiresInMinutes, publicUrl });
         const res = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            from: portalFrom,
-            to: [email],
-            subject: `Your Avow Developer Portal code: ${code}`,
-            text: `Your Avow Developer Portal one-time code is ${code}. It expires in ${expiresInMinutes} minutes.`,
-          }),
+          body: JSON.stringify({ from: portalFrom, to: [email], subject: msg.subject, text: msg.text, html: msg.html }),
           signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) throw new Error(`Resend answered ${res.status}`);

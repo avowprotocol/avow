@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import type { AdminOverview, CardRecord, IntentRecord, Level, Store } from './store.js';
+import type { AdminOverview, CardRecord, IntentRecord, Level, PortalKeyRecord, Store } from './store.js';
 
 const SCHEMA = readFileSync(new URL('../src/schema.sql', import.meta.url), 'utf8');
 
@@ -135,6 +135,63 @@ export async function pgStore(url: string): Promise<Store & { close(): Promise<v
         q('DELETE FROM avow_portal_otps WHERE expires_at <= $1', [now]),
         q('DELETE FROM avow_portal_sessions WHERE expires_at <= $1', [now]),
       ]);
+    },
+    async listPortalKeys(userId) {
+      const r = await q(
+        `SELECT kid, user_id, label, public_jwk, status, replaced_by_kid, revoked_reason, created_at, updated_at
+         FROM avow_portal_keys WHERE user_id = $1 ORDER BY created_at DESC`,
+        [userId],
+      );
+      return r.rows.map((row): PortalKeyRecord => ({
+        kid: row.kid,
+        userId: row.user_id,
+        label: row.label,
+        publicJwk: row.public_jwk,
+        status: row.status,
+        replacedByKid: row.replaced_by_kid,
+        revokedReason: row.revoked_reason,
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      }));
+    },
+    async getPortalKey(userId, kid) {
+      const r = await q(
+        `SELECT kid, user_id, label, public_jwk, status, replaced_by_kid, revoked_reason, created_at, updated_at
+         FROM avow_portal_keys WHERE user_id = $1 AND kid = $2`,
+        [userId, kid],
+      );
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return {
+        kid: row.kid,
+        userId: row.user_id,
+        label: row.label,
+        publicJwk: row.public_jwk,
+        status: row.status,
+        replacedByKid: row.replaced_by_kid,
+        revokedReason: row.revoked_reason,
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      };
+    },
+    async createPortalKey(k) {
+      await q(
+        `INSERT INTO avow_portal_keys (kid, user_id, label, public_jwk, status, replaced_by_kid, revoked_reason, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [k.kid, k.userId, k.label, k.publicJwk, k.status, k.replacedByKid, k.revokedReason, k.createdAt, k.updatedAt],
+      );
+    },
+    async updatePortalKeyStatus(userId, kid, patch) {
+      const r = await q(
+        `UPDATE avow_portal_keys
+         SET status = $3,
+             replaced_by_kid = COALESCE($4, replaced_by_kid),
+             revoked_reason = COALESCE($5, revoked_reason),
+             updated_at = $6
+         WHERE user_id = $1 AND kid = $2`,
+        [userId, kid, patch.status, patch.replacedByKid ?? null, patch.revokedReason ?? null, patch.updatedAt],
+      );
+      return (r.rowCount ?? 0) > 0;
     },
     async close() { await pool.end(); },
   };
