@@ -19,6 +19,21 @@ npm test -w @avowprotocol/registry
 | `REGISTRY_KEY_FILE` | The registry's private JWK (for level attestations); generated per start if absent |
 | `ADMIN_TOKEN_SHA256` | Hex SHA-256 of the owner's admin token. Turns on the dashboard at `/admin` and `/api/v1/admin/*` (404 when unset). |
 
+## Status lookup (anyone, any site)
+
+`POST /api/v1/status` with exactly one of `number`, `sender`, `domain`, `url` or `id` (or the same as a `GET` query) always answers, even when nothing is known:
+
+```json
+{ "query": "number", "status": "unverified", "title": "Unverified",
+  "meaning": "There is no Avow proof for this. That does not mean it is bad, only that nothing can be checked.",
+  "advice": "Be careful. Do not share codes, money or private data.",
+  "agents": [], "reports": { "count_30d": 0 }, "live_code": false }
+```
+
+- `status`: `verified` (the agent signs for itself, L1+), `wrapped` (a gateway holds its key; `wrapped_by` names the gateway's company), `unverified` (no card, or a self-asserted L0 card), `reported` (revoked, or reported by at least `reportThreshold` different people in 30 days, default 5).
+- Card lookups, verify-code lookups and `POST /api/v1/verify` add the same `status` and `wrapped_by` to each agent.
+- Privacy: the looked-up value is never stored; request logs drop query strings. Prefer `POST` so the value stays out of URLs and proxy access logs. Any origin may call it (CORS `*`); 60 lookups per IP per minute.
+
 ## Owner dashboard and analytics
 
 ```sh

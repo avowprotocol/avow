@@ -56,6 +56,16 @@ export async function pgStore(url: string): Promise<Store & { close(): Promise<v
     },
     async getLogHead(log) { const r = await q('SELECT * FROM avow_log_heads WHERE log = $1', [log]); return r.rows[0] ? { log: r.rows[0].log, seq: Number(r.rows[0].seq), hash: r.rows[0].hash, at: Number(r.rows[0].at) } : null; },
     async addReport(r) { await q('INSERT INTO avow_reports (target, reason, detail, at, ip_hash) VALUES ($1,$2,$3,$4,$5)', [r.target, r.reason, r.detail, r.at, r.ipHash]); },
+    async reportStats({ targets, since, fromNumber }) {
+      const r = await q(`SELECT count(*)::int AS n, count(DISTINCT ip_hash)::int AS who FROM avow_reports
+                         WHERE at >= $1 AND (target = ANY($2::text[]) OR ($3::text IS NOT NULL AND (detail = 'from ' || $3 OR left(detail, length($3) + 7) = 'from ' || $3 || ' |')))`,
+        [since, targets, fromNumber ?? null]);
+      return { count: r.rows[0].n, reporters: r.rows[0].who };
+    },
+    async searchCards(needle, limit) {
+      const r = await q('SELECT * FROM avow_cards WHERE strpos(lower(payload::text), lower($1)) > 0 ORDER BY updated_at DESC LIMIT $2', [needle, limit]);
+      return r.rows.map(card);
+    },
     async countReports(target) { const r = await q('SELECT count(*)::int AS n FROM avow_reports WHERE target = $1', [target]); return r.rows[0].n; },
     async bump(metric, key, day) {
       await q(`INSERT INTO avow_stats_daily (day, metric, key, count) VALUES ($1::date, $2, $3, 1)
