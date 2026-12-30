@@ -18,7 +18,7 @@ from .store import MonitorStore
 # Event types the guard forwards (everything else is derived from receipts, which are signed).
 GUARD_EVENTS = ("stopped", "limit_near", "needs_approval", "approved")
 # Event types that are worth an email.
-ALERT_TYPES = ("blocked", "rejected", "bypassed", "failed", "stopped", "limit_near", "chain_broken", "needs_approval")
+ALERT_TYPES = ("blocked", "rejected", "bypassed", "failed", "stopped", "limit_near", "chain_broken", "needs_approval", "offline")
 URGENT_TYPES = ("bypassed", "chain_broken", "stopped")
 MAX_BATCH = 1000
 
@@ -50,6 +50,8 @@ class Monitor:
         self.store.upsert_agent(agent, card.get("name"), card_jws, now)
         stopped = body.get("stopped")
         self.store.seen(agent, now, bool(stopped) if isinstance(stopped, bool) else None)
+        if self.store.presence(agent) == "offline":
+            self.store.add_event(agent, now, "online", reason="syncing again")
 
         receipts = body.get("receipts") or []
         if not isinstance(receipts, list) or len(receipts) > MAX_BATCH or not all(isinstance(r, str) for r in receipts):

@@ -229,6 +229,40 @@ def test_mailer_batches_and_sends_urgent_at_once(world):
     assert "urgent" in sent[1]["Subject"]
 
 
+def test_agent_that_stops_checking_in_is_alerted_once_until_it_returns(world):
+    link, store, clock = world["link"], world["store"], world["clock"]
+    agent = "avow:ops.example:agent:clerk"
+    sent = []
+    m = Mailer(store, host="smtp.example", port=587, sender="a@example.com", to=["b@example.com"], send=sent.append, clock=clock, quiet_seconds=0)
+    link.sync_once()
+    clock.t += 9 * 60
+    assert m.tick() == 0  # quiet for 9 minutes: not yet
+
+    clock.t += 2 * 60
+    assert m.tick() == 1
+    assert "stopped checking in" in sent[0]["Subject"] and "no sync for 11 min" in sent[0].get_content()
+    clock.t += 30 * 60
+    assert m.tick() == 0  # still silent: no second alert
+
+    link.sync_once()
+    assert store.presence(agent) == "online"
+    link.sync_once()
+    assert [e["type"] for e in store.events(agent=agent)] == ["online", "offline"]  # only one "online"
+
+    clock.t += 11 * 60
+    assert m.tick() == 1 and len(sent) == 2  # silent again: a new alert
+
+
+def test_a_stopped_agent_is_not_alerted_as_offline(world):
+    g, link, store, clock = world["guard"], world["link"], world["store"], world["clock"]
+    m = Mailer(store, host="smtp.example", port=587, sender="a@example.com", to=["b@example.com"], send=lambda msg: None, clock=clock, quiet_seconds=0)
+    g.stop("done for the day")
+    link.sync_once()
+    m.tick()  # sends the "stopped" alert
+    clock.t += 60 * 60
+    assert m.tick() == 0 and store.presence("avow:ops.example:agent:clerk") is None
+
+
 def test_mailer_keeps_alerts_when_sending_fails(world):
     g, link, store = world["guard"], world["link"], world["store"]
 
