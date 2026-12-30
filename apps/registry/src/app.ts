@@ -31,6 +31,12 @@ export interface RegistryOptions {
   adminTokenSha256?: string;
   now?: () => number;
   logger?: boolean;
+  /**
+   * Which proxies to trust for the client IP (rate limits use it). Default 1: exactly one reverse proxy
+   * (nginx or Caddy) that sets X-Forwarded-For itself. `true` would trust a client-sent header and let
+   * anyone dodge per-IP limits. Use 0/false when clients connect directly.
+   */
+  trustProxy?: boolean | number | string;
 }
 
 const MAX_BODY = 64 * 1024;
@@ -86,8 +92,13 @@ function publicAgent(c: CardRecord) {
   };
 }
 
+/** A hop count becomes "trust the nearest N proxies" (proxy-addr's hop function); other values pass through. */
+function trustProxyOption(v: boolean | number | string): boolean | string | ((addr: string, hop: number) => boolean) {
+  return typeof v === 'number' ? (_addr: string, hop: number) => hop < v : v;
+}
+
 export function buildRegistry(o: RegistryOptions): FastifyInstance {
-  const app = Fastify({ logger: o.logger ?? false, bodyLimit: MAX_BODY, trustProxy: true });
+  const app = Fastify({ logger: o.logger ?? false, bodyLimit: MAX_BODY, trustProxy: trustProxyOption(o.trustProxy ?? 1) });
   const now = o.now ?? (() => Math.floor(Date.now() / 1000));
   const salted = (v: string) => `sha256:${createHash('sha256').update(`${o.salt}|${v}`).digest('base64url')}`;
   const ipOf = (req: FastifyRequest) => salted(`ip:${req.ip}`);

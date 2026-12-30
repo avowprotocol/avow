@@ -15,6 +15,7 @@ npm test -w @avowprotocol/registry
 | `VERIFY_URL` | Base URL of the verify page for verify links, when it is not `PUBLIC_URL` (locally: `http://localhost:4321`) |
 | `AVOW_SALT` | Secret (32+ characters) used to hash phone numbers and IPs. **Required in production.** |
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API from browsers (default: `PUBLIC_URL` and `VERIFY_URL`) |
+| `TRUST_PROXY` | Reverse-proxy hops in front of the registry, used to find the client IP for rate limits (default `1`: one nginx/Caddy that sets `X-Forwarded-For`). Use `0` when clients connect directly. Never `true` on a public port: clients could then fake their IP. |
 | `REGISTRY_KEY_FILE` | The registry's private JWK (for level attestations); generated per start if absent |
 | `ADMIN_TOKEN_SHA256` | Hex SHA-256 of the owner's admin token. Turns on the dashboard at `/admin` and `/api/v1/admin/*` (404 when unset). |
 
