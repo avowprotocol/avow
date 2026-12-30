@@ -31,6 +31,7 @@ export const oneParagraph =
 export const nav = [
   { href: "/how-it-works/", label: "How it works" },
   { href: "/use-cases/", label: "Use cases" },
+  { href: "/docs/", label: "Docs" },
   { href: "/developers/", label: "Developers" },
   { href: "/spec/", label: "Spec" },
   { href: "/verify/", label: "Verify" },
@@ -92,7 +93,8 @@ function footer() {
     <nav aria-label="Build">
       <h2 class="footer-h">Build</h2>
       <ul>
-        <li><a href="/developers/">Developers</a></li>
+        <li><a href="/docs/">Developer docs</a></li>
+        <li><a href="/developers/">SDK reference</a></li>
         <li><a href="/playground/">Playground</a></li>
         <li><a href="/developers/#conformance">Conformance</a></li>
         <li><a href="/blog/">Blog</a> · <a href="/blog/feed.xml">Feed</a></li>
