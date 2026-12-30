@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import type { AdminOverview, CardRecord, IntentRecord, Level, Store } from './store.js';
+import type { AdminOverview, CardRecord, IntentRecord, Level, PortalKeyRecord, Store } from './store.js';
 
 const SCHEMA = readFileSync(new URL('../src/schema.sql', import.meta.url), 'utf8');
 
@@ -84,6 +84,121 @@ export async function pgStore(url: string): Promise<Store & { close(): Promise<v
         newestCards: newest.rows.map((r) => ({ id: r.id, name: r.name, operator: r.domain, level: r.level, revoked: r.revoked, created: Number(r.created) })),
         newestReports: newestReports.rows.map((r) => ({ reason: r.reason, target: r.target, created: Number(r.at) })),
       };
+    },
+    async upsertPortalUser(id, email, now) {
+      const r = await q(
+        `INSERT INTO avow_portal_users (id, email, created_at, last_login_at) VALUES ($1, $2, $3, $3)
+         ON CONFLICT (email) DO UPDATE SET last_login_at = EXCLUDED.last_login_at
+         RETURNING id, email, created_at, last_login_at`,
+        [id, email, now],
+      );
+      const row = r.rows[0];
+      return { id: row.id, email: row.email, createdAt: Number(row.created_at), lastLoginAt: row.last_login_at !== null ? Number(row.last_login_at) : null };
+    },
+    async getPortalUser(id) {
+      const r = await q('SELECT id, email, created_at, last_login_at FROM avow_portal_users WHERE id = $1', [id]);
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return { id: row.id, email: row.email, createdAt: Number(row.created_at), lastLoginAt: row.last_login_at !== null ? Number(row.last_login_at) : null };
+    },
+    async putPortalOtp(otp) {
+      await q(
+        `INSERT INTO avow_portal_otps (email, code_hash, attempts, expires_at, created_at) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (email) DO UPDATE SET code_hash = EXCLUDED.code_hash, attempts = EXCLUDED.attempts, expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at`,
+        [otp.email, otp.codeHash, otp.attempts, otp.expiresAt, otp.createdAt],
+      );
+    },
+    async getPortalOtp(email) {
+      const r = await q('SELECT email, code_hash, attempts, expires_at, created_at FROM avow_portal_otps WHERE email = $1', [email]);
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return { email: row.email, codeHash: row.code_hash, attempts: Number(row.attempts), expiresAt: Number(row.expires_at), createdAt: Number(row.created_at) };
+    },
+    async incrementPortalOtpAttempts(email) {
+      const r = await q('UPDATE avow_portal_otps SET attempts = attempts + 1 WHERE email = $1 RETURNING attempts', [email]);
+      return r.rows[0] ? Number(r.rows[0].attempts) : 0;
+    },
+    async deletePortalOtp(email) { await q('DELETE FROM avow_portal_otps WHERE email = $1', [email]); },
+    async putPortalSession(s) {
+      await q('INSERT INTO avow_portal_sessions (token_hash, user_id, expires_at, created_at) VALUES ($1,$2,$3,$4)', [s.tokenHash, s.userId, s.expiresAt, s.createdAt]);
+    },
+    async getPortalSession(tokenHash, now) {
+      const r = await q(
+        `SELECT s.token_hash, s.user_id, s.expires_at, s.created_at, u.email, u.created_at AS u_created_at, u.last_login_at
+         FROM avow_portal_sessions s JOIN avow_portal_users u ON u.id = s.user_id
+         WHERE s.token_hash = $1 AND s.expires_at > $2`,
+        [tokenHash, now],
+      );
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return {
+        session: { tokenHash: row.token_hash, userId: row.user_id, expiresAt: Number(row.expires_at), createdAt: Number(row.created_at) },
+        user: { id: row.user_id, email: row.email, createdAt: Number(row.u_created_at), lastLoginAt: row.last_login_at !== null ? Number(row.last_login_at) : null },
+      };
+    },
+    async deletePortalSession(tokenHash) { await q('DELETE FROM avow_portal_sessions WHERE token_hash = $1', [tokenHash]); },
+    async purgePortalExpired(now) {
+      await Promise.all([
+        q('DELETE FROM avow_portal_otps WHERE expires_at <= $1', [now]),
+        q('DELETE FROM avow_portal_sessions WHERE expires_at <= $1', [now]),
+      ]);
+    },
+    async listPortalKeys(userId) {
+      const r = await q(
+        `SELECT kid, user_id, label, public_jwk, status, replaced_by_kid, revoked_reason, created_at, updated_at
+         FROM avow_portal_keys WHERE user_id = $1 ORDER BY created_at DESC`,
+        [userId],
+      );
+      return r.rows.map((row): PortalKeyRecord => ({
+        kid: row.kid,
+        userId: row.user_id,
+        label: row.label,
+        publicJwk: row.public_jwk,
+        status: row.status,
+        replacedByKid: row.replaced_by_kid,
+        revokedReason: row.revoked_reason,
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      }));
+    },
+    async getPortalKey(userId, kid) {
+      const r = await q(
+        `SELECT kid, user_id, label, public_jwk, status, replaced_by_kid, revoked_reason, created_at, updated_at
+         FROM avow_portal_keys WHERE user_id = $1 AND kid = $2`,
+        [userId, kid],
+      );
+      if (!r.rows[0]) return null;
+      const row = r.rows[0];
+      return {
+        kid: row.kid,
+        userId: row.user_id,
+        label: row.label,
+        publicJwk: row.public_jwk,
+        status: row.status,
+        replacedByKid: row.replaced_by_kid,
+        revokedReason: row.revoked_reason,
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      };
+    },
+    async createPortalKey(k) {
+      await q(
+        `INSERT INTO avow_portal_keys (kid, user_id, label, public_jwk, status, replaced_by_kid, revoked_reason, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [k.kid, k.userId, k.label, k.publicJwk, k.status, k.replacedByKid, k.revokedReason, k.createdAt, k.updatedAt],
+      );
+    },
+    async updatePortalKeyStatus(userId, kid, patch) {
+      const r = await q(
+        `UPDATE avow_portal_keys
+         SET status = $3,
+             replaced_by_kid = COALESCE($4, replaced_by_kid),
+             revoked_reason = COALESCE($5, revoked_reason),
+             updated_at = $6
+         WHERE user_id = $1 AND kid = $2`,
+        [userId, kid, patch.status, patch.replacedByKid ?? null, patch.revokedReason ?? null, patch.updatedAt],
+      );
+      return (r.rowCount ?? 0) > 0;
     },
     async close() { await pool.end(); },
   };

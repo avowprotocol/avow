@@ -17,6 +17,8 @@ npm test -w @avowprotocol/registry
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API from browsers (default: `PUBLIC_URL` and `VERIFY_URL`) |
 | `REGISTRY_KEY_FILE` | The registry's private JWK (for level attestations); generated per start if absent |
 | `ADMIN_TOKEN_SHA256` | Hex SHA-256 of the owner's admin token. Turns on the dashboard at `/admin` and `/api/v1/admin/*` (404 when unset). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | SMTP settings (e.g. `smtp.gmail.com`, `587`) for sending Developer Portal OTP emails |
+| `PORTAL_FROM_EMAIL` | Sender address for Developer Portal OTP emails (defaults to `SMTP_USER`) |
 
 ## Owner dashboard and analytics
 

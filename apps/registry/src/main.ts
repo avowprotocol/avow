@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
+import nodemailer from 'nodemailer';
 import { generateKeyPair, isFetchableDomain, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
 import { buildRegistry } from './app.js';
+import type { PortalOtpSender } from './portal.js';
+import { portalOtpEmail } from './portal-email.js';
 import { publicFetch } from './public-fetch.js';
 import { memoryStore, type Store } from './store.js';
 
@@ -35,13 +38,58 @@ const fetchRevocations = async (domain: string) => {
   return Array.isArray(body.revoked) ? body.revoked : [];
 };
 
+const smtpHost = (env.SMTP_HOST ?? '').trim();
+const smtpPort = Number(env.SMTP_PORT ?? 587);
+const smtpUser = (env.SMTP_USER ?? '').trim();
+const smtpPass = env.SMTP_PASS ?? '';
+const resendKey = (env.RESEND_API_KEY ?? '').trim();
+const portalFrom = (env.PORTAL_FROM_EMAIL ?? smtpUser).trim();
+
+const smtpTransport = smtpHost && smtpUser && smtpPass
+  ? nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: { user: smtpUser, pass: smtpPass },
+      connectionTimeout: 8000,
+      socketTimeout: 8000,
+    })
+  : null;
+
+const sendPortalOtp: PortalOtpSender | undefined = smtpTransport && portalFrom
+  ? async ({ email, code, expiresInMinutes }) => {
+      const msg = portalOtpEmail({ code, expiresInMinutes, publicUrl });
+      await smtpTransport.sendMail({ from: portalFrom, to: email, subject: msg.subject, text: msg.text, html: msg.html });
+    }
+  : resendKey && portalFrom
+    ? async ({ email, code, expiresInMinutes }) => {
+        const msg = portalOtpEmail({ code, expiresInMinutes, publicUrl });
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ from: portalFrom, to: [email], subject: msg.subject, text: msg.text, html: msg.html }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) throw new Error(`Resend answered ${res.status}`);
+      }
+    : env.NODE_ENV !== 'production'
+      ? async ({ email, code, expiresInMinutes }) => {
+          console.log(`[portal dev] OTP for ${email}: ${code} (expires in ${expiresInMinutes}m)`);
+        }
+      : undefined;
+
 const app = buildRegistry({
   store, resolveKey: wellKnownResolver(publicFetch, { cacheSeconds: 300 }), fetchRevocations, publicUrl, verifyUrl, salt: salt || 'dev-salt-not-for-production', jwks, adminTokenSha256: adminTokenSha256 || undefined,
+  sendPortalOtp,
   corsOrigins: (env.CORS_ORIGINS ?? [...new Set([publicUrl, verifyUrl])].join(',')).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
 });
 
-// Intents are kept 90 days after they expire, then deleted.
-setInterval(() => { store.purgeIntents(Math.floor(Date.now() / 1000) - 90 * 86400).catch(() => undefined); }, 3600_000).unref();
+// Intents are kept 90 days after they expire, then deleted; expired portal OTPs/sessions are purged hourly.
+setInterval(() => {
+  const t = Math.floor(Date.now() / 1000);
+  store.purgeIntents(t - 90 * 86400).catch(() => undefined);
+  store.purgePortalExpired(t).catch(() => undefined);
+}, 3600_000).unref();
 
 await app.listen({ port, host });
 console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl}, verify links ${verifyUrl}/v/…)`);
