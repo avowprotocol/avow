@@ -15,8 +15,22 @@ npm test -w @avowprotocol/registry
 | `VERIFY_URL` | Base URL of the verify page for verify links, when it is not `PUBLIC_URL` (locally: `http://localhost:4321`) |
 | `AVOW_SALT` | Secret (32+ characters) used to hash phone numbers and IPs. **Required in production.** |
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API from browsers (default: `PUBLIC_URL` and `VERIFY_URL`) |
-| `REGISTRY_KEY_FILE` | The registry's private JWK (for level attestations); generated per start if absent |
+| `REGISTRY_KEY_JWK` | The registry's private Ed25519 JWK as a JSON string (preferred; inject at runtime via `infisical run`) |
+| `REGISTRY_KEY_FILE` | Fallback path to the registry's private JWK file (used by production docker-compose and local dev if `REGISTRY_KEY_JWK` is unset). Required in production unless `REGISTRY_KEY_JWK` is set; an ephemeral key is generated per start only outside production. |
 | `ADMIN_TOKEN_SHA256` | Hex SHA-256 of the owner's admin token. Turns on the dashboard at `/admin` and `/api/v1/admin/*` (404 when unset). |
+| `AVOW_SMTP_HOST` | Optional SMTP server hostname for key-change alert emails (alerts are off when unset). |
+| `AVOW_SMTP_PORT` | SMTP port (defaults: `587` for `starttls`, `465` for `ssl`, `25` for `none`). |
+| `AVOW_SMTP_SECURITY` | `starttls` (default), `ssl`, or `none`. Credentials are refused with `none`; `starttls` never downgrades. |
+| `AVOW_SMTP_USER` / `AVOW_SMTP_PASSWORD` | Optional SMTP authentication credentials (TLS required). |
+| `AVOW_SMTP_FROM` | Sender address for alert emails (required when `AVOW_SMTP_HOST` is set). |
+| `AVOW_SMTP_TO` | Comma-separated owner alert email addresses (required when `AVOW_SMTP_HOST` is set). |
+
+## Key-change email alerts
+
+Whenever an accepted `POST /api/v1/cards` update changes a card's **operator signing key** (including `L0` → `L1` takeover or same-`kid` rotation) or **agent public keys** (`payload.keys`), the registry queues a plain-text alert email in the background (so SMTP latency or outages never break card registration):
+
+- `AVOW_SMTP_TO` receives an alert for every key change across all assurance levels (`L0`–`L3`).
+- For domain-verified cards (`L1`–`L3`), the **previous** card's `contact.email` (if present and valid) also receives a separate envelope (so `AVOW_SMTP_TO` is never disclosed), rate-limited to prevent relay abuse. Unverified `L0` `contact.email` addresses are never emailed.
 
 ## Owner dashboard and analytics
 

@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { generateKeyPair, isFetchableDomain, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
+import { createKeyChangeMailer, loadAlertConfig } from './alerts.js';
 import { buildRegistry } from './app.js';
+import { loadRegistryKey } from './key.js';
 import { publicFetch } from './public-fetch.js';
 import { memoryStore, type Store } from './store.js';
 
@@ -23,8 +24,18 @@ if (adminTokenSha256 && !/^[0-9a-f]{64}$/.test(adminTokenSha256)) console.warn('
 const store: Store = env.DATABASE_URL ? await (await import('./pg-store.js')).pgStore(env.DATABASE_URL) : memoryStore();
 if (!env.DATABASE_URL) console.warn('No DATABASE_URL: using the in-memory store (data is lost on restart).');
 
-// The registry's own signing key (for level attestations). A fresh one per start in development.
-const key = env.REGISTRY_KEY_FILE ? JSON.parse(readFileSync(env.REGISTRY_KEY_FILE, 'utf8')) : (await generateKeyPair()).privateJwk;
+// The registry's own signing key (for level attestations): prefer REGISTRY_KEY_JWK (e.g. from Infisical CLI),
+// fall back to REGISTRY_KEY_FILE, and only generate a fresh key per start outside production.
+if (!env.REGISTRY_KEY_JWK?.trim() && !env.REGISTRY_KEY_FILE?.trim() && env.NODE_ENV !== 'production') {
+  console.warn('No REGISTRY_KEY_JWK or REGISTRY_KEY_FILE: generating an ephemeral signing key (changes on restart).');
+}
+let key;
+try {
+  key = await loadRegistryKey(env);
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
 const jwks = { keys: [publicJwkOf(key)] };
 
 const fetchRevocations = async (domain: string) => {
@@ -35,8 +46,23 @@ const fetchRevocations = async (domain: string) => {
   return Array.isArray(body.revoked) ? body.revoked : [];
 };
 
+let alertConfig;
+try {
+  alertConfig = loadAlertConfig(env);
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
+const alertMailer = alertConfig
+  ? createKeyChangeMailer({
+      ...alertConfig,
+      onError: (err, event) => console.error(`Key-change alert failed for ${event.agentId}: ${err}`),
+    })
+  : null;
+
 const app = buildRegistry({
   store, resolveKey: wellKnownResolver(publicFetch, { cacheSeconds: 300 }), fetchRevocations, publicUrl, verifyUrl, salt: salt || 'dev-salt-not-for-production', jwks, adminTokenSha256: adminTokenSha256 || undefined,
+  onKeyChange: alertMailer ? (event) => alertMailer.notify(event) : undefined,
   corsOrigins: (env.CORS_ORIGINS ?? [...new Set([publicUrl, verifyUrl])].join(',')).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
 });
 
@@ -44,4 +70,4 @@ const app = buildRegistry({
 setInterval(() => { store.purgeIntents(Math.floor(Date.now() / 1000) - 90 * 86400).catch(() => undefined); }, 3600_000).unref();
 
 await app.listen({ port, host });
-console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl}, verify links ${verifyUrl}/v/…)`);
+console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl}, verify links ${verifyUrl}/v/…, key-change alerts ${alertMailer ? 'on' : 'off'})`);
