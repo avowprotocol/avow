@@ -1,4 +1,5 @@
 import { generateKeyPair, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
+import { createKeyChangeMailer, loadAlertConfig } from './alerts.js';
 import { buildRegistry } from './app.js';
 import { loadRegistryKey } from './key.js';
 import { memoryStore, type Store } from './store.js';
@@ -40,8 +41,23 @@ const fetchRevocations = async (domain: string) => {
   return Array.isArray(body.revoked) ? body.revoked : [];
 };
 
+let alertConfig;
+try {
+  alertConfig = loadAlertConfig(env);
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
+const alertMailer = alertConfig
+  ? createKeyChangeMailer({
+      ...alertConfig,
+      onError: (err, event) => console.error(`Key-change alert failed for ${event.agentId}: ${err}`),
+    })
+  : null;
+
 const app = buildRegistry({
   store, resolveKey: wellKnownResolver(undefined, { cacheSeconds: 300 }), fetchRevocations, publicUrl, salt: salt || 'dev-salt-not-for-production', jwks, adminTokenSha256: adminTokenSha256 || undefined,
+  onKeyChange: alertMailer ? (event) => alertMailer.notify(event) : undefined,
   corsOrigins: (env.CORS_ORIGINS ?? publicUrl).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
 });
 
@@ -49,4 +65,4 @@ const app = buildRegistry({
 setInterval(() => { store.purgeIntents(Math.floor(Date.now() / 1000) - 90 * 86400).catch(() => undefined); }, 3600_000).unref();
 
 await app.listen({ port, host });
-console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl})`);
+console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl}, key-change alerts ${alertMailer ? 'on' : 'off'})`);
