@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Northstar Bank (demo): Avow payment approvals</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="banner" role="note"><strong>DEMO</strong> Demo with synthetic data. Simulated passkeys. Not a production system. Northstar Bank is fictional.</div>
+  <header class="top">
+    <div>
+      <h1>Northstar Bank <span class="tag">DEMO</span></h1>
+      <p class="sub">Every payment passes the Avow gate (AP-0005, draft) before the bank runs it. Every decision gets a signed receipt.</p>
+    </div>
+    <div class="acct" id="acct">…</div>
+  </header>
+
+  <main class="grid">
+    <section class="col">
+      <div class="card">
+        <h2>People and roles</h2>
+        <table class="small" id="people"></table>
+        <h3>Approval rules (all matching rules apply)</h3>
+        <ul class="small" id="rules"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Make a payment <span class="muted">as Asha (maker)</span></h2>
+        <form id="pay">
+          <label>To <select name="beneficiary" id="beneficiary"></select></label>
+          <label>Amount (₹) <input name="amount" type="number" min="1" step="1" value="80000" required></label>
+          <label>Purpose <select name="purpose"><option value="invoice_payment">Invoice payment</option><option value="salary">Salary</option></select></label>
+          <button type="submit">Sign and submit</button>
+        </form>
+        <p class="hint">Try ₹80,000 (manager), ₹2,00,000 (director) or ₹15,00,000 (director + two signatories).</p>
+      </div>
+
+      <div class="card">
+        <h2>Payments</h2>
+        <div id="payments"><p class="muted">No payments yet.</p></div>
+      </div>
+    </section>
+
+    <section class="col">
+      <div class="card">
+        <div class="row">
+          <h2>Attack lab</h2>
+          <button id="runall">Run all</button>
+        </div>
+        <p class="small muted">Each attack is checked by the real Avow SDK. Expected result shown next to each try.</p>
+        <div id="summary"></div>
+        <div id="scenarios"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="card wide">
+    <div class="row">
+      <h2>Receipt log <span class="muted" id="rcount"></span></h2>
+      <div><button id="verify">Verify chain</button> <button id="reset" class="ghost">Reset demo</button></div>
+    </div>
+    <div id="vresult"></div>
+    <div id="receipts"></div>
+  </section>
+
+  <footer class="foot small muted">Avow is an open protocol (Apache-2.0). This page shows how it could be used; it is not a bank product and makes no compliance claim.</footer>
+  <script src="app.js" defer></script>
+</body>
+</html>
