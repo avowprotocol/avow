@@ -1,10 +1,10 @@
-import {
-  NodeOperationError,
-  type IDataObject,
-  type IExecuteFunctions,
-  type INodeExecutionData,
-  type INodeType,
-  type INodeTypeDescription,
+import type {
+  IDataObject,
+  IExecuteFunctions,
+  INodeExecutionData,
+  INodeType,
+  INodeTypeDescription,
+  NodeConnectionType,
 } from 'n8n-workflow';
 import {
   checkAction,
@@ -75,8 +75,8 @@ export class Avow implements INodeType {
     subtitle: '={{$parameter["resource"] + ": " + $parameter["operation"]}}',
     description: 'Verify AI agent calls, look up 6-digit verify codes, sign Avow objects, and check MCP tools',
     defaults: { name: 'Avow' },
-    inputs: ['main'],
-    outputs: ['main'],
+    inputs: ['main' as NodeConnectionType],
+    outputs: ['main' as NodeConnectionType],
     credentials: [{ name: 'avowApi', required: false }],
     properties: [
       {
@@ -467,7 +467,12 @@ export class Avow implements INodeType {
           });
           continue;
         }
-        throw new NodeOperationError(this.getNode(), err as Error, { itemIndex: i });
+        throw Object.assign(new Error((err as Error).message), {
+          name: 'NodeOperationError',
+          node: this.getNode(),
+          context: { itemIndex: i },
+          cause: err,
+        });
       }
     }
 

@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.0",
-    "n8n-workflow": "^1.82.0",
+    "n8n-workflow": "1.65.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   },
