@@ -158,3 +158,184 @@ def test_langgraph_agent_loop_sees_the_block_and_continues():
     assert ("delete_records", "customers") not in CALLS and ("send_email", "boss@example.com") in CALLS
     assert [(e["action"], e["outcome"]) for e in guard.log.entries()] == [("tool.delete_records", "denied"), ("message.send", "done")]
     assert guard.log.verify(resolve).ok
+
+
+# ------------------------------------------------------------ verify_agent & Voice Passkey (PRJ-059-T-0071)
+
+
+def test_verify_agent_and_tool():
+    from avow import (
+        card_key_resolver,
+        create_card,
+        create_envelope,
+        create_grant,
+        create_intent,
+        decode,
+        generate_key_pair,
+        static_resolver,
+    )
+    from avow.integrations.langchain import verify_agent, verify_agent_tool
+
+    now = 1796133600
+    op_k, clinic_k, agent_k, rogue_k = (generate_key_pair() for _ in range(4))
+    op_id = "avow:ops.example:org:ops"
+    clinic_id = "avow:clinic.example:org:clinic"
+    agent_id = "avow:ops.example:agent:mira"
+    op = {"private_jwk": op_k["private_jwk"], "kid": op_k["kid"], "iss": op_id}
+    clinic = {"private_jwk": clinic_k["private_jwk"], "kid": clinic_k["kid"], "iss": clinic_id}
+    agent = {"private_jwk": agent_k["private_jwk"], "kid": agent_k["kid"], "iss": agent_id}
+    rogue = {"private_jwk": rogue_k["private_jwk"], "kid": agent_k["kid"], "iss": agent_id}
+
+    card = create_card(
+        {
+            "iat": now - 60, "sub": agent_id, "kind": "agent", "name": "Mira", "ai": True,
+            "operator": {"id": op_id, "name": "Ops"}, "principal": {"id": clinic_id, "name": "Clinic"},
+            "channels": [{"type": "https"}], "purposes": ["appointment"],
+            "max_scopes": ["booking.request"], "keys": {"keys": [agent_k["public_jwk"]]},
+        },
+        op,
+    )
+    grant = create_grant(
+        {"iat": now - 60, "exp": now + 600, "sub": agent_id, "scopes": ["booking.request"]},
+        clinic,
+    )
+    intent = create_intent(
+        {"iat": now - 10, "to": {"type": "avow", "value": "avow:hospital.example:agent:desk"},
+         "purpose": "appointment", "channel": "https", "grant": grant, "on_behalf_of": clinic_id, "ref": "r1"},
+        agent,
+    )
+    env = create_envelope(
+        {"to": {"type": "avow", "value": "avow:hospital.example:agent:desk"}, "intent": intent,
+         "grant": grant, "action": "booking.request", "body": '{"slot":"10:00"}', "iat": now - 5},
+        agent,
+    )
+    forged_env = create_envelope(
+        {"to": {"type": "avow", "value": "avow:hospital.example:agent:desk"}, "intent": intent,
+         "grant": grant, "action": "booking.request", "body": '{"slot":"10:00"}', "iat": now - 5},
+        rogue,
+    )
+
+    domains = static_resolver({"ops.example": [op_k["public_jwk"]], "clinic.example": [clinic_k["public_jwk"]]})
+    resolve = card_key_resolver([decode(card)["payload"]], domains)
+
+    r_ok = verify_agent(env, intent, [grant], card, resolve, body='{"slot":"10:00"}', now=now)
+    assert r_ok.ok and r_ok.status == 200
+    r_bad = verify_agent(forged_env, intent, [grant], card, resolve, body='{"slot":"10:00"}', now=now)
+    assert not r_bad.ok and r_bad.code == "bad_signature"
+
+    vtool = verify_agent_tool(resolve)
+    out1 = vtool.invoke({"envelope": env, "intent": intent, "grants": [grant], "card": card, "body": '{"slot":"10:00"}', "now": now})
+    assert out1["ok"] is True and out1["agent"] == agent_id and out1["action"] == "booking.request"
+    # Second call with same envelope is rejected as replay.
+    out2 = vtool.invoke({"envelope": env, "intent": intent, "grants": [grant], "card": card, "body": '{"slot":"10:00"}', "now": now})
+    assert isinstance(out2, str) and "Blocked by Avow: replay" in out2
+
+
+def test_voice_passkey_assurance_and_validation():
+    from avow import memory_replay_store
+    from avow.integrations.langchain import (
+        VoicePasskeyProof,
+        VoicePasskeyRequirement,
+        check_voice_passkey,
+        compute_assurance,
+    )
+
+    assert compute_assurance([]) is None
+    assert compute_assurance(["passcode"]) == "low"
+    assert compute_assurance(["otp"]) == "low"
+    assert compute_assurance(["voice"]) == "medium"
+    assert compute_assurance(["voice", "voice"]) == "medium"
+    assert compute_assurance(["voice", "passcode"]) == "high"
+    assert compute_assurance(["passcode", "otp"]) == "high"
+
+    req = VoicePasskeyRequirement(required_amr=("voice", "passcode"), min_assurance="high", max_age_seconds=300)
+    now = 1796133600
+    seen = memory_replay_store()
+
+    assert check_voice_passkey(None, req, seen=seen, now=now).code == "auth_required"
+    assert check_voice_passkey(VoicePasskeyProof(amr=("voice",), auth_ref="vp-1", auth_at=now), req, seen=seen, now=now).code == "auth_insufficient"
+    # Spoofed claimed assurance ("high" with only passcode) must be rejected and must NOT consume auth_ref.
+    spoof = VoicePasskeyProof(amr=("passcode",), assurance="high", auth_ref="vp-good", auth_at=now)
+    assert check_voice_passkey(spoof, VoicePasskeyRequirement(min_assurance="high"), seen=seen, now=now).code == "auth_insufficient"
+    # Expired and future-skew checks.
+    assert check_voice_passkey(VoicePasskeyProof(amr=("voice", "passcode"), auth_ref="vp-old", auth_at=now - 301), req, seen=seen, now=now).code == "auth_expired"
+    assert check_voice_passkey(VoicePasskeyProof(amr=("voice", "passcode"), auth_ref="vp-fut", auth_at=now + 301), req, seen=seen, now=now).code == "auth_expired"
+
+    # Valid proof succeeds (even with the auth_ref that spoof tried earlier) and records non-secret evidence.
+    good = VoicePasskeyProof(amr=("voice", "passcode"), auth_ref="vp-good", auth_at=now - 10)
+    ok = check_voice_passkey(good, req, seen=seen, now=now)
+    assert ok.ok and ok.detail == {"amr": ["voice", "passcode"], "assurance": "high", "auth_ref": "vp-good", "auth_at": now - 10}
+    # Reusing the same auth_ref is blocked as auth_replay.
+    assert check_voice_passkey(good, req, seen=seen, now=now).code == "auth_replay"
+
+
+def test_guard_tools_require_voice_passkey_end_to_end():
+    from avow.integrations.langchain import VoicePasskeyProof, VoicePasskeyRequirement
+
+    @tool
+    def reschedule(appt_id: str, slot: str) -> str:
+        """Reschedule an appointment."""
+        return f"moved {appt_id} to {slot}"
+
+    @tool
+    def update_profile(field: str, value: str) -> str:
+        """Update caller profile."""
+        return f"updated {field}"
+
+    current = {"proof": None}
+    guard, events, resolve = make(
+        {"scopes": ["booking.reschedule", "profile.update"]},
+        max_scopes=["booking.reschedule", "profile.update"],
+    )
+    now = int(guard._clock())
+    tools = {
+        t.name: t
+        for t in guard_tools(
+            guard,
+            [reschedule, update_profile],
+            actions={"reschedule": "booking.reschedule", "update_profile": "profile.update"},
+            voice_passkey={
+                "reschedule": VoicePasskeyRequirement(required_amr=("voice", "passcode"), min_assurance="high", max_age_seconds=300),
+                "update_profile": VoicePasskeyRequirement(required_amr=("voice",), min_assurance="medium", max_age_seconds=300),
+            },
+            get_passkey_proof=lambda name, args: current["proof"],
+        )
+    }
+
+    # Missing proof -> blocked + denied receipt.
+    out_missing = tools["reschedule"].invoke({"appt_id": "A-1", "slot": "10:00"})
+    assert "Blocked by Avow: auth_required" in out_missing
+    assert guard.log.entries()[-1]["outcome"] == "denied"
+    assert guard.log.entries()[-1]["detail"]["code"] == "auth_required"
+
+    # Valid proof -> allowed + evidence in receipt detail (no raw secrets).
+    current["proof"] = VoicePasskeyProof(amr=("voice", "passcode"), auth_ref="vp-demo-1", auth_at=now)
+    out_ok = tools["reschedule"].invoke({"appt_id": "A-1", "slot": "10:00"})
+    assert out_ok == "moved A-1 to 10:00"
+    rec = guard.log.entries()[-1]
+    assert rec["outcome"] == "done"
+    assert rec["detail"]["amr"] == ["voice", "passcode"]
+    assert rec["detail"]["assurance"] == "high"
+    assert rec["detail"]["auth_ref"] == "vp-demo-1"
+
+    # Reusing the same auth_ref on ANOTHER tool is blocked as auth_replay (shared store).
+    out_replay = tools["update_profile"].invoke({"field": "email", "value": "x@example.com"})
+    assert "Blocked by Avow: auth_replay" in out_replay
+    assert guard.log.verify(resolve).ok
+    assert events[-1]["code"] == "auth_replay"
+
+    # Async path works too with a fresh auth_ref.
+    @tool
+    async def async_reschedule(appt_id: str) -> str:
+        """Async reschedule."""
+        return f"async moved {appt_id}"
+
+    (atool,) = guard_tools(
+        guard,
+        [async_reschedule],
+        actions={"async_reschedule": "booking.reschedule"},
+        voice_passkey={"async_reschedule": VoicePasskeyRequirement(required_amr=("voice",), min_assurance="medium")},
+        get_passkey_proof=lambda name, args: VoicePasskeyProof(amr=("voice",), auth_ref="vp-async-1", auth_at=now),
+    )
+    assert asyncio.run(atool.ainvoke({"appt_id": "A-2"})) == "async moved A-2"
+    assert guard.log.verify(resolve).ok
