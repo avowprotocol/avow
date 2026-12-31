@@ -11,6 +11,7 @@ import { replayGuard, verifyRequest } from './requests.js';
 import { ADMIN_CSP, ADMIN_PAGE } from './admin-page.js';
 import { optedOut, parseHit, visitorCounter } from './analytics.js';
 import { utcDay, type CardRecord, type Level, type StatRow, type Store } from './store.js';
+import type { KeyRotationStatus, RevokedKeyEntry } from './key.js';
 
 export interface RegistryOptions {
   store: Store;
@@ -26,6 +27,10 @@ export interface RegistryOptions {
   salt: string;
   /** The registry's own public JWK set, served at /.well-known/avow/jwks.json. */
   jwks?: { keys: Record<string, unknown>[] };
+  /** The registry's revoked signing keys, served at /.well-known/avow/revoked.json under `revoked_keys`. */
+  revokedKeys?: RevokedKeyEntry[];
+  /** Non-secret key rotation status callback exposed on /health. */
+  keyRotation?: () => KeyRotationStatus;
   /** Origins allowed to call the API from a browser ("*" for any). */
   corsOrigins?: string[];
   /** Hex SHA-256 of the owner's admin token. Without it the admin dashboard and its API answer 404. */
@@ -170,8 +175,17 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     return typeof v === 'string' && v.length < MAX_BODY ? v.trim() : null;
   };
 
-  app.get('/health', async () => ({ ok: true, version: 'avow-registry/0.2', accepts: SUPPORTED_VERSIONS, time: now() }));
+  app.get('/health', async () => ({
+    ok: true,
+    version: 'avow-registry/0.2',
+    accepts: SUPPORTED_VERSIONS,
+    time: now(),
+    ...(o.keyRotation ? { key_rotation: o.keyRotation() } : {}),
+  }));
   app.get('/.well-known/avow/jwks.json', async (_req, reply) => reply.header('cache-control', 'public, max-age=300').send(o.jwks ?? { keys: [] }));
+  app.get('/.well-known/avow/revoked.json', async (_req, reply) =>
+    reply.header('cache-control', 'public, max-age=300').send({ revoked: [], revoked_keys: o.revokedKeys ?? [] }),
+  );
 
   // ---- Agent Cards -------------------------------------------------------------------------------------------------
   app.post('/api/v1/cards', async (req, reply) => {

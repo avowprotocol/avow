@@ -14,6 +14,9 @@ avowprotocol.dev, www.avowprotocol.dev {
 	handle /health {
 		reverse_proxy registry:8787
 	}
+	handle /.well-known/avow/* {
+		reverse_proxy registry:8787
+	}
 	handle {
 		root * /srv/website
 		try_files {path} {path}/ {path}.html /v/index.html

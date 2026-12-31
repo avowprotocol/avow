@@ -1,7 +1,7 @@
-import { generateKeyPair, isFetchableDomain, publicJwkOf, wellKnownResolver } from '@avowprotocol/sdk';
+import { isFetchableDomain, wellKnownResolver } from '@avowprotocol/sdk';
 import { createKeyChangeMailer, loadAlertConfig } from './alerts.js';
 import { buildRegistry } from './app.js';
-import { loadRegistryKey } from './key.js';
+import { keyRotationStatus, loadRegistryKeyState } from './key.js';
 import { publicFetch } from './public-fetch.js';
 import { memoryStore, type Store } from './store.js';
 
@@ -29,14 +29,17 @@ if (!env.DATABASE_URL) console.warn('No DATABASE_URL: using the in-memory store 
 if (!env.REGISTRY_KEY_JWK?.trim() && !env.REGISTRY_KEY_FILE?.trim() && env.NODE_ENV !== 'production') {
   console.warn('No REGISTRY_KEY_JWK or REGISTRY_KEY_FILE: generating an ephemeral signing key (changes on restart).');
 }
-let key;
+let keyState;
 try {
-  key = await loadRegistryKey(env);
+  keyState = await loadRegistryKeyState(env);
 } catch (err) {
   console.error((err as Error).message);
   process.exit(1);
 }
-const jwks = { keys: [publicJwkOf(key)] };
+const initialRotation = keyRotationStatus(keyState);
+if (initialRotation.rotation_due) {
+  console.warn(`Registry signing key ${initialRotation.active_kid} is due for rotation (next_rotation_at=${initialRotation.next_rotation_at}).`);
+}
 
 const fetchRevocations = async (domain: string) => {
   if (!isFetchableDomain(domain)) throw new Error(`${domain} is not a public DNS name`);
@@ -61,13 +64,23 @@ const alertMailer = alertConfig
   : null;
 
 const app = buildRegistry({
-  store, resolveKey: wellKnownResolver(publicFetch, { cacheSeconds: 300 }), fetchRevocations, publicUrl, verifyUrl, salt: salt || 'dev-salt-not-for-production', jwks, adminTokenSha256: adminTokenSha256 || undefined,
+  store, resolveKey: wellKnownResolver(publicFetch, { cacheSeconds: 300 }), fetchRevocations, publicUrl, verifyUrl, salt: salt || 'dev-salt-not-for-production',
+  jwks: keyState.jwks, revokedKeys: keyState.revokedKeys, keyRotation: () => keyRotationStatus(keyState),
+  adminTokenSha256: adminTokenSha256 || undefined,
   onKeyChange: alertMailer ? (event) => alertMailer.notify(event) : undefined,
   corsOrigins: (env.CORS_ORIGINS ?? [...new Set([publicUrl, verifyUrl])].join(',')).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
 });
 
 // Intents are kept 90 days after they expire, then deleted.
 setInterval(() => { store.purgeIntents(Math.floor(Date.now() / 1000) - 90 * 86400).catch(() => undefined); }, 3600_000).unref();
+// Remind operators when the active signing key reaches its rotation interval (default: 90 days).
+const rotationCheckMs = Math.min(Math.max(Math.floor(keyState.rotationIntervalSeconds / 2), 5), 3600) * 1000;
+setInterval(() => {
+  const status = keyRotationStatus(keyState);
+  if (status.rotation_due) {
+    console.warn(`Registry signing key ${status.active_kid} is due for rotation (next_rotation_at=${status.next_rotation_at}).`);
+  }
+}, rotationCheckMs).unref();
 
 await app.listen({ port, host });
-console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl}, verify links ${verifyUrl}/v/…, key-change alerts ${alertMailer ? 'on' : 'off'})`);
+console.log(`Avow registry on ${host}:${port} (public URL ${publicUrl}, verify links ${verifyUrl}/v/…, active key ${initialRotation.active_kid}, jwks keys ${initialRotation.active_keys}, revoked keys ${initialRotation.revoked_keys}, key-change alerts ${alertMailer ? 'on' : 'off'})`);

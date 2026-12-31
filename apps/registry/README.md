@@ -17,6 +17,10 @@ npm test -w @avowprotocol/registry
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API from browsers (default: `PUBLIC_URL` and `VERIFY_URL`) |
 | `REGISTRY_KEY_JWK` | The registry's private Ed25519 JWK as a JSON string (preferred; inject at runtime via `infisical run`) |
 | `REGISTRY_KEY_FILE` | Fallback path to the registry's private JWK file (used by production docker-compose and local dev if `REGISTRY_KEY_JWK` is unset). Required in production unless `REGISTRY_KEY_JWK` is set; an ephemeral key is generated per start only outside production. |
+| `REGISTRY_PREVIOUS_JWKS` | Optional public-only JWK Set JSON (`{"keys":[...]}`) of previously active signing keys kept at `/.well-known/avow/jwks.json` during rotation overlap so old signatures still verify. Entries with private `"d"` fields are rejected. |
+| `REGISTRY_REVOKED_KEYS` | Optional JSON array of revoked signing keys (`[{"kid":"...","at":1796049999,"reason":"..."}]`) published at `/.well-known/avow/revoked.json` under `revoked_keys` (keeping the standard `revoked` array intact). Revoked keys are automatically excluded from `jwks.json`, and startup fails closed if the active key is listed as revoked. |
+| `REGISTRY_KEY_CREATED_AT` | Optional Unix timestamp (seconds) when the active signing key was created/rotated; used to report `next_rotation_at` and `rotation_due` on `/health` and warn when due. |
+| `REGISTRY_KEY_ROTATION_SECONDS` | Optional positive integer rotation interval in seconds (default: `7776000` = 90 days; e.g. `60` for local testing). |
 | `ADMIN_TOKEN_SHA256` | Hex SHA-256 of the owner's admin token. Turns on the dashboard at `/admin` and `/api/v1/admin/*` (404 when unset). |
 | `AVOW_SMTP_HOST` | Optional SMTP server hostname for key-change alert emails (alerts are off when unset). |
 | `AVOW_SMTP_PORT` | SMTP port (defaults: `587` for `starttls`, `465` for `ssl`, `25` for `none`). |
@@ -31,6 +35,10 @@ Whenever an accepted `POST /api/v1/cards` update changes a card's **operator sig
 
 - `AVOW_SMTP_TO` receives an alert for every key change across all assurance levels (`L0`–`L3`).
 - For domain-verified cards (`L1`–`L3`), the **previous** card's `contact.email` (if present and valid) also receives a separate envelope (so `AVOW_SMTP_TO` is never disclosed), rate-limited to prevent relay abuse. Unverified `L0` `contact.email` addresses are never emailed.
+
+## Key rotation and revoked-key publishing
+
+The registry serves active and overlapping previous public keys at `/.well-known/avow/jwks.json`, publishes revoked signing keys at `/.well-known/avow/revoked.json` (`{ "revoked": [], "revoked_keys": [...] }`), and exposes non-secret `key_rotation` status on `/health`. See [`deploy/README.md`](../../deploy/README.md#key-rotation-every-90-days-and-revoked-key-publishing) for the 90-day rotation procedure and `scripts/rotate-registry-key.mjs`.
 
 ## Owner dashboard and analytics
 

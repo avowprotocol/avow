@@ -1,13 +1,20 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { CompactSign, importJWK } from 'jose';
 import { describe, expect, it } from 'vitest';
-import { createCard, createIntent, createReceipt, generateKeyPair, staticResolver, thumbprint } from '@avowprotocol/sdk';
+import { createCard, createIntent, createReceipt, generateKeyPair, staticResolver, thumbprint, tryVerify, wellKnownResolver } from '@avowprotocol/sdk';
 import { buildRegistry, maskNumber } from '../src/app.js';
+import { keyRotationStatus, loadRegistryKeyState, type KeyRotationStatus, type RevokedKeyEntry } from '../src/key.js';
 import { memoryStore } from '../src/store.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 
-async function setup(revoked: { jti: string }[] = [], extra: { adminTokenSha256?: string; verifyUrl?: string } = {}) {
+async function setup(revoked: { jti: string }[] = [], extra: {
+  adminTokenSha256?: string;
+  verifyUrl?: string;
+  jwks?: { keys: Record<string, unknown>[] };
+  revokedKeys?: RevokedKeyEntry[];
+  keyRotation?: () => KeyRotationStatus;
+} = {}) {
   const opKeys = await generateKeyPair();
   const agentKeys = await generateKeyPair();
   const operator = { ...opKeys, iss: 'avow:voiceops.example:org:voiceops' };
@@ -239,6 +246,99 @@ describe('Avow registry', () => {
     const old = await createIntent({ v: 'avow/0.1', to: { type: 'tel', value: '+447700900124' }, purpose: 'survey', ref: 'survey-1', exp: now() + 3600 }, agent);
     expect((await post(app, '/api/v1/intents', { jws: old })).statusCode).toBe(201);
     expect((await app.inject({ url: '/health' })).json().accepts).toEqual(['avow/0.1', 'avow/0.2']);
+  });
+
+  it('serves rotated multi-key JWKS so old signatures still verify, publishes revoked keys at revoked.json, and exposes rotation status on /health', async () => {
+    const oldKey = await generateKeyPair();
+    const newKey = await generateKeyPair();
+    const revokedKey = await generateKeyPair();
+    const createdAt = now();
+    const iss = 'avow:registry.example:org:registry';
+
+    const oldSignedCard = await createCard({
+      sub: 'avow:registry.example:agent:attestor',
+      kind: 'agent',
+      name: 'Old-signed attestation',
+      operator: { id: iss, name: 'Registry' },
+      ai: true,
+      purposes: ['support'],
+      max_scopes: ['message.send'],
+    }, { ...oldKey, iss });
+
+    const keyState = await loadRegistryKeyState({
+      NODE_ENV: 'production',
+      REGISTRY_KEY_JWK: JSON.stringify(newKey.privateJwk),
+      REGISTRY_PREVIOUS_JWKS: JSON.stringify({ keys: [oldKey.publicJwk, revokedKey.publicJwk] }),
+      REGISTRY_REVOKED_KEYS: JSON.stringify([{ kid: revokedKey.kid, at: createdAt - 60, reason: 'compromised' }]),
+      REGISTRY_KEY_CREATED_AT: String(createdAt),
+      REGISTRY_KEY_ROTATION_SECONDS: '60',
+    });
+
+    const { app } = await setup([], {
+      jwks: keyState.jwks,
+      revokedKeys: keyState.revokedKeys,
+      keyRotation: () => keyRotationStatus(keyState, createdAt + 60),
+    });
+
+    const jwksRes = await app.inject({ url: '/.well-known/avow/jwks.json' });
+    expect(jwksRes.statusCode).toBe(200);
+    expect(jwksRes.headers['cache-control']).toBe('public, max-age=300');
+    const jwksBody = jwksRes.json();
+    expect(jwksBody.keys.map((k: any) => k.kid)).toEqual([newKey.kid, oldKey.kid]);
+    expect(jwksBody.keys.every((k: any) => !('d' in k))).toBe(true);
+
+    // Old signature created before rotation still verifies via wellKnownResolver against the rotated JWKS.
+    const resolver = wellKnownResolver(async (url) => {
+      const r = await app.inject({ url: new URL(url).pathname });
+      return new Response(r.body, { status: r.statusCode, headers: { 'content-type': 'application/json' } });
+    }, { cacheSeconds: 0, urlFor: (domain) => `https://${domain}/.well-known/avow/jwks.json` });
+    const oldVerify = await tryVerify(oldSignedCard, { resolveKey: resolver, expectTyp: 'avow-card+jwt', now: createdAt });
+    expect(oldVerify.ok).toBe(true);
+
+    // New active key signatures verify too.
+    const newSignedCard = await createCard({
+      sub: 'avow:registry.example:agent:attestor',
+      kind: 'agent',
+      name: 'New-signed attestation',
+      operator: { id: iss, name: 'Registry' },
+      ai: true,
+      purposes: ['support'],
+      max_scopes: ['message.send'],
+    }, { ...newKey, iss });
+    const newVerify = await tryVerify(newSignedCard, { resolveKey: resolver, expectTyp: 'avow-card+jwt', now: createdAt });
+    expect(newVerify.ok).toBe(true);
+
+    // Revoked key signature fails verification and is listed at /.well-known/avow/revoked.json.
+    const revokedSignedCard = await createCard({
+      sub: 'avow:registry.example:agent:attestor',
+      kind: 'agent',
+      name: 'Revoked-signed attestation',
+      operator: { id: iss, name: 'Registry' },
+      ai: true,
+      purposes: ['support'],
+      max_scopes: ['message.send'],
+    }, { ...revokedKey, iss });
+    const revokedVerify = await tryVerify(revokedSignedCard, { resolveKey: resolver, expectTyp: 'avow-card+jwt', now: createdAt });
+    expect(revokedVerify.ok).toBe(false);
+
+    const revRes = await app.inject({ url: '/.well-known/avow/revoked.json' });
+    expect(revRes.statusCode).toBe(200);
+    expect(revRes.headers['cache-control']).toBe('public, max-age=300');
+    expect(revRes.json()).toEqual({
+      revoked: [],
+      revoked_keys: [{ kid: revokedKey.kid, at: createdAt - 60, reason: 'compromised' }],
+    });
+
+    const health = (await app.inject({ url: '/health' })).json();
+    expect(health.key_rotation).toMatchObject({
+      active_kid: newKey.kid,
+      active_keys: 2,
+      revoked_keys: 1,
+      rotation_interval_seconds: 60,
+      active_key_created_at: createdAt,
+      next_rotation_at: createdAt + 60,
+      rotation_due: true,
+    });
   });
 
   it('the same intent twice returns the same code', async () => {
