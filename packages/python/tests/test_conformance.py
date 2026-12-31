@@ -271,5 +271,53 @@ def test_every_vector_file_is_covered():
 
     files = sorted(os.listdir(CONFORMANCE / "vectors"))
     assert files == sorted(
-        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json", "witnessed-receipts.json"]
+        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json", "witnessed-receipts.json", "banking.json"]
     )
+
+
+# ------------------------------------------------------------------ banking.json (AP-0005, draft)
+
+from avow import AvowError as _AvowError, check_transaction, party_hash, transaction_hash  # noqa: E402
+
+BANKING = load_vectors("banking.json")
+
+
+@pytest.mark.parametrize("v", BANKING["vectors"], ids=_ids(BANKING["vectors"]))
+def test_banking(v):
+    replay = memory_replay_store()
+    for n in v.get("used_nonces", []):
+        replay.put_if_absent(f"avow:txn:{n}", "used", BANKING["now"] + 7200, BANKING["now"])
+    revoked = v.get("revoked", [])
+    r = check_transaction(
+        v["txn"],
+        submission=v["submission"],
+        approvals=v.get("approvals"),
+        grants=v.get("grants", BANKING["grants"]),
+        trusted_roots=BANKING["trusted_roots"],
+        resolve_key=DOMAIN_RESOLVER,
+        now=v.get("now", BANKING["now"]),
+        is_revoked=lambda iss, jti: any(x["iss"] == iss and x["jti"] == jti for x in revoked),
+        replay=replay,
+    )
+    if r.ok:
+        got = {"ok": True, "approvers": [a["id"] for a in r.approvers]}
+    else:
+        got = {"ok": False, "error": r.code}
+        if r.fields:
+            got["fields"] = r.fields
+    assert got == v["expect"], r.reason
+
+
+@pytest.mark.parametrize("v", BANKING["txn_hashes"], ids=_ids(BANKING["txn_hashes"]))
+def test_txn_hash(v):
+    if v.get("expect_error"):
+        with pytest.raises(_AvowError) as e:
+            transaction_hash(v["txn"])
+        assert e.value.code == v["expect_error"]
+    else:
+        assert transaction_hash(v["txn"]) == v["expect"]
+
+
+@pytest.mark.parametrize("v", BANKING["party_hashes"], ids=_ids(BANKING["party_hashes"]))
+def test_party_hash(v):
+    assert party_hash(v["type"], v["value"], v["nonce"]) == v["expect"]

@@ -28,6 +28,7 @@ def _describe(typ: str) -> str:
         TYP["grant"]: "grant",
         TYP["envelope"]: "envelope",
         TYP["receipt"]: "receipt",
+        TYP["approval"]: "approval",
     }.get(typ, "object")
 
 

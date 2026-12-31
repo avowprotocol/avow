@@ -57,7 +57,21 @@ export type AvowErrorCode =
   | 'tool_mismatch'
   // Gateways and witnessed receipts (AP-0002, draft)
   | 'not_a_gateway'
-  | 'not_seen_by_gateway';
+  | 'not_seen_by_gateway'
+  // Transaction approvals (AP-0005, draft)
+  | 'txn_expired'
+  | 'approval_missing'
+  | 'approval_mismatch'
+  | 'approval_rejected'
+  | 'approval_expired'
+  | 'approver_not_authorised'
+  | 'approver_limit_exceeded'
+  | 'self_approval'
+  | 'duplicate_approver'
+  | 'no_approval_rule'
+  | 'auth_required'
+  | 'auth_insufficient'
+  | 'auth_expired';
 
 export class AvowError extends Error {
   readonly code: AvowErrorCode;

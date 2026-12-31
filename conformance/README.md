@@ -17,6 +17,7 @@ conformance/
     tools.json             canonical JSON, tool description hashes and tool checks (§4.1)
     limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
     witnessed-receipts.json  gateways, witnessed receipts and labels (Core 0.3 §4.2, §8.2, §11.1)
+    banking.json           transaction-bound approvals and maker-checker rules (AP-0005, draft, not normative)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 
@@ -121,6 +122,14 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 - `chains`: witnessed receipts in the gateway's log, checked as in receipt-chains.json with the gateway card's keys. Expect `ok` and `head`.
 - `labels`: the public label (§11.1). `card` is a card from this file (verify it first) or `null` when nothing was found; `revoked`, `stopped` and `reported` are flags. Revoked, stopped or reported gives `reported`; no card gives `unverified`; a card with `custody` gives `wrapped`; otherwise `verified`.
 
+## banking.json (AP-0005, draft)
+
+**Not normative.** Core 0.3 conformance does not need it. Background and full check order: [AP-0005](../spec/proposals/AP-0005-transaction-approvals.md) §6. Keys for every signer here are in `keys/jwks/northstar.example.json`.
+
+- `vectors`: each has `txn`, the maker's `submission`, `approvals`, and optionally `grants` (else use the file's `grants`), `now` (else the file's), `used_nonces` and `revoked` (`{iss, jti}` pairs). Call your `checkTransaction` with `trusted_roots` from the file and a replay store that already holds `avow:txn:<nonce>` for each used nonce. Expect `{ "ok": true, "approvers": [<ids in order>] }` or `{ "ok": false, "error", "fields"? }`.
+- `txn_hashes`: `txn` → `expect` (the `txn_hash`), or `expect_error` (`invalid_payload`) for a transaction that is not well-formed (e.g. amount `"200000.00"`).
+- `party_hashes`: `type`, `value`, `nonce` → `expect`.
+
 ## Error codes
 
 | Code | Status | Meaning |
@@ -148,6 +157,7 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 | `log_mismatch`, `seq_gap`, `prev_mismatch` | n/a | the receipt chain is broken |
 | `tool_not_listed`, `tool_mismatch` | n/a | the tool is not in the card, or its description differs from the signed one |
 | `not_a_gateway`, `not_seen_by_gateway` | n/a | (AP-0002 draft) the signer is not a gateway the agent named, or a `sip` gateway claims an action it cannot see |
+| `txn_expired`, `approval_missing`, `approval_mismatch`, `approval_rejected`, `approval_expired`, `approver_not_authorised`, `approver_limit_exceeded`, `self_approval`, `duplicate_approver`, `no_approval_rule` | n/a | (AP-0005 draft) the transaction is not approved as its rules require, or an approval does not match it |
 
 ## Regenerating
 

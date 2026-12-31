@@ -38,6 +38,24 @@ export {
   type WellKnownOptions,
 } from './resolvers.js';
 export { checkAction, statusFor, type CheckActionInput, type CheckActionResult } from './check.js';
+// Transaction-bound approvals and maker-checker rules (proposal AP-0005, draft).
+export {
+  partyHash,
+  transactionHash,
+  txnDiff,
+  compareAmounts,
+  numberToDecimal,
+  approvalAssurance,
+  createApproval,
+  checkTransaction,
+  createTransactionReceipt,
+  type ApprovalInput,
+  type ApproverInfo,
+  type CheckTransactionOptions,
+  type CheckTransactionResult,
+  type TransactionReceiptOptions,
+} from './banking.js';
+export { validateTransaction, validateApprovalRules, DECIMAL_PATTERN } from './validate.js';
 export {
   trustLabel,
   statusLabel,

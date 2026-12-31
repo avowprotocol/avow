@@ -8,6 +8,11 @@ from __future__ import annotations
 from .check import check_action, status_for
 from .constants import (
     ALL_TYPS,
+    APPROVAL_DECISIONS,
+    APPROVE_SCOPE,
+    ASSURANCE_LEVELS,
+    DEFAULT_APPROVAL_AUTH_MAX_AGE_SECONDS,
+    TXN_FIELDS,
     BASES,
     CARD_KINDS,
     COUNTERPARTY_TYPES,
@@ -74,7 +79,19 @@ from .a2a import (
     read_a2a_payload,
     with_a2a_extension,
 )
-from .validate import validate_payload
+from .banking import (
+    CheckTransactionResult,
+    approval_assurance,
+    check_transaction,
+    compare_amounts,
+    create_approval,
+    create_transaction_receipt,
+    number_to_decimal,
+    party_hash,
+    transaction_hash,
+    txn_diff,
+)
+from .validate import DECIMAL_PATTERN, validate_approval_rules, validate_payload, validate_transaction
 from .verify import try_verify, verify
 
 __version__ = "0.7.0"
@@ -106,5 +123,10 @@ __all__ = [
     "read_a2a_payload", "check_a2a_message",
     "Signer", "KeyResolver", "RevocationChecker",
     "GrantChainResult", "ReceiptChainResult", "CheckActionResult", "CheckToolResult",
+    # AP-0005 (draft): transaction-bound approvals
+    "APPROVAL_DECISIONS", "APPROVE_SCOPE", "ASSURANCE_LEVELS", "DEFAULT_APPROVAL_AUTH_MAX_AGE_SECONDS", "TXN_FIELDS",
+    "DECIMAL_PATTERN", "validate_transaction", "validate_approval_rules",
+    "party_hash", "transaction_hash", "txn_diff", "compare_amounts", "number_to_decimal", "approval_assurance",
+    "create_approval", "check_transaction", "create_transaction_receipt", "CheckTransactionResult",
     "__version__",
 ]

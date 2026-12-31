@@ -412,12 +412,121 @@ def _validate_receipt(p: Obj) -> None:
             _fail(f"{path}.subject", "must differ from iss: a receipt about the signer itself has no subject")
 
 
+# ---- Transaction approvals (AP-0005, draft) ---------------------------------------------------
+
+#: Canonical decimal amount (AP-0005 §2.1): no sign, no leading zeros, no trailing zeros, at most 6 decimals.
+DECIMAL_PATTERN = re.compile(r"(0|[1-9][0-9]{0,17})(\.[0-9]{0,5}[1-9])?")
+_NONCE = re.compile(r"[A-Za-z0-9_-]{16,128}")
+_CODE = re.compile(r"[a-z][a-z0-9_-]{0,39}")
+
+
+def _is_decimal(v: Any) -> bool:
+    return isinstance(v, str) and DECIMAL_PATTERN.fullmatch(v) is not None
+
+
+def _is_code(v: Any) -> bool:
+    return isinstance(v, str) and _CODE.fullmatch(v) is not None
+
+
+def _validate_party(v: Any, path: str) -> None:
+    if not _is_object(v):
+        _fail(path, 'must be {"type", "hash", "name_hint"?, "mask"?}')
+    if not _is_code(v.get("type")):
+        _fail(f"{path}.type", 'must be a short lowercase code such as "account", "upi" or "iban"')
+    if not is_hash(v.get("hash")):
+        _fail(f"{path}.hash", 'must be a hash "sha256:<base64url>" (partyHash of the identifier)')
+    for k, mx in (("name_hint", 140), ("mask", 34)):
+        if k in v and (not isinstance(v[k], str) or len(v[k]) > mx):
+            _fail(f"{path}.{k}", f"must be a string of at most {mx} characters")
+
+
+def validate_transaction(v: Any, path: str = "txn") -> None:
+    """Raises an AvowError (invalid_payload) describing the first problem with a transaction (AP-0005 §2)."""
+    if not _is_object(v):
+        _fail(path, "must be a JSON object")
+    action = _require_string(v, "action", path)
+    if not is_valid_scope(action) or action.endswith("*"):
+        _fail(f"{path}.action", f'must be a single scope such as "payment.initiate" (got {_show(action)})')
+    a = v.get("amount")
+    if not _is_object(a) or not _is_decimal(a.get("value")):
+        _fail(
+            f"{path}.amount.value",
+            'must be a canonical decimal string such as "200000" or "1500.5" (no leading or trailing zeros, at most 6 decimals)',
+        )
+    if not (isinstance(a.get("currency"), str) and _CURRENCY.fullmatch(a["currency"])):
+        _fail(f"{path}.amount.currency", 'must be an ISO 4217 code such as "INR"')
+    _validate_party(v.get("beneficiary"), f"{path}.beneficiary")
+    if "debit" in v:
+        _validate_party(v["debit"], f"{path}.debit")
+    if not _is_code(v.get("purpose")):
+        _fail(f"{path}.purpose", 'must be a short lowercase code such as "invoice_payment"')
+    if "reference" in v and (not isinstance(v["reference"], str) or len(v["reference"]) > 140):
+        _fail(f"{path}.reference", "must be a string of at most 140 characters")
+    if not _is_unix_time(v.get("exp")):
+        _fail(f"{path}.exp", "must be a Unix time in seconds (integer)")
+    if not (isinstance(v.get("nonce"), str) and _NONCE.fullmatch(v["nonce"])):
+        _fail(f"{path}.nonce", "must be 16-128 random base64url characters")
+
+
+def validate_approval_rules(v: Any, path: str = "limits.approvals") -> None:
+    """Raises an AvowError (invalid_payload) when limits.approvals is not a list of valid rules (AP-0005 §4)."""
+    if not _is_array(v) or len(v) == 0:
+        _fail(path, "must be a non-empty array of rules")
+    for i, r in enumerate(v):
+        p = f"{path}[{i}]"
+        if not _is_object(r):
+            _fail(p, 'must be {"currency", "count", "over"?, "up_to"?, "roles"?, "min_assurance"?, "max_auth_age_seconds"?}')
+        if not (isinstance(r.get("currency"), str) and _CURRENCY.fullmatch(r["currency"])):
+            _fail(f"{p}.currency", 'must be an ISO 4217 code such as "INR"')
+        for k in ("over", "up_to"):
+            if k in r and not _is_decimal(r[k]):
+                _fail(f"{p}.{k}", 'must be a canonical decimal string such as "100000"')
+        if not (is_integer(r.get("count")) and r["count"] >= 1):
+            _fail(f"{p}.count", "must be an integer >= 1")
+        if "roles" in r:
+            roles = _string_array(r["roles"], f"{p}.roles", _is_code, 'roles are short lowercase codes such as "director"')
+            if len(roles) == 0:
+                _fail(f"{p}.roles", "must not be empty (leave it out to allow any role)")
+        if "min_assurance" in r and r["min_assurance"] not in ("low", "medium", "high"):
+            _fail(f"{p}.min_assurance", 'must be "low", "medium" or "high"')
+        if "max_auth_age_seconds" in r and not (is_integer(r["max_auth_age_seconds"]) and r["max_auth_age_seconds"] >= 1):
+            _fail(f"{p}.max_auth_age_seconds", "must be a positive integer")
+
+
+def _validate_approval(p: Obj) -> None:
+    path = "approval"
+    _validate_common(p, path, True)
+    if p.get("decision") not in ("submit", "approve", "reject"):
+        _fail(f"{path}.decision", 'must be "submit", "approve" or "reject"')
+    validate_transaction(p.get("txn"), f"{path}.txn")
+    _require_hash(p, "txn_hash", path)
+    _require_hash(p, "grant", path)
+    if "role" in p and not _is_code(p["role"]):
+        _fail(f"{path}.role", 'must be a short lowercase code such as "director"')
+    if "note" in p and (not isinstance(p["note"], str) or len(p["note"]) > 280):
+        _fail(f"{path}.note", "must be a string of at most 280 characters")
+    if "auth" in p:
+        a = p["auth"]
+        if not _is_object(a):
+            _fail(f"{path}.auth", 'must be {"amr", "auth_at", "assurance"?, "auth_ref"?, "webauthn"?}')
+        amr = _string_array(a.get("amr"), f"{path}.auth.amr")
+        if len(set(amr)) != len(amr):
+            _fail(f"{path}.auth.amr", "must not repeat a method")
+        if not _is_unix_time(a.get("auth_at")):
+            _fail(f"{path}.auth.auth_at", "must be a Unix time in seconds (integer)")
+        _optional_string(a, "assurance", f"{path}.auth")
+        _optional_string(a, "auth_ref", f"{path}.auth")
+        if "webauthn" in a and not _is_object(a["webauthn"]):
+            _fail(f"{path}.auth.webauthn", "must be an object")
+
+
 _VALIDATORS: Dict[str, Callable[[Obj], None]] = {
     TYP["card"]: _validate_card,
     TYP["intent"]: _validate_intent,
     TYP["grant"]: _validate_grant,
     TYP["envelope"]: _validate_envelope,
     TYP["receipt"]: _validate_receipt,
+    TYP["approval"]: _validate_approval,
 }
 
 

@@ -19,6 +19,9 @@ import {
   verifyReceiptChain,
   verifyWitnessedReceipt,
   statusLabel,
+  checkTransaction,
+  transactionHash,
+  partyHash,
   type CardPayload,
   type JwkSet,
   type KeyResolver,
@@ -124,6 +127,38 @@ describe('conformance: witnessed-receipts.json (Core 0.3 §4.2, §8.2, §11.1)',
       const r = await verifyReceiptChain(c.receipts, { resolveKey: cardKeyResolver(gw, domainResolver), now: file.now });
       expect({ ok: r.ok, head: r.head }).toEqual(c.expect);
     });
+  }
+});
+
+describe('conformance: banking.json (AP-0005, draft)', async () => {
+  const file = load('banking.json');
+  for (const v of file.vectors) {
+    it(`${v.id}: ${v.description}`, async () => {
+      const replay = memoryReplayStore();
+      for (const n of v.used_nonces ?? []) await replay.putIfAbsent(`avow:txn:${n}`, 'used', file.now + 7200, file.now);
+      const revoked: { iss: string; jti: string }[] = v.revoked ?? [];
+      const r = await checkTransaction(v.txn, {
+        submission: v.submission,
+        approvals: v.approvals,
+        grants: v.grants ?? file.grants,
+        trustedRoots: file.trusted_roots,
+        resolveKey: domainResolver,
+        now: v.now ?? file.now,
+        isRevoked: async (iss, jti) => revoked.some((x) => x.iss === iss && x.jti === jti),
+        replay,
+      });
+      const got = r.ok ? { ok: true, approvers: r.approvers!.map((a) => a.id) } : { ok: false, error: r.code, ...(r.fields ? { fields: r.fields } : {}) };
+      expect(got, r.reason).toEqual(v.expect);
+    });
+  }
+  for (const v of file.txn_hashes) {
+    it(`${v.id}: ${v.description}`, async () => {
+      if (v.expect_error) await expect(transactionHash(v.txn)).rejects.toMatchObject({ code: v.expect_error });
+      else expect(await transactionHash(v.txn)).toBe(v.expect);
+    });
+  }
+  for (const v of file.party_hashes) {
+    it(v.id, async () => expect(await partyHash(v.type, v.value, v.nonce)).toBe(v.expect));
   }
 });
 
