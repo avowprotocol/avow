@@ -6,6 +6,8 @@
 //   AVOW_NOINDEX   set to 1 before launch: every page gets <meta name="robots" content="noindex, nofollow">
 //                  and robots.txt disallows all crawlers. Unset (default) = indexable, AI crawlers welcome.
 // Blog posts are Markdown files with front matter in src/blog/<slug>.md (see src/pages/blog.mjs).
+//   AVOW_BLOG_EXTRA_DIR  optional directory with more posts in the same format (the automatic blog writer,
+//                        tools/blogwriter). On a slug clash the built-in post in src/blog wins.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -48,11 +50,23 @@ export async function build({ quiet = false } = {}) {
   // Blog posts
   const blogDir = join(root, "src/blog");
   const hasImage = (p) => existsSync(join(root, "public", p));
-  const posts = blog.sortPosts(
-    (existsSync(blogDir) ? readdirSync(blogDir) : [])
-      .filter((f) => f.endsWith(".md"))
-      .map((f) => blog.parsePost(f.slice(0, -3), readFileSync(join(blogDir, f), "utf8")))
-  );
+  const readPosts = (dir) =>
+    (existsSync(dir) ? readdirSync(dir) : [])
+      .filter((f) => f.endsWith(".md") && /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(f))
+      .map((f) => blog.parsePost(f.slice(0, -3), readFileSync(join(dir, f), "utf8")));
+  const builtIn = readPosts(blogDir);
+  const extraDir = process.env.AVOW_BLOG_EXTRA_DIR ? resolve(process.env.AVOW_BLOG_EXTRA_DIR) : null;
+  const taken = new Set(builtIn.map((p) => p.slug));
+  const extra = [];
+  for (const p of extraDir ? readPosts(extraDir) : []) {
+    if (taken.has(p.slug)) {
+      console.warn(`warning: ${extraDir}/${p.slug}.md has the same slug as a built-in post; the built-in post wins`);
+      continue;
+    }
+    taken.add(p.slug);
+    extra.push(p);
+  }
+  const posts = blog.sortPosts([...builtIn, ...extra]);
 
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });

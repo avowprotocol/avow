@@ -485,3 +485,16 @@ textarea.token-input:focus { border-color: var(--accent); outline: none; box-sha
 .btn-report { color: var(--bad); border-color: var(--bad); font-weight: 650; justify-self: start; min-height: 44px; }
 .btn-report:hover { background: var(--bad-soft); border-color: var(--bad); }
 .result-reports { margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); font-weight: 650; }
+
+/* Automatic blog posts (tools/blogwriter): AI note and sources list */
+.post-note {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line-2);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  color: var(--muted);
+  font-size: 0.95em;
+}
+.post-sources { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.post-sources ul { padding-left: 1.2rem; }
+.post-sources li { margin: 0.3rem 0; overflow-wrap: anywhere; }
