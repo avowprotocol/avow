@@ -224,7 +224,7 @@ Everything below is **behind a per-agent switch** (`avow.enabled`, off by defaul
 | Failure | Default | Configurable |
 |---|---|---|
 | Gateway does not answer `/v1/calls` within 1.5 s | **Do not call; retry the contact later.** | `fail_open: true` per agent: call without a code, the agent does not mention a code, the platform logs it. |
-| Registry down (no code) | Gateway answers `allow` with `code: null`; agent says nothing about a code; receipt `call.start` notes `detail.code: "unavailable"`. | `require_code: true` → deny instead. |
+| Registry down (no code) | Gateway answers `allow` with `code: null`; agent says nothing about a code; receipt `call.start` notes `detail.verify_code: "unavailable"`. | `require_code: true` → deny instead. |
 | Gateway down during a call | Tools: deny (safe side). The call continues; the agent says it will follow up. | `actions_fail_open` per tool, for harmless tools only. |
 | Receipt write fails | Action is not allowed (no action without a record). | none |
 

@@ -180,7 +180,7 @@ export function buildGateway(o: GatewayOptions): Gateway {
       };
       if (decision.result === 'deny') {
         const answer = denyBody(decision, { call: callId });
-        await writeReceipt({ subject: agent.id, action: 'call.start', outcome: 'denied', grant: agent.grantHash, detail: { call_ref: callRef, counterparty: { type: 'tel', hash: person }, purpose, reason: decision.reason }, display: decision.display }).catch(() => undefined);
+        await writeReceipt({ subject: agent.id, action: 'call.start', outcome: 'denied', grant: agent.grantHash, detail: { call_ref: callRef, counterparty: { type: 'tel', hash: person }, purpose, code: decision.reason }, display: decision.display }).catch(() => undefined);
         await save('denied', answer, null, null);
         return { code: 200, body: answer };
       }
@@ -207,7 +207,7 @@ export function buildGateway(o: GatewayOptions): Gateway {
         if (agent.config.require_code) {
           const d = { reason: 'code_unavailable', display: 'No verify code could be issued, and this agent may only call with one.' };
           const answer = denyBody(d, { call: callId });
-          await writeReceipt({ subject: agent.id, action: 'call.start', outcome: 'denied', intent: intentHash, grant: agent.grantHash, detail: { call_ref: callRef, counterparty: { type: 'tel', hash: person }, purpose, reason: d.reason }, display: d.display }).catch(() => undefined);
+          await writeReceipt({ subject: agent.id, action: 'call.start', outcome: 'denied', intent: intentHash, grant: agent.grantHash, detail: { call_ref: callRef, counterparty: { type: 'tel', hash: person }, purpose, code: d.reason }, display: d.display }).catch(() => undefined);
           await save('denied', answer, intentHash, null);
           return { code: 200, body: answer };
         }
@@ -216,7 +216,7 @@ export function buildGateway(o: GatewayOptions): Gateway {
       try {
         await writeReceipt({
           subject: agent.id, action: 'call.start', outcome: 'done', intent: intentHash, grant: agent.grantHash,
-          detail: { call_ref: callRef, direction, counterparty: { type: 'tel', hash: person }, purpose, code: code ? 'issued' : 'unavailable' },
+          detail: { call_ref: callRef, direction, counterparty: { type: 'tel', hash: person }, purpose, verify_code: code ? 'issued' : 'unavailable' },
           display: `${agent.card.name} was allowed to place a ${purpose} call${code ? ' with a verify code' : ' (no verify code was available)'}.`,
         });
       } catch {
@@ -250,7 +250,7 @@ export function buildGateway(o: GatewayOptions): Gateway {
   /** Ends a call: open actions get a "failed" receipt (no result was reported), then the call.end receipt. */
   const endCall = async (call: CallRecord, agent: LoadedAgent, outcome: Outcome, detail: Body, evidence: Evidence[] = []) => {
     for (const a of await o.store.openActions(call.id)) {
-      await writeReceipt({ subject: agent.id, action: a.action, outcome: 'failed', intent: call.intentHash, grant: agent.grantHash, detail: { call: call.id, action: a.id, reason: 'no result was reported before the call ended' }, display: `No result was reported for ${a.action}.` });
+      await writeReceipt({ subject: agent.id, action: a.action, outcome: 'failed', intent: call.intentHash, grant: agent.grantHash, detail: { call: call.id, action: a.id, code: 'no_result', reason: 'no result was reported before the call ended' }, display: `No result was reported for ${a.action}.` });
       await o.store.updateAction(a.id, 'failed');
     }
     const r = await writeReceipt({
@@ -300,7 +300,7 @@ export function buildGateway(o: GatewayOptions): Gateway {
     const d = await checkAction(agent, { action, amount }, { now: now(), isRevoked: o.isRevoked, isStopped: (a) => o.store.isStopped(a) });
     const detail = { call: call.id, ...(amount ? { amount } : {}) };
     if (d.result === 'deny') {
-      await writeReceipt({ subject: agent.id, action, outcome: 'denied', intent: call.intentHash, grant: agent.grantHash, detail: { ...detail, reason: d.reason }, display: d.display }).catch(() => undefined);
+      await writeReceipt({ subject: agent.id, action, outcome: 'denied', intent: call.intentHash, grant: agent.grantHash, detail: { ...detail, code: d.reason }, display: d.display }).catch(() => undefined);
       return denyBody(d);
     }
     const id = `act_${randomUUID()}`;

@@ -90,7 +90,7 @@ describe('gateway messages', () => {
     const r = (await post('/v1/messages', msg({ channel: 'whatsapp' }))).json();
     expect(r).toMatchObject({ result: 'deny', reason: 'outside_hours' });
     expect(registry.intents).toHaveLength(0);
-    expect((await payloads())[0]).toMatchObject({ action: 'message.send:whatsapp', outcome: 'denied', subject: AGENT_ID, detail: { reason: 'outside_hours' } });
+    expect((await payloads())[0]).toMatchObject({ action: 'message.send:whatsapp', outcome: 'denied', subject: AGENT_ID, detail: { code: 'outside_hours' } });
   });
 
   it('countries apply to numbers, not to email', async () => {
@@ -184,7 +184,7 @@ describe('gateway messages', () => {
     const ps = await payloads();
     expect(ps.map((p) => `${p.action}:${p.outcome}`)).toEqual(['message.send:sms:done', 'message.send:sms:done', 'message.send:email:failed']);
     expect(ps[0]!.evidence).toEqual([{ type: 'message', hash: await hash(body) }]);
-    expect(ps[0]).toMatchObject({ subject: AGENT_ID, intent: sms.intent_hash, detail: { status: 'sent', channel: 'sms', code: 'issued' } });
+    expect(ps[0]).toMatchObject({ subject: AGENT_ID, intent: sms.intent_hash, detail: { status: 'sent', channel: 'sms', verify_code: 'issued' } });
     expect(ps[1]!.detail).toMatchObject({ status: 'delivered' });
 
     const rs = await receipts();
@@ -209,7 +209,7 @@ describe('gateway messages', () => {
     m.sign!.exp = 1; // pretend it expired
     (store as any).staleMessages = async () => [m];
     expect(await app.sweepMessages()).toBe(1);
-    expect((await payloads()).at(-1)).toMatchObject({ action: 'message.send:sms', outcome: 'failed', detail: { reason: 'no result was reported before the intent expired' } });
+    expect((await payloads()).at(-1)).toMatchObject({ action: 'message.send:sms', outcome: 'failed', detail: { code: 'no_result', reason: 'no result was reported before the intent expired' } });
   });
 
   it('STOP reply: opt-out receipt, then the next message is denied; other replies change nothing', async () => {

@@ -18,6 +18,7 @@ import {
   verifyGrantChain,
   verifyReceiptChain,
   verifyWitnessedReceipt,
+  statusLabel,
   type CardPayload,
   type JwkSet,
   type KeyResolver,
@@ -103,12 +104,18 @@ describe('conformance: receipt-chains.json', async () => {
   }
 });
 
-describe('conformance: witnessed-receipts.json (AP-0002, draft)', async () => {
+describe('conformance: witnessed-receipts.json (Core 0.3 §4.2, §8.2, §11.1)', async () => {
   const file = load('witnessed-receipts.json');
   for (const v of file.vectors) {
     it(`${v.id}: ${v.description}`, async () => {
       const r = await verifyWitnessedReceipt(v.receipt, { resolveKey: domainResolver, gatewayCard: v.gateway_card, subjectCard: v.subject_card, now: file.now });
       expect(r.ok ? { ok: true, label: r.label, gateway: r.gateway, subject: r.subject } : { ok: false, error: r.code }).toEqual(v.expect);
+    });
+  }
+  for (const v of file.labels) {
+    it(`${v.id}: ${v.description}`, async () => {
+      const card = v.card ? (await verify(v.card, { resolveKey: domainResolver, now: file.now, expectTyp: 'avow-card+jwt' })).payload : null;
+      expect(statusLabel({ card, revoked: !!v.revoked, stopped: !!v.stopped, reported: !!v.reported })).toBe(v.expect);
     });
   }
   for (const c of file.chains) {

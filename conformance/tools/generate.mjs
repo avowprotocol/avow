@@ -912,6 +912,19 @@ for (const v of witnessedVectors) {
   const got = r.ok ? { ok: true, label: r.label, gateway: r.gateway, subject: r.subject } : { ok: false, error: r.code };
   if (JSON.stringify(got) !== JSON.stringify(v.expect)) throw new Error(`witnessed vector ${v.id} does not match the SDK: ${JSON.stringify(got)}`);
 }
+// Labels (Core 0.3 §11.1): `card` is a card from this file (verify it first), or null when nothing was found.
+const labelVectors = [
+  { id: 'label-verified', description: 'An agent that signs for itself is Verified.', card: miraCard, expect: 'verified' },
+  { id: 'label-wrapped', description: 'An agent whose key a gateway holds (custody) is Wrapped, never plain Verified.', card: priyaCard, expect: 'wrapped' },
+  { id: 'label-unverified', description: 'No card found: Unverified (no proof, not an accusation).', card: null, expect: 'unverified' },
+  { id: 'label-revoked', description: 'Revoked wins over Wrapped: Reported.', card: priyaCard, revoked: true, expect: 'reported' },
+  { id: 'label-stopped', description: 'Stopped by its operator: Reported.', card: miraCard, stopped: true, expect: 'reported' },
+  { id: 'label-reported', description: 'Enough reports (registry policy): Reported.', card: miraCard, reported: true, expect: 'reported' },
+];
+for (const v of labelVectors) {
+  const got = avow.statusLabel({ card: v.card ? avow.decode(v.card).payload : null, revoked: !!v.revoked, stopped: !!v.stopped, reported: !!v.reported });
+  if (got !== v.expect) throw new Error(`label vector ${v.id} does not match the SDK: ${got}`);
+}
 const witnessedChain = { id: 'witnessed-chain', description: 'Three witnessed receipts in the gateway\'s own log (log = iss = gateway).', receipts: witnessed, gateway_card: hookGatewayCard, expect: { ok: true, head: await avow.hash(witnessed[2]) } };
 
 // ================================================================ hash.json
@@ -939,9 +952,10 @@ await writeJson(join(vectorsDir, 'grant-chains.json'), { ...header('Grant delega
 await writeJson(join(vectorsDir, 'check-action.json'), { ...header('Receiving an action: envelope, intent, grants and card together (§7, §9.1)'), vectors: checkVectors });
 await writeJson(join(vectorsDir, 'receipt-chains.json'), { ...header('Receipt hash chains (§8)'), vectors: receiptVectors });
 await writeJson(join(vectorsDir, 'witnessed-receipts.json'), {
-  ...header('Gateways and witnessed receipts (proposal AP-0002, draft: NOT normative for Core 0.2)', { now: NOW + 600 }),
+  ...header('Gateways, witnessed receipts and labels (Core 0.3 §4.2, §8.2, §11.1)', { now: NOW + 600 }),
   chains: [witnessedChain],
   vectors: witnessedVectors,
+  labels: labelVectors,
 });
 await writeJson(join(vectorsDir, 'hash.json'), { ...header('Avow hashes (§3.3)'), vectors: hashVectors });
 await writeJson(join(vectorsDir, 'tools.json'), {

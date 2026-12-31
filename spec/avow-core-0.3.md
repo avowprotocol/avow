@@ -253,7 +253,7 @@ Many agents will never sign Avow objects themselves. A gateway run by the operat
 { "gateway": { "channels": ["voice", "whatsapp"], "mode": "hook" } }
 ```
 
-- `channels`: the channels it covers, a non-empty list of distinct values from `voice`, `whatsapp`, `sms`, `email`, `http`, `mcp`.
+- `channels`: the channels it covers, a non-empty list of distinct values from `voice`, `whatsapp`, `sms`, `rcs`, `email`, `http`, `mcp`.
 - `mode`: how it sees traffic.
   - `hook`: the platform reports each step to the gateway, including tool actions.
   - `proxy`: the gateway sits in the HTTP or MCP traffic and sees what passes through it.
@@ -520,7 +520,7 @@ Rules:
 
 A refusal is a record too, not only a response. When a receiver or gateway refuses an action, it SHOULD sign a receipt with `outcome: "denied"`:
 - `envelope`, `intent` and `grant` are the hashes of the objects it actually received and checked (leave out those it did not receive);
-- `detail` carries the stable reason code, for example `scope_denied` or `outside_hours`. The RECOMMENDED key is `detail.code` (§16);
+- `detail.code` SHOULD carry the stable reason code, for example `scope_denied` or `outside_hours`. `detail.reason` MAY add a short human-readable explanation. This is the same pair (`code`, `reason`) that SDK check results use. The same rule applies to `failed` receipts a sender or gateway writes itself, for example `detail.code: "no_result"` when no result was reported;
 - it MUST NOT include message content beyond what the referenced hashes already commit to.
 
 When the sender was authenticated (card, intent and envelope signatures verified) and a later check failed, the receiver SHOULD sign a denied receipt. When the sender was not authenticated (malformed objects, bad signatures, no Avow objects), the receiver MAY sign one, but SHOULD rate-limit doing so, for example per sending domain or IP. Otherwise anyone could make it sign, and grow its log, without limit. It MAY keep only an unsigned local log entry instead.
@@ -783,7 +783,7 @@ The test vectors in `conformance/vectors/` are normative, except where marked:
 | `witnessed-receipts.json` | witnessed receipts and the gateway and custody checks of §8.2 | normative from 0.3 |
 | `actions.json` | AP-0001 action scopes | informative (proposal) |
 
-There are no vectors yet for: labels (§11.1), denied and streaming receipts (§8.1, §8.3), the A2A body hash (§9.5; covered by SDK tests only), the canonical message text and email headers (§9.3, §9.6), stop words (§9.3), and human authentication (§6.4, §8.5). Implementations SHOULD follow the text until they exist.
+Labels (§11.1) are covered by `labels` in `witnessed-receipts.json`. There are no vectors yet for: denied and streaming receipts (§8.1, §8.3), the A2A body hash (§9.5; covered by SDK tests only), the canonical message text and email headers (§9.3, §9.6), stop words (§9.3), and human authentication (§6.4, §8.5). Implementations SHOULD follow the text until they exist.
 
 ## 15. Implementation status (informative)
 
@@ -804,13 +804,11 @@ There are no vectors yet for: labels (§11.1), denied and streaming receipts (§
 ## 16. Open questions for 1.0
 
 1. **Version string.** 0.3 objects keep `v: "avow/0.2"` because nothing breaks. Should 1.0 move to `avow/1.0` and keep accepting `avow/0.2`?
-2. **Reason codes in denied receipts.** The SDK's A2A helpers write `detail.code`; the reference gateway writes `detail.reason`. Pick one name for 1.0 (§8.1).
-3. **RCS on gateway cards.** The gateway sends RCS, but `rcs` is not in the `gateway.channels` list (§4.2). Add it?
-4. **Registry level for gateway cards.** Require L1 for every gateway card?
-5. **Human authentication.** Keep `amr`, `assurance`, `auth_ref`, `auth_at` in `detail`, or make them top-level receipt fields? Use `low` / `medium` / `high`, or NIST-style `aal1`–`aal3`? Can one `auth_ref` cover several actions in one call? Should keypad isolation (§9.2) be a MUST for telephony profiles? Which liveness check makes `voice` acceptable?
-6. **Naming.** "Assurance" now means both operator vetting (L0–L3, §4) and authentication strength (§6.4). Rename one?
-7. **Local stop words.** Which words count for Tamil, Hindi and other languages? Only native-speaker-reviewed lists should become part of the spec.
-8. **Inbound messages.** A person who writes first is not covered yet, except opt-out replies.
-9. **A2A.** Make `card_hash` required? Which A2A error code should a trust refusal use? Propose the binding to the A2A extensions list once two independent implementations exist?
-10. **Status lookup.** Should the question and answer format of §11.2 become normative, so any registry can serve the same apps?
-11. **Transparency log.** When to replace published log heads with a Merkle log (RFC 6962)?
+2. **Registry level for gateway cards.** Require L1 for every gateway card?
+3. **Human authentication.** Keep `amr`, `assurance`, `auth_ref`, `auth_at` in `detail`, or make them top-level receipt fields? Use `low` / `medium` / `high`, or NIST-style `aal1`–`aal3`? Can one `auth_ref` cover several actions in one call? Should keypad isolation (§9.2) be a MUST for telephony profiles? Which liveness check makes `voice` acceptable?
+4. **Naming.** "Assurance" now means both operator vetting (L0–L3, §4) and authentication strength (§6.4). Rename one?
+5. **Local stop words.** Which words count for Tamil, Hindi and other languages? Only native-speaker-reviewed lists should become part of the spec.
+6. **Inbound messages.** A person who writes first is not covered yet, except opt-out replies.
+7. **A2A.** Make `card_hash` required? Which A2A error code should a trust refusal use? Propose the binding to the A2A extensions list once two independent implementations exist?
+8. **Status lookup.** Should the question and answer format of §11.2 become normative, so any registry can serve the same apps?
+9. **Transparency log.** When to replace published log heads with a Merkle log (RFC 6962)?

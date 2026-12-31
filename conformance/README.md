@@ -16,7 +16,7 @@ conformance/
     hash.json              the sha256:<base64url> hash (§3.3)
     tools.json             canonical JSON, tool description hashes and tool checks (§4.1)
     limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
-    witnessed-receipts.json  gateways and witnessed receipts (Core 0.3 §4.2, §8.2)
+    witnessed-receipts.json  gateways, witnessed receipts and labels (Core 0.3 §4.2, §8.2, §11.1)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 
@@ -105,7 +105,7 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 - `limits_widening`: is `child` looser than `parent` under §6.3? Expect `widened`.
 - `vectors`: with `history` (Unix times of earlier contacts with one person) and `limit` (`max_contacts_per_person`), may one more contact happen at the file's `now`? Expect `allowed`.
 
-## witnessed-receipts.json (proposal AP-0002, draft)
+## witnessed-receipts.json (Core 0.3 §4.2, §8.2, §11.1)
 
 **Normative from Core 0.3** (§4.2, §8.2; background in [AP-0002](../spec/proposals/AP-0002-witnessed-receipts.md)). A gateway is an Avow `machine` whose card has `gateway: {channels, mode}`; it signs receipts *about* an agent (`subject`), in its own log.
 
@@ -119,6 +119,7 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 
   Expect `{ "ok": true, "label": "wrapped", "gateway", "subject" }` or `{ "ok": false, "error" }`.
 - `chains`: witnessed receipts in the gateway's log, checked as in receipt-chains.json with the gateway card's keys. Expect `ok` and `head`.
+- `labels`: the public label (§11.1). `card` is a card from this file (verify it first) or `null` when nothing was found; `revoked`, `stopped` and `reported` are flags. Revoked, stopped or reported gives `reported`; no card gives `unverified`; a card with `custody` gives `wrapped`; otherwise `verified`.
 
 ## Error codes
 

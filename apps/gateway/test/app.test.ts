@@ -87,7 +87,7 @@ describe('gateway hook API', () => {
     const r = (await post('/v1/calls', callBody({ to: '+447700900123' }))).json();
     expect(r).toMatchObject({ result: 'deny', reason: 'country_not_allowed' });
     expect((registry as any).intents).toHaveLength(0);
-    expect((await payloads())[0]).toMatchObject({ action: 'call.start', outcome: 'denied', detail: { reason: 'country_not_allowed' } });
+    expect((await payloads())[0]).toMatchObject({ action: 'call.start', outcome: 'denied', detail: { code: 'country_not_allowed' } });
   });
 
   it('registry down: allow without a code (default), or deny when require_code is set', async () => {
@@ -95,7 +95,7 @@ describe('gateway hook API', () => {
     const a = await setup({ registry: down });
     const r = (await a.post('/v1/calls', callBody())).json();
     expect(r).toMatchObject({ result: 'allow', code: null, verify_url: null, say: {} });
-    expect((await a.payloads())[0]!.detail).toMatchObject({ code: 'unavailable' });
+    expect((await a.payloads())[0]!.detail).toMatchObject({ verify_code: 'unavailable' });
     const b = await setup({ registry: down, agentOver: { require_code: true } });
     expect((await b.post('/v1/calls', callBody())).json()).toMatchObject({ result: 'deny', reason: 'code_unavailable' });
   });

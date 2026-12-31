@@ -147,6 +147,15 @@ def test_witnessed_chain(c):
     assert {"ok": r.ok, "head": r.head} == c["expect"], r.reason
 
 
+@pytest.mark.parametrize("v", WITNESSED["labels"], ids=_ids(WITNESSED["labels"]))
+def test_status_label(v):
+    from avow import status_label, verify
+
+    card = verify(v["card"], DOMAIN_RESOLVER, now=WITNESSED["now"], expect_typ="avow-card+jwt")["payload"] if v["card"] else None
+    got = status_label(card, revoked=bool(v.get("revoked")), stopped=bool(v.get("stopped")), reported=bool(v.get("reported")))
+    assert got == v["expect"]
+
+
 # -------------------------------------------------------------------- hash.json
 
 HASHES = load_vectors("hash.json")

@@ -80,7 +80,7 @@ MAX_DISPLAY_LENGTH = 280
 DELEGATE_SCOPE = "agent.delegate"
 
 #: Channels an Avow Gateway can cover (AP-0002 §1, draft).
-GATEWAY_CHANNELS = ("voice", "whatsapp", "sms", "email", "http", "mcp")
+GATEWAY_CHANNELS = ("voice", "whatsapp", "sms", "rcs", "email", "http", "mcp")
 #: How a gateway sees traffic (AP-0002 §1, draft).
 GATEWAY_MODES = ("hook", "sip", "proxy")
 #: The only actions a ``sip``-mode gateway can witness: call start and end, not tool actions (AP-0002 §3).

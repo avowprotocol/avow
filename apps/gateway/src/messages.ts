@@ -173,7 +173,7 @@ export function registerMessages(app: FastifyInstance, d: MessagesDeps): { sweep
       });
       const denied = async (x: Extract<Decision, { result: 'deny' }> | { reason: string; display: string }, intentHash?: string) => {
         const answer = denyBody(x, { message: id });
-        await d.writeReceipt({ subject: agent.id, action, outcome: 'denied', ...(intentHash ? { intent: intentHash } : {}), grant: agent.grantHash, detail: { ...baseDetail, reason: x.reason }, display: x.display }).catch(() => undefined);
+        await d.writeReceipt({ subject: agent.id, action, outcome: 'denied', ...(intentHash ? { intent: intentHash } : {}), grant: agent.grantHash, detail: { ...baseDetail, code: x.reason }, display: x.display }).catch(() => undefined);
         await d.store.putMessage(record('denied', answer, intentHash ? { intentHash } : {}));
         return { code: 200, body: answer };
       };
@@ -265,7 +265,7 @@ export function registerMessages(app: FastifyInstance, d: MessagesDeps): { sweep
     const r = await d.writeReceipt({
       subject: agent.id, action: `message.send:${m.channel}`, outcome: outcome === 'failed' ? 'failed' : 'done', intent: m.intentHash, grant: agent.grantHash,
       ...(bodyHash ? { evidence: [{ type: 'message', hash: bodyHash }] } : {}),
-      detail: { message: m.id, message_ref: m.messageRef, channel: m.channel, counterparty: { type: m.channel === 'email' ? 'email' : m.channel === 'whatsapp' ? 'whatsapp' : 'tel', hash: m.personHash }, status: outcome, code: m.code ? 'issued' : 'unavailable' },
+      detail: { message: m.id, message_ref: m.messageRef, channel: m.channel, counterparty: { type: m.channel === 'email' ? 'email' : m.channel === 'whatsapp' ? 'whatsapp' : 'tel', hash: m.personHash }, status: outcome, verify_code: m.code ? 'issued' : 'unavailable' },
       display: `${agent.card.name}: a ${m.channel} message ${outcome === 'failed' ? 'could not be sent' : outcome === 'delivered' ? 'was delivered' : 'was sent'}.`,
     });
     await d.store.updateMessage(m.id, { status: outcome, ...(bodyHash ? { bodyHash } : {}), ...(outcome !== 'sent' ? { closedAt: d.now() } : {}) });
@@ -280,7 +280,7 @@ export function registerMessages(app: FastifyInstance, d: MessagesDeps): { sweep
       if (!agent) continue;
       await d.writeReceipt({
         subject: agent.id, action: `message.send:${m.channel}`, outcome: 'failed', intent: m.intentHash, grant: agent.grantHash,
-        detail: { message: m.id, message_ref: m.messageRef, channel: m.channel, reason: 'no result was reported before the intent expired' },
+        detail: { message: m.id, message_ref: m.messageRef, channel: m.channel, code: 'no_result', reason: 'no result was reported before the intent expired' },
         display: `No result was reported for a ${m.channel} message.`,
       });
       await d.store.updateMessage(m.id, { status: 'failed', closedAt: d.now() });

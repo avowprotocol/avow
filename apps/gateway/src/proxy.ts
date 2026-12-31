@@ -251,7 +251,7 @@ export function registerProxy(app: FastifyInstance, ctx: ProxyContext): void {
       }
       const action = route?.action ?? 'http.request';
       if (decision.result === 'deny') {
-        const jws = await record(req, { subject: a.id, action, outcome: 'denied', grant: a.grantHash, detail: { ...base, ...(amount ? { amount } : {}), reason: decision.reason }, display: decision.display });
+        const jws = await record(req, { subject: a.id, action, outcome: 'denied', grant: a.grantHash, detail: { ...base, ...(amount ? { amount } : {}), code: decision.reason }, display: decision.display });
         if (jws) reply.header('avow-receipt', jws);
         return reply.code(403).send({ error: 'avow_denied', reason: decision.reason, display: decision.display });
       }
@@ -377,7 +377,7 @@ export function registerProxy(app: FastifyInstance, ctx: ProxyContext): void {
         const base = { mode: 'mcp', server: srv.name, tool };
         const d = await decide(a, action, purpose, channel, to, null);
         if (d.result === 'deny') {
-          const jws = await record(req, { subject: a.id, action, outcome: 'denied', grant: a.grantHash, detail: { ...base, reason: d.reason }, display: d.display });
+          const jws = await record(req, { subject: a.id, action, outcome: 'denied', grant: a.grantHash, detail: { ...base, code: d.reason }, display: d.display });
           if (jws) reply.header('avow-receipt', jws);
           return reply.code(200).type('application/json').send({ jsonrpc: '2.0', id: msg.id ?? null, result: { content: [{ type: 'text', text: BLOCK_TEXT(d) }], isError: true } });
         }

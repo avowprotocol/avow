@@ -91,7 +91,7 @@ export const MAX_DISPLAY_LENGTH = 280;
 export const DELEGATE_SCOPE = 'agent.delegate';
 
 /** Channels an Avow Gateway can cover (AP-0002 §1, draft). */
-export const GATEWAY_CHANNELS = ['voice', 'whatsapp', 'sms', 'email', 'http', 'mcp'] as const;
+export const GATEWAY_CHANNELS = ['voice', 'whatsapp', 'sms', 'rcs', 'email', 'http', 'mcp'] as const;
 /** How a gateway sees traffic (AP-0002 §1, draft). */
 export const GATEWAY_MODES = ['hook', 'sip', 'proxy'] as const;
 /** The only actions a `sip`-mode gateway can witness: it sees call start and end, not tool actions (AP-0002 §3). */
