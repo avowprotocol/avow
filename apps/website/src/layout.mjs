@@ -11,7 +11,7 @@ export const config = {
   apiBase: (process.env.AVOW_API_BASE || "").replace(/\/+$/, ""),
   github: "https://github.com/avowprotocol",
   repo: "https://github.com/avowprotocol/avow",
-  specVersion: "0.2",
+  specVersion: "0.3",
   buildDate: new Date().toISOString().slice(0, 10),
   // AVOW_NOINDEX=1: pre-launch mode. Every page gets <meta name="robots" content="noindex">
   // and robots.txt disallows all crawlers. Unset (the default) = indexable.
@@ -26,7 +26,7 @@ export const config = {
 // The short definition used on the home page, in llms.txt and in structured data.
 // Keep it quotable: one paragraph, plain words, no marketing.
 export const oneParagraph =
-  "Avow is an open trust protocol for AI agents, published under the Apache-2.0 licence. It lets an AI agent or machine prove five things to whoever it contacts: who it is and who runs it (an Agent Card), why it is making contact and on what basis (an Intent), what it is allowed to do (a Grant), that the message was not forged or replayed (an Envelope), and what it actually did (a Receipt). Each object is a small JSON Web Signature signed with Ed25519, with keys published on the operator's own domain. On phone calls and messages, the agent gives a 6-digit verify code that anyone can check at avowprotocol.dev/v. Avow Core 0.2 is a public draft created by SharyX and developed in the open; it works alongside MCP, A2A, AP2 and STIR/SHAKEN rather than replacing them.";
+  "Avow is an open trust protocol for AI agents, published under the Apache-2.0 licence. It lets an AI agent or machine prove five things to whoever it contacts: who it is and who runs it (an Agent Card), why it is making contact and on what basis (an Intent), what it is allowed to do (a Grant), that the message was not forged or replayed (an Envelope), and what it actually did (a Receipt). Each object is a small JSON Web Signature signed with Ed25519, with keys published on the operator's own domain. On phone calls and messages, the agent gives a 6-digit verify code that anyone can check at avowprotocol.dev/v. Avow Core 0.3 is a public draft created by SharyX and developed in the open; it works alongside MCP, A2A, AP2 and STIR/SHAKEN rather than replacing them.";
 
 export const nav = [
   { href: "/how-it-works/", label: "How it works" },

@@ -1,6 +1,7 @@
 # AP-0002: Gateways, key custody and witnessed receipts
 
 - **Status:** Draft (not normative). Open for comment for at least 14 days once posted as an Avow Proposal issue (GOVERNANCE.md).
+- **Folded into:** [Avow Core 0.3](../avow-core-0.3.md) §4.2, §8.2 and §11.1 (draft). This proposal keeps the reasons and open questions.
 - **Targets:** Avow Core 0.3
 - **Compatibility:** additive. Adds optional fields to the Agent Card and the Receipt. Verifiers that ignore them still verify every signature correctly; they only lose the "Wrapped" label.
 - **Design:** [docs/gateway/voice-gateway-design.md](../../docs/gateway/voice-gateway-design.md)

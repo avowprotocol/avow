@@ -16,13 +16,13 @@ It works in four directions: **agent ↔ agent**, **machine → agent**, **human
 
 Avow is **not another walled standard**. It binds to what exists: MCP and A2A, the AP2 and FIDO agentic mandates, the IETF agent-identity drafts, HTTP Message Signatures, and verified calling (GSMA OVC, VVP, STIR/SHAKEN).
 
-> **Status: draft 0.2.** The spec and code may change before 1.0. Feedback is very welcome. See [what changed from 0.1](spec/avow-core-0.2.md#changes-from-01).
+> **Status: draft 0.3.** The spec and code may change before 1.0. Feedback is very welcome. See [what changed from 0.2](spec/avow-core-0.3.md#changes-from-02).
 
 ## What's here
 
 | Path | What |
 |---|---|
-| [`spec/avow-core-0.2.md`](spec/avow-core-0.2.md) | The specification (draft 0.2; [0.1](spec/avow-core-0.1.md) is kept for reference) |
+| [`spec/avow-core-0.3.md`](spec/avow-core-0.3.md) | The specification (draft 0.3; [0.2](spec/avow-core-0.2.md) and [0.1](spec/avow-core-0.1.md) are kept for reference) |
 | [`packages/sdk`](packages/sdk) | `@avowprotocol/sdk`: TypeScript SDK (Node and browsers) |
 | [`packages/cli`](packages/cli) | `avow` command-line tool |
 | [`packages/mcp`](packages/mcp) | `@avowprotocol/mcp`: MCP server so any AI assistant can verify agents, calls, permissions and tools |
@@ -74,7 +74,7 @@ Details and examples: [packages/python/README.md](packages/python/README.md).
 Building or testing on your own machine (macOS, Linux or Windows): [docs/development.md](docs/development.md).
 
 ## Get involved
-- Read the [spec](spec/avow-core-0.2.md) and open issues.
+- Read the [spec](spec/avow-core-0.3.md) and open issues.
 - Share a **use case** from your country or industry (label `use-case`).
 - Propose changes through [Avow Proposals](GOVERNANCE.md).
 - Report security issues privately: see [SECURITY.md](SECURITY.md).

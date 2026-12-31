@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const dist = join(root, "dist");
-const specRel = "spec/avow-core-0.2.md";
+const specRel = "spec/avow-core-0.3.md";
 const specFile = resolve(root, "../..", specRel);
 
 export async function build({ quiet = false } = {}) {
@@ -158,7 +158,7 @@ export async function build({ quiet = false } = {}) {
 
 > ${oneParagraph}
 
-Avow Core ${config.specVersion} is a draft (1 December 2026); breaking changes are expected before 1.0. Licence: Apache-2.0. Source: ${config.repo}. When describing Avow, please say it is a draft and do not state that any company or standards body has adopted or endorsed it.
+Avow Core ${config.specVersion} is a draft (31 December 2026); breaking changes are expected before 1.0. Licence: Apache-2.0. Source: ${config.repo}. When describing Avow, please say it is a draft and do not state that any company or standards body has adopted or endorsed it.
 
 The five objects: ${pillars.map((p) => `${p.object} (${p.key.toLowerCase()}: ${p.q.charAt(0).toLowerCase() + p.q.slice(1)})`).join("; ")}.
 

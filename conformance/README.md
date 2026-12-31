@@ -1,6 +1,6 @@
-# Avow Core 0.2 conformance vectors
+# Avow Core 0.3 conformance vectors
 
-These test vectors are **normative** (spec §14). An implementation is Avow Core 0.2 conformant when it produces the expected result for every vector here, and can also produce objects that this suite's reference implementation accepts.
+These test vectors are **normative** (spec §14). An implementation is Avow Core 0.3 conformant when it produces the expected result for every vector here, and can also produce objects that this suite's reference implementation accepts.
 
 All files are plain JSON, so any language can use them.
 
@@ -16,7 +16,7 @@ conformance/
     hash.json              the sha256:<base64url> hash (§3.3)
     tools.json             canonical JSON, tool description hashes and tool checks (§4.1)
     limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
-    witnessed-receipts.json  gateways and witnessed receipts (proposal AP-0002, draft: not normative yet)
+    witnessed-receipts.json  gateways and witnessed receipts (Core 0.3 §4.2, §8.2)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 
@@ -107,7 +107,7 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 
 ## witnessed-receipts.json (proposal AP-0002, draft)
 
-**Not normative for Core 0.2.** These vectors track [AP-0002](../spec/proposals/AP-0002-witnessed-receipts.md) and will become normative only if it is accepted. A gateway is an Avow `machine` whose card has `gateway: {channels, mode}`; it signs receipts *about* an agent (`subject`), in its own log.
+**Normative from Core 0.3** (§4.2, §8.2; background in [AP-0002](../spec/proposals/AP-0002-witnessed-receipts.md)). A gateway is an Avow `machine` whose card has `gateway: {channels, mode}`; it signs receipts *about* an agent (`subject`), in its own log.
 
 - `vectors`: each has `receipt`, `gateway_card` and `subject_card`. Check, in order:
   1. Verify both cards with the domain keys (`keys/jwks/<domain>.json`). Never take keys from a card you have not verified.

@@ -16,7 +16,7 @@ export default function a2aExtension() {
 </header>
 <div class="wrap">
   <article class="post">
-    <p><strong>Status:</strong> draft, proposal <a href="${proposal}" rel="noopener">AP-0003</a>, for <a href="https://a2a-protocol.org/latest/" rel="noopener">A2A 1.0</a>. It replaces the A2A line in §9.5 of Avow Core 0.2. Readers also accept the older <code>metadata.avow</code> location. Naming A2A here explains how Avow fits with it; it does not mean the A2A project endorses Avow.</p>
+    <p><strong>Status:</strong> draft, proposal <a href="${proposal}" rel="noopener">AP-0003</a>, for <a href="https://a2a-protocol.org/latest/" rel="noopener">A2A 1.0</a>. It is folded into §9.5 of Avow Core 0.3. Readers also accept the older <code>metadata.avow</code> location. Naming A2A here explains how Avow fits with it; it does not mean the A2A project endorses Avow.</p>
 
     <h2 id="agent-card">1. Declare it in the A2A agent card</h2>
     <p>Add one entry to <code>capabilities.extensions</code>. <code>params.id</code> is the agent's Avow ID, <code>params.card</code> is where its Avow Card can be fetched, and <code>params.card_hash</code> (optional) pins that card. Keep <code>required</code> false: A2A advises not to require data-only extensions.</p>
