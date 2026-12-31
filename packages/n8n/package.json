@@ -1,0 +1,64 @@
+{
+  "name": "n8n-nodes-avow",
+  "version": "0.1.0",
+  "description": "n8n community node for the Avow trust protocol: verify AI agent calls, look up 6-digit verify codes, sign Intents/Cards/Envelopes, and check MCP tools.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/nodes/Avow/Avow.node.js",
+  "types": "./dist/nodes/Avow/Avow.node.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "avow",
+    "ai-agents",
+    "agent-identity",
+    "trust",
+    "verification"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/AvowApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Avow/Avow.node.js"
+    ]
+  },
+  "scripts": {
+    "prebuild": "npm run build --prefix ../sdk",
+    "build": "tsc -p tsconfig.build.json && node -e \"import('node:fs').then(fs=>{fs.mkdirSync('dist/nodes/Avow',{recursive:true});fs.copyFileSync('nodes/Avow/avow.svg','dist/nodes/Avow/avow.svg');})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json --noEmit && vitest run"
+  },
+  "dependencies": {
+    "@avowprotocol/sdk": "^0.3.0"
+  },
+  "peerDependencies": {
+    "n8n-workflow": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "n8n-workflow": "1.65.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avowprotocol/avow.git",
+    "directory": "packages/n8n"
+  },
+  "homepage": "https://avowprotocol.dev",
+  "bugs": {
+    "url": "https://github.com/avowprotocol/avow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
