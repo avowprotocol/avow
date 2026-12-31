@@ -12,7 +12,7 @@ export interface CardRecord {
   revoked: boolean;
   updatedAt: number;     // unix seconds
   createdAt?: number;    // unix seconds, first registration
-  /** L0 only: RFC 7638 thumbprint of the operator key that registered the card. Only that key may update it. */
+  /** RFC 7638 thumbprint of the operator key that signed the card (enforces L0 ownership and detects key changes on all levels). */
   ownerKey?: string | null;
 }
 

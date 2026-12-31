@@ -1,13 +1,20 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { CompactSign, importJWK } from 'jose';
 import { describe, expect, it } from 'vitest';
-import { createCard, createIntent, createReceipt, generateKeyPair, staticResolver } from '@avowprotocol/sdk';
+import { createCard, createIntent, createReceipt, generateKeyPair, staticResolver, thumbprint, tryVerify, wellKnownResolver } from '@avowprotocol/sdk';
 import { buildRegistry, maskNumber } from '../src/app.js';
+import { keyRotationStatus, loadRegistryKeyState, type KeyRotationStatus, type RevokedKeyEntry } from '../src/key.js';
 import { memoryStore } from '../src/store.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 
-async function setup(revoked: { jti: string }[] = [], extra: { adminTokenSha256?: string; verifyUrl?: string } = {}) {
+async function setup(revoked: { jti: string }[] = [], extra: {
+  adminTokenSha256?: string;
+  verifyUrl?: string;
+  jwks?: { keys: Record<string, unknown>[] };
+  revokedKeys?: RevokedKeyEntry[];
+  keyRotation?: () => KeyRotationStatus;
+} = {}) {
   const opKeys = await generateKeyPair();
   const agentKeys = await generateKeyPair();
   const operator = { ...opKeys, iss: 'avow:voiceops.example:org:voiceops' };
@@ -78,12 +85,13 @@ describe('Avow registry', () => {
   it('only the key that registered an L0 card can update it; the domain owner can always take it over', async () => {
     const owner = await generateKeyPair();
     const attacker = await generateKeyPair();
-    const { app, card: domainCard } = await setup();
+    const { app, store, card: domainCard } = await setup();
     const id = 'avow:voiceops.example:agent:mira';
     const cardBy = (k: typeof owner, name: string) => createCard({ sub: id, kind: 'agent', name, operator: { id: 'avow:voiceops.example:org:voiceops', name }, ai: true, purposes: ['appointment'], max_scopes: ['message.send'] }, { ...k, iss: 'avow:voiceops.example:org:voiceops' });
     const reg = async (k: typeof owner, name: string, jwk = k.publicJwk) => post(app, '/api/v1/cards', { jws: await cardBy(k, name), jwks: { keys: [jwk] } });
 
     expect((await reg(owner, 'Original')).statusCode).toBe(201);
+    expect((await store.getCard(id))?.ownerKey).toBe(await thumbprint(owner.publicJwk));
     expect((await reg(owner, 'Original v2')).statusCode).toBe(200);
     // A different key is refused, even when it is labelled with the owner's kid.
     const hijack = await reg(attacker, 'Hijacker');
@@ -91,11 +99,103 @@ describe('Avow registry', () => {
     expect(hijack.json().error).toBe('key_mismatch');
     const relabelled = { ...attacker, kid: owner.kid, publicJwk: { ...attacker.publicJwk, kid: owner.kid }, privateJwk: { ...attacker.privateJwk, kid: owner.kid } };
     expect((await reg(relabelled, 'Hijacker', relabelled.publicJwk)).statusCode).toBe(409);
+    // Duplicate-kid entries in supplied jwks cannot confuse the pinned key check.
+    const dupJwks = await post(app, '/api/v1/cards', { jws: await cardBy(relabelled, 'Hijacker dup'), jwks: { keys: [owner.publicJwk, relabelled.publicJwk] } });
+    expect(dupJwks.statusCode).toBe(401);
     expect((await app.inject({ url: `/api/v1/cards/${encodeURIComponent(id)}` })).json().agent.name).toBe('Original v2');
     // The real domain owner (key on the domain) takes it over at L1.
     const take = await post(app, '/api/v1/cards', { jws: domainCard });
     expect(take.statusCode).toBe(200);
     expect(take.json().level).toBe('L1');
+    // Once domain-verified (L1), L0 updates are refused with 409 downgrade.
+    const downgrade = await reg(owner, 'Downgrade Attempt');
+    expect(downgrade.statusCode).toBe(409);
+    expect(downgrade.json().error).toBe('downgrade');
+    expect((await app.inject({ url: `/api/v1/cards/${encodeURIComponent(id)}` })).json().agent.level).toBe('L1');
+  });
+
+  it('pins the RFC 7638 thumbprint even when an L0 key uses a custom kid label', async () => {
+    const ownerBase = await generateKeyPair();
+    const attackerBase = await generateKeyPair();
+    const owner = { ...ownerBase, kid: 'custom-kid-1', publicJwk: { ...ownerBase.publicJwk, kid: 'custom-kid-1' }, privateJwk: { ...ownerBase.privateJwk, kid: 'custom-kid-1' } };
+    const attacker = { ...attackerBase, kid: 'custom-kid-1', publicJwk: { ...attackerBase.publicJwk, kid: 'custom-kid-1' }, privateJwk: { ...attackerBase.privateJwk, kid: 'custom-kid-1' } };
+    const { app, store } = await setup();
+    const id = 'avow:unknown.example:agent:custom';
+    const cardBy = (k: typeof owner, name: string) => createCard({ sub: id, kind: 'agent', name, operator: { id: 'avow:unknown.example:org:x', name }, ai: true, purposes: ['support'], max_scopes: ['message.send'] }, { ...k, iss: 'avow:unknown.example:org:x' });
+
+    expect((await post(app, '/api/v1/cards', { jws: await cardBy(owner, 'First'), jwks: { keys: [owner.publicJwk] } })).statusCode).toBe(201);
+    expect((await store.getCard(id))?.ownerKey).toBe(await thumbprint(owner.publicJwk));
+    expect((await post(app, '/api/v1/cards', { jws: await cardBy(owner, 'Second'), jwks: { keys: [owner.publicJwk] } })).statusCode).toBe(200);
+    const spoofed = await post(app, '/api/v1/cards', { jws: await cardBy(attacker, 'Spoofed'), jwks: { keys: [attacker.publicJwk] } });
+    expect(spoofed.statusCode).toBe(409);
+    expect(spoofed.json().error).toBe('key_mismatch');
+    expect((await app.inject({ url: `/api/v1/cards/${encodeURIComponent(id)}` })).json().agent.name).toBe('Second');
+  });
+
+  it('falls back to header kid for legacy L0 records without ownerKey, then pins thumbprint on update', async () => {
+    const owner = await generateKeyPair();
+    const attacker = await generateKeyPair();
+    const { app, store } = await setup();
+    const id = 'avow:legacy.example:agent:bot';
+    const cardBy = (k: typeof owner, name: string) => createCard({ sub: id, kind: 'agent', name, operator: { id: 'avow:legacy.example:org:ops', name }, ai: true, purposes: ['support'], max_scopes: ['message.send'] }, { ...k, iss: 'avow:legacy.example:org:ops' });
+    const legacyJws = await cardBy(owner, 'Legacy v1');
+
+    await store.putCard({
+      id, domain: 'legacy.example', jws: legacyJws, payload: JSON.parse(Buffer.from(legacyJws.split('.')[1]!, 'base64url').toString()),
+      level: 'L0', numbers: [], revoked: false, updatedAt: now() - 100, createdAt: now() - 100, ownerKey: null,
+    });
+
+    const hijack = await post(app, '/api/v1/cards', { jws: await cardBy(attacker, 'Hijack'), jwks: { keys: [attacker.publicJwk] } });
+    expect(hijack.statusCode).toBe(409);
+    expect(hijack.json().error).toBe('key_mismatch');
+
+    const update = await post(app, '/api/v1/cards', { jws: await cardBy(owner, 'Legacy v2'), jwks: { keys: [owner.publicJwk] } });
+    expect(update.statusCode).toBe(200);
+    expect((await store.getCard(id))?.ownerKey).toBe(await thumbprint(owner.publicJwk));
+
+    // After upgrade, even a relabelled kid matching the owner's kid is blocked.
+    const relabelled = { ...attacker, kid: owner.kid, publicJwk: { ...attacker.publicJwk, kid: owner.kid }, privateJwk: { ...attacker.privateJwk, kid: owner.kid } };
+    const hijackRelabelled = await post(app, '/api/v1/cards', { jws: await cardBy(relabelled, 'Hijack 2'), jwks: { keys: [relabelled.publicJwk] } });
+    expect(hijackRelabelled.statusCode).toBe(409);
+    expect(hijackRelabelled.json().error).toBe('key_mismatch');
+    expect((await app.inject({ url: `/api/v1/cards/${encodeURIComponent(id)}` })).json().agent.name).toBe('Legacy v2');
+  });
+
+  it('rejects malformed or mismatched self-supplied jwks, cross-domain id_taken, and preserves L2/L3 levels', async () => {
+    const owner = await generateKeyPair();
+    const other = await generateKeyPair();
+    const { app, store, card: domainCard } = await setup();
+    const id = 'avow:voiceops.example:agent:mira';
+    const cardBy = (k: typeof owner, sub = id, iss = 'avow:voiceops.example:org:voiceops') =>
+      createCard({ sub, kind: 'agent', name: 'Test', operator: { id: iss, name: 'Op' }, ai: true, purposes: ['appointment'], max_scopes: ['message.send'] }, { ...k, iss });
+
+    // Non-array jwks and missing signing key are refused with 401.
+    expect((await post(app, '/api/v1/cards', { jws: await cardBy(owner), jwks: { keys: 'not-an-array' } })).statusCode).toBe(401);
+    expect((await post(app, '/api/v1/cards', { jws: await cardBy(owner), jwks: { keys: [other.publicJwk] } })).statusCode).toBe(401);
+
+    // Cross-domain conflict returns 409 id_taken without overwriting.
+    await store.putCard({
+      id, domain: 'other.example', jws: domainCard, payload: { name: 'Protected' },
+      level: 'L1', numbers: [], revoked: false, updatedAt: now(), createdAt: now(), ownerKey: null,
+    });
+    const taken = await post(app, '/api/v1/cards', { jws: domainCard });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json().error).toBe('id_taken');
+    expect((await store.getCard(id))?.domain).toBe('other.example');
+
+    // Vetted L2/L3 cards cannot be downgraded via L0 and keep their level on L1 updates.
+    for (const vettedLevel of ['L2', 'L3'] as const) {
+      await store.putCard({
+        id, domain: 'voiceops.example', jws: domainCard, payload: { name: 'Vetted' },
+        level: vettedLevel, numbers: [], revoked: false, updatedAt: now(), createdAt: now(), ownerKey: null,
+      });
+      const down = await post(app, '/api/v1/cards', { jws: await cardBy(owner), jwks: { keys: [owner.publicJwk] } });
+      expect(down.statusCode).toBe(409);
+      expect(down.json().error).toBe('downgrade');
+      const ok = await post(app, '/api/v1/cards', { jws: domainCard });
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().level).toBe(vettedLevel);
+    }
   });
 
   it('an intent gets a 6-digit code; the verify page shows who, why and for whom, never the full number', async () => {
@@ -146,6 +246,99 @@ describe('Avow registry', () => {
     const old = await createIntent({ v: 'avow/0.1', to: { type: 'tel', value: '+447700900124' }, purpose: 'survey', ref: 'survey-1', exp: now() + 3600 }, agent);
     expect((await post(app, '/api/v1/intents', { jws: old })).statusCode).toBe(201);
     expect((await app.inject({ url: '/health' })).json().accepts).toEqual(['avow/0.1', 'avow/0.2']);
+  });
+
+  it('serves rotated multi-key JWKS so old signatures still verify, publishes revoked keys at revoked.json, and exposes rotation status on /health', async () => {
+    const oldKey = await generateKeyPair();
+    const newKey = await generateKeyPair();
+    const revokedKey = await generateKeyPair();
+    const createdAt = now();
+    const iss = 'avow:registry.example:org:registry';
+
+    const oldSignedCard = await createCard({
+      sub: 'avow:registry.example:agent:attestor',
+      kind: 'agent',
+      name: 'Old-signed attestation',
+      operator: { id: iss, name: 'Registry' },
+      ai: true,
+      purposes: ['support'],
+      max_scopes: ['message.send'],
+    }, { ...oldKey, iss });
+
+    const keyState = await loadRegistryKeyState({
+      NODE_ENV: 'production',
+      REGISTRY_KEY_JWK: JSON.stringify(newKey.privateJwk),
+      REGISTRY_PREVIOUS_JWKS: JSON.stringify({ keys: [oldKey.publicJwk, revokedKey.publicJwk] }),
+      REGISTRY_REVOKED_KEYS: JSON.stringify([{ kid: revokedKey.kid, at: createdAt - 60, reason: 'compromised' }]),
+      REGISTRY_KEY_CREATED_AT: String(createdAt),
+      REGISTRY_KEY_ROTATION_SECONDS: '60',
+    });
+
+    const { app } = await setup([], {
+      jwks: keyState.jwks,
+      revokedKeys: keyState.revokedKeys,
+      keyRotation: () => keyRotationStatus(keyState, createdAt + 60),
+    });
+
+    const jwksRes = await app.inject({ url: '/.well-known/avow/jwks.json' });
+    expect(jwksRes.statusCode).toBe(200);
+    expect(jwksRes.headers['cache-control']).toBe('public, max-age=300');
+    const jwksBody = jwksRes.json();
+    expect(jwksBody.keys.map((k: any) => k.kid)).toEqual([newKey.kid, oldKey.kid]);
+    expect(jwksBody.keys.every((k: any) => !('d' in k))).toBe(true);
+
+    // Old signature created before rotation still verifies via wellKnownResolver against the rotated JWKS.
+    const resolver = wellKnownResolver(async (url) => {
+      const r = await app.inject({ url: new URL(url).pathname });
+      return new Response(r.body, { status: r.statusCode, headers: { 'content-type': 'application/json' } });
+    }, { cacheSeconds: 0, urlFor: (domain) => `https://${domain}/.well-known/avow/jwks.json` });
+    const oldVerify = await tryVerify(oldSignedCard, { resolveKey: resolver, expectTyp: 'avow-card+jwt', now: createdAt });
+    expect(oldVerify.ok).toBe(true);
+
+    // New active key signatures verify too.
+    const newSignedCard = await createCard({
+      sub: 'avow:registry.example:agent:attestor',
+      kind: 'agent',
+      name: 'New-signed attestation',
+      operator: { id: iss, name: 'Registry' },
+      ai: true,
+      purposes: ['support'],
+      max_scopes: ['message.send'],
+    }, { ...newKey, iss });
+    const newVerify = await tryVerify(newSignedCard, { resolveKey: resolver, expectTyp: 'avow-card+jwt', now: createdAt });
+    expect(newVerify.ok).toBe(true);
+
+    // Revoked key signature fails verification and is listed at /.well-known/avow/revoked.json.
+    const revokedSignedCard = await createCard({
+      sub: 'avow:registry.example:agent:attestor',
+      kind: 'agent',
+      name: 'Revoked-signed attestation',
+      operator: { id: iss, name: 'Registry' },
+      ai: true,
+      purposes: ['support'],
+      max_scopes: ['message.send'],
+    }, { ...revokedKey, iss });
+    const revokedVerify = await tryVerify(revokedSignedCard, { resolveKey: resolver, expectTyp: 'avow-card+jwt', now: createdAt });
+    expect(revokedVerify.ok).toBe(false);
+
+    const revRes = await app.inject({ url: '/.well-known/avow/revoked.json' });
+    expect(revRes.statusCode).toBe(200);
+    expect(revRes.headers['cache-control']).toBe('public, max-age=300');
+    expect(revRes.json()).toEqual({
+      revoked: [],
+      revoked_keys: [{ kid: revokedKey.kid, at: createdAt - 60, reason: 'compromised' }],
+    });
+
+    const health = (await app.inject({ url: '/health' })).json();
+    expect(health.key_rotation).toMatchObject({
+      active_kid: newKey.kid,
+      active_keys: 2,
+      revoked_keys: 1,
+      rotation_interval_seconds: 60,
+      active_key_created_at: createdAt,
+      next_rotation_at: createdAt + 60,
+      rotation_due: true,
+    });
   });
 
   it('the same intent twice returns the same code', async () => {

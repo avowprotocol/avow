@@ -1,15 +1,17 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
-  SUPPORTED_VERSIONS, cardKeyResolver, chainResolvers, decode, findKey, hash, parseAvowId, staticResolver, thumbprint, tryVerify, verifyReceiptChain,
-  type CardPayload, type IntentPayload, type KeyResolver, type ReceiptPayload,
+  SUPPORTED_VERSIONS, cardKeyResolver, chainResolvers, decode, hash, parseAvowId, staticResolver, thumbprint, tryVerify, verifyReceiptChain,
+  type CardPayload, type IntentPayload, type Jwk, type KeyResolver, type ReceiptPayload,
 } from '@avowprotocol/sdk';
+import { diffCardKeys, type KeyChangeEvent } from './alerts.js';
 import { newCode, spacedCode } from './codes.js';
 import { rateLimiter } from './limits.js';
 import { replayGuard, verifyRequest } from './requests.js';
 import { ADMIN_CSP, ADMIN_PAGE } from './admin-page.js';
 import { optedOut, parseHit, visitorCounter } from './analytics.js';
 import { utcDay, type CardRecord, type Level, type StatRow, type Store } from './store.js';
+import type { KeyRotationStatus, RevokedKeyEntry } from './key.js';
 
 export interface RegistryOptions {
   store: Store;
@@ -25,10 +27,16 @@ export interface RegistryOptions {
   salt: string;
   /** The registry's own public JWK set, served at /.well-known/avow/jwks.json. */
   jwks?: { keys: Record<string, unknown>[] };
+  /** The registry's revoked signing keys, served at /.well-known/avow/revoked.json under `revoked_keys`. */
+  revokedKeys?: RevokedKeyEntry[];
+  /** Non-secret key rotation status callback exposed on /health. */
+  keyRotation?: () => KeyRotationStatus;
   /** Origins allowed to call the API from a browser ("*" for any). */
   corsOrigins?: string[];
   /** Hex SHA-256 of the owner's admin token. Without it the admin dashboard and its API answer 404. */
   adminTokenSha256?: string;
+  /** Called after an accepted card update changes the operator signing key or the agent's public keys. */
+  onKeyChange?: (event: KeyChangeEvent) => void | Promise<void>;
   now?: () => number;
   logger?: boolean;
 }
@@ -93,12 +101,39 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const ipOf = (req: FastifyRequest) => salted(`ip:${req.ip}`);
   const writeLimit = rateLimiter(60, 60);       // per IP, per minute
   const issuerLimit = rateLimiter(600, 60);     // intents per issuer, per minute
-  const lookupLimit = rateLimiter(30, 60);      // verify-code lookups per IP, per minute
+  const lookupLimit = rateLimiter(30, 60);      // verify-code / verify / receipts check per IP, per minute
+  const readLimit = rateLimiter(120, 60);       // card, agent, and log-head reads per IP, per minute
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
   const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
+  const wrongCodeMax = 10;                      // wrong verify codes per IP before lockout
+  const wrongCodeWindow = 600;                  // 10 minutes (seconds)
+  const wrongCodeFailures = new Map<string, number[]>(); // wrong verify-code timestamps per IP hash
   const historyLimit = rateLimiter(30, 60);     // code-history reads per IP, per minute
   const freshRequest = replayGuard();
   const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
+  const pruneWrongCodes = (ip: string, t: number): number[] => {
+    const from = t - wrongCodeWindow;
+    const h = wrongCodeFailures.get(ip);
+    if (!h) return [];
+    let i = 0;
+    while (i < h.length && h[i]! <= from) i++;
+    if (i) h.splice(0, i);
+    if (!h.length) wrongCodeFailures.delete(ip);
+    return h;
+  };
+  const isWrongCodeLocked = (ip: string, t: number): boolean => pruneWrongCodes(ip, t).length >= wrongCodeMax;
+  const recordWrongCode = (ip: string, t: number): void => {
+    const from = t - wrongCodeWindow;
+    let h = pruneWrongCodes(ip, t);
+    if (!h.length) {
+      if (wrongCodeFailures.size >= 50_000) {
+        for (const [k, v] of wrongCodeFailures) if (!v.length || v[v.length - 1]! <= from) wrongCodeFailures.delete(k);
+      }
+      h = [];
+      wrongCodeFailures.set(ip, h);
+    }
+    if (h.length < wrongCodeMax) h.push(t);
+  };
   const seenVisitor = visitorCounter();
   const ownHosts = (() => { try { return [new URL(o.publicUrl).hostname]; } catch { return []; } })();
   const adminHash = /^[0-9a-f]{64}$/i.test(o.adminTokenSha256 ?? '') ? Buffer.from(o.adminTokenSha256!, 'hex') : null;
@@ -140,8 +175,17 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     return typeof v === 'string' && v.length < MAX_BODY ? v.trim() : null;
   };
 
-  app.get('/health', async () => ({ ok: true, version: 'avow-registry/0.2', accepts: SUPPORTED_VERSIONS, time: now() }));
+  app.get('/health', async () => ({
+    ok: true,
+    version: 'avow-registry/0.2',
+    accepts: SUPPORTED_VERSIONS,
+    time: now(),
+    ...(o.keyRotation ? { key_rotation: o.keyRotation() } : {}),
+  }));
   app.get('/.well-known/avow/jwks.json', async (_req, reply) => reply.header('cache-control', 'public, max-age=300').send(o.jwks ?? { keys: [] }));
+  app.get('/.well-known/avow/revoked.json', async (_req, reply) =>
+    reply.header('cache-control', 'public, max-age=300').send({ revoked: [], revoked_keys: o.revokedKeys ?? [] }),
+  );
 
   // ---- Agent Cards -------------------------------------------------------------------------------------------------
   app.post('/api/v1/cards', async (req, reply) => {
@@ -158,25 +202,42 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     }
     const operator = parseAvowId(payload.iss);
     if (!operator) return reply.code(400).send({ error: 'bad_issuer', detail: 'iss must be an Avow ID like avow:example.com:org:example' });
+    const captureFrom = (resolver: KeyResolver) => {
+      let key: Jwk | null = null;
+      const wrapped: KeyResolver = async (iss, kid) => {
+        const k = await resolver(iss, kid);
+        if (k) key = k;
+        return k;
+      };
+      return { resolver: wrapped, key: () => key };
+    };
     // L1: the signing key is published on the operator's own domain.
-    const domainCheck = await tryVerify(jws, { resolveKey: o.resolveKey, expectTyp: 'avow-card+jwt', now: now(), isRevoked });
+    const domainCap = captureFrom(o.resolveKey);
+    const domainCheck = await tryVerify(jws, { resolveKey: domainCap.resolver, expectTyp: 'avow-card+jwt', now: now(), isRevoked });
     let level: Level = 'L1';
     let ownerKey: string | null = null;
-    if (!domainCheck.ok) {
+    if (domainCheck.ok) {
+      const used = domainCap.key();
+      ownerKey = used ? await thumbprint(used) : null;
+      if (!ownerKey) return reply.code(401).send({ error: 'unknown_key', detail: 'could not determine the signing key thumbprint' });
+    } else {
       // L0: self-asserted, signed with keys the submitter supplies. Shown to people as "not verified".
       const supplied = (req.body as { jwks?: { keys?: unknown[] } }).jwks;
-      if (!supplied?.keys?.length) {
+      if (!Array.isArray(supplied?.keys) || supplied.keys.length === 0) {
         return reply.code(401).send({ error: domainCheck.code, detail: `${domainCheck.reason}. Publish your key at https://${operator.domain}/.well-known/avow/jwks.json (level L1), or send "jwks" with the request to register as self-asserted (level L0).` });
       }
-      const selfCheck = await tryVerify(jws, { resolveKey: staticResolver({ [payload.iss]: supplied as never }), expectTyp: 'avow-card+jwt', now: now() });
+      const selfCap = captureFrom(staticResolver({ [payload.iss]: supplied as never }));
+      const selfCheck = await tryVerify(jws, { resolveKey: selfCap.resolver, expectTyp: 'avow-card+jwt', now: now() });
       if (!selfCheck.ok) return reply.code(401).send({ error: selfCheck.code, detail: selfCheck.reason });
       level = 'L0';
-      // Pin the real key (its thumbprint, not its self-chosen "kid" label): only that key may update this L0 card.
-      const used = await findKey(supplied as never, decode(jws).header.kid as string);
+      // Pin the exact key that verified the signature (its thumbprint, not its self-chosen "kid" label): only that key may update this L0 card.
+      const used = selfCap.key();
       ownerKey = used ? await thumbprint(used) : null;
       if (!ownerKey) return reply.code(401).send({ error: 'unknown_key', detail: 'the signing key is not in the supplied jwks' });
     }
     const existing = await o.store.getCard(payload.sub);
+    if (existing && existing.domain !== operator.domain) return reply.code(409).send({ error: 'id_taken', detail: 'this agent ID is registered by another operator' });
+    if (existing && existing.level !== 'L0' && level === 'L0') return reply.code(409).send({ error: 'downgrade', detail: 'this agent is domain-verified; update it with a key from the domain' });
     if (existing && existing.level === 'L0' && level === 'L0') {
       // Older records have no pin: SDK keys use the thumbprint as kid, so the original card's kid is the pin.
       const pinned = existing.ownerKey ?? (decode(existing.jws).header.kid as string | undefined);
@@ -184,26 +245,39 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
         return reply.code(409).send({ error: 'key_mismatch', detail: `this self-asserted agent was registered with another key. Sign the update with the original operator key, or publish your key at https://${operator.domain}/.well-known/avow/jwks.json to prove you own the domain (level L1).` });
       }
     }
-    if (existing && existing.domain !== operator.domain) return reply.code(409).send({ error: 'id_taken', detail: 'this agent ID is registered by another operator' });
-    if (existing && existing.level !== 'L0' && level === 'L0') return reply.code(409).send({ error: 'downgrade', detail: 'this agent is domain-verified; update it with a key from the domain' });
+    const ts = now();
     const rec: CardRecord = {
-      id: payload.sub, domain: operator.domain, jws, payload: payload as never, numbers: cardNumbers(payload), revoked: false, updatedAt: now(),
+      id: payload.sub, domain: operator.domain, jws, payload: payload as never, numbers: cardNumbers(payload), revoked: false, updatedAt: ts,
       level: existing && (existing.level === 'L2' || existing.level === 'L3') && level === 'L1' ? existing.level : level,
       ownerKey,
     };
-    rec.createdAt = existing?.createdAt ?? now();
+    rec.createdAt = existing?.createdAt ?? ts;
     await o.store.putCard(rec);
     bump(existing ? 'card_updated' : 'card_registered', rec.level);
+    if (existing && o.onKeyChange) {
+      try {
+        const keyChange = await diffCardKeys(existing, rec, o.publicUrl, ts);
+        if (keyChange) {
+          Promise.resolve(o.onKeyChange(keyChange)).catch((err: unknown) => {
+            req.log.error({ err: err instanceof Error ? err.message : String(err), agentId: rec.id }, 'key-change alert failed');
+          });
+        }
+      } catch (err) {
+        req.log.error({ err: err instanceof Error ? err.message : String(err), agentId: rec.id }, 'key-change alert failed');
+      }
+    }
     return reply.code(existing ? 200 : 201).send({ id: rec.id, level: rec.level, numbers: rec.numbers, url: `${o.publicUrl}/api/v1/cards/${encodeURIComponent(rec.id)}` });
   });
 
   app.get<{ Params: { id: string } }>('/api/v1/cards/:id', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const c = await o.store.getCard(req.params.id);
     if (!c) return reply.code(404).send({ error: 'not_found' });
     return { agent: publicAgent(c), jws: c.jws, reports: await o.store.countReports(c.id) };
   });
 
   app.get<{ Querystring: { domain?: string; number?: string; limit?: string } }>('/api/v1/agents', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const { domain, number } = req.query;
     if (!domain && !number) return reply.code(400).send({ error: 'bad_request', detail: 'search by ?domain= or ?number= (E.164, e.g. +447700900123)' });
     if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +447700900123' });
@@ -249,17 +323,23 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Params: { code: string } }>('/api/v1/verify/code/:code', async (req, reply) => {
-    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const ip = ipOf(req);
+    const t = now();
+    if (isWrongCodeLocked(ip, t)) return reply.code(429).send({ error: 'too_many_requests', detail: 'Too many wrong verify codes. Please try again later.' });
+    if (!lookupLimit(ip)) return reply.code(429).send({ error: 'too_many_requests' });
     const code = req.params.code.replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) return reply.code(400).send({ error: 'bad_code', detail: 'a verify code has 6 digits' });
-    if (code === DEMO_CODE) { bump('code_lookup', 'demo'); return demoResult(now()); }
-    const intent = await o.store.getIntentByCode(code, now());
-    if (!intent) bump('code_lookup', 'unknown');
-    if (!intent) return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
+    if (code === DEMO_CODE) { bump('code_lookup', 'demo'); return demoResult(t); }
+    const intent = await o.store.getIntentByCode(code, t);
+    if (!intent) {
+      recordWrongCode(ip, t);
+      bump('code_lookup', 'unknown');
+      return reply.code(404).send({ status: 'unknown', message: 'No AI agent registered this code. If someone gave you this code on a call, be careful: it may not be genuine.' });
+    }
     const card = await o.store.getCard(intent.iss);
     const p = intent.payload as IntentPayload & { to: { type: string; hint: string | null } };
     const revoked = (await revokedFor(intent.iss, intent.jti)) ?? (card ? await revokedFor(card.id, (card.payload as CardPayload).jti) : null);
-    const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < now() ? 'expired' : 'valid';
+    const status = !card || card.revoked || revoked ? 'revoked' : intent.expiresAt < t ? 'expired' : 'valid';
     bump('code_lookup', status);
     o.store.countIntent(intent.jti, 'lookups').catch(() => undefined);
     return {
@@ -355,6 +435,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   });
 
   app.get<{ Querystring: { log?: string } }>('/api/v1/log-heads', async (req, reply) => {
+    if (!readLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     if (!req.query.log) return reply.code(400).send({ error: 'bad_request', detail: '?log=<avow id>' });
     const h = await o.store.getLogHead(req.query.log);
     return h ?? reply.code(404).send({ error: 'not_found' });
@@ -362,6 +443,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
 
   /** Checks a set of receipts against the published head: proves nothing was removed or rewritten. */
   app.post('/api/v1/receipts/check', async (req, reply) => {
+    if (!lookupLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
     const receipts = (req.body as { receipts?: unknown } | null)?.receipts;
     if (!Array.isArray(receipts) || !receipts.length || receipts.length > 1000 || receipts.some((r) => typeof r !== 'string')) return reply.code(400).send({ error: 'bad_request', detail: 'send { "receipts": ["<jws>", ...] } (oldest first, at most 1000)' });
     const chain = await verifyReceiptChain(receipts as string[], { resolveKey: keysFor(), now: now() });
