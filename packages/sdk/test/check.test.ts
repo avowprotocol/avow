@@ -184,4 +184,30 @@ describe('checkAction', () => {
     expect(r).toMatchObject({ ok: false, status: 401, code: 'malformed' });
     expect(r.reason).toMatch(/^card:/);
   });
+
+  it('uses collision-free replay keys and skips already-expired entries', async () => {
+    const { replayKeys } = await import('../src/replay.js');
+    expect(replayKeys.intent('a:b', 'c')).not.toBe(replayKeys.intent('a', 'b:c'));
+    expect(replayKeys.envelope('a:b', 'c')).not.toBe(replayKeys.envelope('a', 'b:c'));
+    const store = memoryReplayStore();
+    expect(await store.putIfAbsent('k-exp', '1', NOW, NOW)).toBeNull();
+    expect(store.size()).toBe(0);
+    expect(await store.putIfAbsent('k-live', '1', NOW + 1, NOW)).toBeNull();
+    expect(store.size()).toBe(1);
+    expect(await store.putIfAbsent('k-live', '2', NOW + 10, NOW)).toBe('1');
+    expect(await store.putIfAbsent('k-live', '2', NOW + 10, NOW + 1)).toBeNull();
+  });
+
+  it('does not burn a new envelope jti when intent ref is rejected as duplicate_intent', async () => {
+    const { w, intent, resolveKey, seen } = await setup();
+    const { replayKeys } = await import('../src/replay.js');
+    const first = await intent({ jti: 'i-1', ref: 'same-ref' });
+    const dup = await intent({ jti: 'i-2', ref: 'same-ref' });
+    const env1 = await createEnvelope({ to: RECEIVER, intent: first, grant: w.rootGrant, action: 'message.send', iat: NOW }, w.agent);
+    const env2 = await createEnvelope({ to: RECEIVER, intent: dup, grant: w.rootGrant, action: 'message.send', iat: NOW }, w.agent);
+    expect(await checkAction({ envelope: env1, intent: first, grants: [w.rootGrant], card: w.card, resolveKey, now: NOW, seen })).toMatchObject({ status: 200 });
+    expect(await checkAction({ envelope: env2, intent: dup, grants: [w.rootGrant], card: w.card, resolveKey, now: NOW, seen })).toMatchObject({ status: 409, code: 'duplicate_intent' });
+    const env2Payload = decode<{ iss: string; jti: string; exp: number }>(env2).payload;
+    expect(await seen.putIfAbsent(replayKeys.envelope(env2Payload.iss, env2Payload.jti), '1', env2Payload.exp, NOW)).toBeNull();
+  });
 });

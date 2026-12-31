@@ -471,3 +471,28 @@ def test_resolvers_refuse_non_public_hosts():
     # Local development keeps working through an explicit URL override (§3.1).
     well_known_resolver(spy, url_for=lambda d: "http://localhost:8080/jwks.json", agent_cards=False)("avow:localhost:org:x", "k")
     assert seen == ["http://localhost:8080/jwks.json"]
+
+
+def test_replay_store_hardening(world):
+    from avow.replay import envelope_key, intent_key
+
+    assert intent_key("a:b", "c") != intent_key("a", "b:c")
+    assert envelope_key("a:b", "c") != envelope_key("a", "b:c")
+    store = memory_replay_store()
+    assert store.put_if_absent("k-exp", "1", NOW, NOW) is None
+    assert store.size() == 0
+    assert store.put_if_absent("k-live", "1", NOW + 1, NOW) is None
+    assert store.size() == 1
+    assert store.put_if_absent("k-live", "2", NOW + 10, NOW) == "1"
+    assert store.put_if_absent("k-live", "2", NOW + 10, NOW + 1) is None
+
+    # duplicate_intent (409) must not consume the rejected request's envelope jti.
+    w = world
+    i1, e1, g = request(w, intent_extra={"jti": "i-1", "ref": "dup-ref"})
+    i2, e2, _ = request(w, intent_extra={"jti": "i-2", "ref": "dup-ref"})
+    seen = memory_replay_store()
+    assert check_action(e1, i1, g, w["card"], w["keys"], body="hello", now=NOW, seen=seen).status == 200
+    r2 = check_action(e2, i2, g, w["card"], w["keys"], body="hello", now=NOW, seen=seen)
+    assert r2.status == 409 and r2.code == "duplicate_intent"
+    ep2 = decode(e2)["payload"]
+    assert seen.put_if_absent(envelope_key(ep2["iss"], ep2["jti"]), "1", ep2["exp"], NOW) is None

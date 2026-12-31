@@ -137,16 +137,16 @@ async function check(input: CheckActionInput): Promise<CheckActionResult> {
 
   checkPermission({ card, intent, envelope, grant, now, input });
 
-  // Replay and duplicates last, so a rejected request does not use up its jti.
+  // Replay and duplicates last, so a rejected request does not use up its jti or ref.
   if (input.seen) {
-    const seenEnvelope = await input.seen.putIfAbsent(replayKeys.envelope(envelope.iss, envelope.jti), '1', envelope.exp, now);
-    if (seenEnvelope !== null) deny('replay', `envelope ${envelope.jti} was already used (replay)`);
     if (intent.ref !== undefined) {
       const first = await input.seen.putIfAbsent(replayKeys.intent(intent.iss, intent.ref), intentHash, intent.exp, now);
       if (first !== null && first !== intentHash) {
         deny('duplicate_intent', `intent ref "${intent.ref}" was already used by another intent from ${intent.iss}; treat this as a duplicate`);
       }
     }
+    const seenEnvelope = await input.seen.putIfAbsent(replayKeys.envelope(envelope.iss, envelope.jti), '1', envelope.exp, now);
+    if (seenEnvelope !== null) deny('replay', `envelope ${envelope.jti} was already used (replay)`);
   }
 
   return {

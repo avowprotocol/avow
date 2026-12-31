@@ -25,6 +25,10 @@ export function memoryReplayStore(): ReplayStore & { size(): number } {
       sweep(now);
       const existing = entries.get(key);
       if (existing && existing.exp > now) return existing.value;
+      if (exp <= now) {
+        if (existing) entries.delete(key);
+        return null;
+      }
       entries.set(key, { value, exp });
       return null;
     },
@@ -33,6 +37,7 @@ export function memoryReplayStore(): ReplayStore & { size(): number } {
 }
 
 export const replayKeys = {
-  envelope: (iss: string, jti: string) => `avow:env:${iss}:${jti}`,
-  intent: (iss: string, ref: string) => `avow:intent:${iss}:${ref}`,
+  // Length-prefix iss so colons inside Avow IDs, jti or ref cannot collide.
+  envelope: (iss: string, jti: string) => `avow:env:${iss.length}:${iss}:${jti}`,
+  intent: (iss: string, ref: string) => `avow:intent:${iss.length}:${iss}:${ref}`,
 };

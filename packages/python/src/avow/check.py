@@ -138,10 +138,8 @@ def _check(
 
     _check_permission(card, intent, envelope, grant, now, country, amount)
 
-    # Replay and duplicates last, so a rejected request does not use up its jti.
+    # Replay and duplicates last, so a rejected request does not use up its jti or ref.
     if seen is not None:
-        if seen.put_if_absent(envelope_key(envelope["iss"], envelope["jti"]), "1", envelope["exp"], now) is not None:
-            _deny("replay", f"envelope {envelope['jti']} was already used (replay)")
         if "ref" in intent:
             first = seen.put_if_absent(intent_key(intent["iss"], intent["ref"]), intent_hash, intent["exp"], now)
             if first is not None and first != intent_hash:
@@ -150,6 +148,8 @@ def _check(
                     f"intent ref \"{intent['ref']}\" was already used by another intent from {intent['iss']}; "
                     "treat this as a duplicate",
                 )
+        if seen.put_if_absent(envelope_key(envelope["iss"], envelope["jti"]), "1", envelope["exp"], now) is not None:
+            _deny("replay", f"envelope {envelope['jti']} was already used (replay)")
 
     return CheckActionResult(
         ok=True,

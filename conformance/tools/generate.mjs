@@ -265,10 +265,58 @@ const verifyVectors = [
     expect: { valid: false, error: 'expired' },
   },
   {
+    id: 'grant-exp-exact-boundary',
+    description: 'A grant is expired when now equals exp exactly (now >= exp).',
+    jws: await sign('grant', { ...rootGrantPayload, jti: 'grant-exp-exact', iat: NOW - 600, exp: NOW }, signer('principal')),
+    expect: { valid: false, error: 'expired' },
+  },
+  {
+    id: 'grant-before-exp-by-1s',
+    description: 'A grant is still valid 1 s before exp.',
+    jws: await sign('grant', { ...rootGrantPayload, jti: 'grant-exp-minus-1', iat: NOW - 600, exp: NOW + 1 }, signer('principal')),
+    expect: { valid: true },
+  },
+  {
+    id: 'expired-intent',
+    description: 'An intent past its exp.',
+    jws: await sign('intent', intentPayload({ jti: 'intent-expired', iat: NOW - 600, exp: NOW - 1 }), signer('mira')),
+    expect: { valid: false, error: 'expired' },
+  },
+  {
+    id: 'expired-envelope',
+    description: 'An envelope at its exact exp boundary.',
+    jws: await envelope({ jti: 'env-exp-exact', intent: intent1, grant: rootGrant, iat: NOW - 300, ttl_seconds: 300 }),
+    expect: { valid: false, error: 'expired' },
+  },
+  {
+    id: 'expired-card',
+    description: 'An Agent Card past its exp.',
+    jws: await sign('card', { ...(await cardBase(ID.mira, 'Mira', 'mira')), jti: 'card-expired', iat: NOW - 10 * DAY, exp: NOW - 1 }, signer('operator')),
+    expect: { valid: false, error: 'expired' },
+  },
+  {
+    id: 'exp-equals-iat',
+    description: 'exp must be strictly later than iat.',
+    jws: await rawSign(hdr('intent', 'mira'), { v: V, ...intentPayload({ jti: 'exp-eq-iat', iat: NOW + 100, exp: NOW + 100 }) }, 'mira'),
+    expect: { valid: false, error: 'invalid_payload' },
+  },
+  {
     id: 'iat-in-future',
     description: 'iat is more than 300 s in the future.',
     jws: await sign('intent', intentPayload({ jti: 'future', iat: NOW + 600, exp: NOW + 4000 }), signer('mira')),
    
+    expect: { valid: false, error: 'iat_in_future' },
+  },
+  {
+    id: 'iat-at-skew-limit',
+    description: 'iat exactly 300 s in the future is accepted (max clock skew boundary).',
+    jws: await sign('intent', intentPayload({ jti: 'skew-exact', iat: NOW + 300, exp: NOW + 4000 }), signer('mira')),
+    expect: { valid: true },
+  },
+  {
+    id: 'iat-past-skew-limit',
+    description: 'iat 301 s in the future is rejected (1 s past max clock skew).',
+    jws: await sign('intent', intentPayload({ jti: 'skew-over', iat: NOW + 301, exp: NOW + 4000 }), signer('mira')),
     expect: { valid: false, error: 'iat_in_future' },
   },
   {
@@ -401,6 +449,13 @@ const grantVectors = [
     card: schedulerCard,
     expect: { ok: false, error: 'expired' },
   },
+  {
+    id: 'expired-leaf',
+    description: 'The leaf grant has expired while the parent grant is still valid.',
+    chain: [await sign('grant', { ...childGrantPayload, jti: 'grant-child-expired', iat: NOW - 600, exp: NOW }, signer('mira')), rootGrant],
+    card: schedulerCard,
+    expect: { ok: false, error: 'expired' },
+  },
 ];
 
 // ================================================================ check-action.json
@@ -462,6 +517,60 @@ const checkVectors = [
     id: 'expired-envelope',
     description: 'The envelope is past its exp (300 s lifetime).',
     steps: [step({ now: NOW + 400, envelope: env1, intent: intent1, expect: { status: 401, error: 'expired' } })],
+  },
+  {
+    id: 'envelope-exp-exact-boundary',
+    description: 'The envelope is expired when now equals exp exactly.',
+    steps: [step({ now: NOW + 290, envelope: env1, intent: intent1, expect: { status: 401, error: 'expired' } })],
+  },
+  {
+    id: 'envelope-iat-past-skew',
+    description: 'An envelope whose iat is 301 s in the future is rejected.',
+    steps: [step({
+      envelope: await envelope({ jti: 'env-skew-over', intent: intent1, grant: rootGrant, iat: NOW + 301 }),
+      intent: intent1,
+      expect: { status: 401, error: 'iat_in_future' },
+    })],
+  },
+  {
+    id: 'rejected-request-preserves-jti-and-ref',
+    description: 'A rejected request (body mismatch) must not consume its envelope jti or intent ref.',
+    steps: [
+      step({ envelope: env1, intent: intent1, body: BODY.replace('p-7781', 'p-0001'), expect: { status: 401, error: 'body_mismatch' } }),
+      step({ envelope: env1, intent: intent1, body: BODY, expect: { status: 200 } }),
+    ],
+  },
+  {
+    id: 'intent-ref-reuse-after-exp',
+    description: 'Once the first intent expires, a fresh intent may reuse the same ref.',
+    steps: [
+      step({
+        now: NOW,
+        envelope: await envelope({ jti: 'env-ref-1', intent: await intent({ jti: 'intent-short', ref: 'ref-exp', iat: NOW - 10, exp: NOW + 60 }), grant: rootGrant }),
+        intent: await intent({ jti: 'intent-short', ref: 'ref-exp', iat: NOW - 10, exp: NOW + 60 }),
+        expect: { status: 200 },
+      }),
+      step({
+        now: NOW + 60,
+        envelope: await envelope({ jti: 'env-ref-2', intent: await intent({ jti: 'intent-after-exp', ref: 'ref-exp', iat: NOW + 60, exp: NOW + 3600 }), grant: rootGrant, iat: NOW + 60 }),
+        intent: await intent({ jti: 'intent-after-exp', ref: 'ref-exp', iat: NOW + 60, exp: NOW + 3600 }),
+        expect: { status: 200 },
+      }),
+    ],
+  },
+  {
+    id: 'same-ref-different-issuer',
+    description: 'Intent refs are scoped per issuer: another agent may use the same ref value.',
+    steps: [
+      step({ envelope: env1, intent: intent1, expect: { status: 200 } }),
+      step({
+        card: schedulerCard,
+        grants: [childGrant, rootGrant],
+        intent: await sign('intent', { ...childIntentPayload, jti: 'intent-sched-same-ref', ref: 'lead-1001' }, signer('scheduler')),
+        envelope: await envelope({ jti: 'env-sched-same-ref', intent: await sign('intent', { ...childIntentPayload, jti: 'intent-sched-same-ref', ref: 'lead-1001' }, signer('scheduler')), grant: childGrant }, signer('scheduler')),
+        expect: { status: 200 },
+      }),
+    ],
   },
   {
     id: 'envelope-wrong-intent',

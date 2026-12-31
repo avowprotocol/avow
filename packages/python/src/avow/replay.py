@@ -42,6 +42,10 @@ class MemoryReplayStore:
             existing = self._entries.get(key)
             if existing is not None and existing[1] > now:
                 return existing[0]
+            if exp <= now:
+                if existing is not None:
+                    del self._entries[key]
+                return None
             self._entries[key] = (value, exp)
             return None
 
@@ -54,8 +58,9 @@ def memory_replay_store() -> MemoryReplayStore:
 
 
 def envelope_key(iss: str, jti: str) -> str:
-    return f"avow:env:{iss}:{jti}"
+    # Length-prefix iss so colons inside Avow IDs, jti or ref cannot collide.
+    return f"avow:env:{len(iss)}:{iss}:{jti}"
 
 
 def intent_key(iss: str, ref: str) -> str:
-    return f"avow:intent:{iss}:{ref}"
+    return f"avow:intent:{len(iss)}:{iss}:{ref}"
