@@ -16,6 +16,7 @@ const toc = [
   ["python", "Python SDK"],
   ["guard", "Guard for browser and app agents"],
   ["connectors", "LangChain, OpenAI Agents and browser-use"],
+  ["typescript-guard", "TypeScript guard and Vercel AI SDK"],
   ["gateway", "Avow Gateway (no code changes)"],
   ["status", "Status lookup for any number or domain"],
   ["monitor", "Avow Monitor"],
@@ -471,6 +472,38 @@ from avow.integrations.browser_use import allowed_domains, guard_browser
 browser = guard_browser(guard, Browser("chromium", allowed_domains=allowed_domains(guard)))
 Agent("Download last month's invoices from the CRM", llm=llm, browser=browser).run_sync()`, "python", "agent.py")}
     <p>Page actions map to <code>browser.navigate:&lt;host&gt;</code>, <code>browser.click:&lt;host&gt;</code>, <code>browser.type:&lt;host&gt;</code>, <code>browser.submit:&lt;host&gt;</code> and <code>browser.upload:&lt;host&gt;</code>. Pages the agent reaches by a link, redirect or script on a host the grant does not allow are recorded, alerted and reset to a blank page. browser-use runs model-written Python and is not a sandbox; the <a href="${config.repo}/blob/main/packages/python/src/avow/integrations/browser_use.py">module documentation</a> lists the limits. Walkthrough: <a href="/blog/guard-langchain-and-browser-use-agents/">Put your LangChain and browser-use agents behind rules you set once</a>.</p>
+
+    <h2 id="typescript-guard">TypeScript: action guard and Vercel AI SDK</h2>
+    <p>The TypeScript SDK has the same guard as Python: the same checks in the same order, the same codes (<code>scope_denied</code>, <code>outside_hours</code>, <code>amount_exceeded</code>, <code>rate_limited</code>, <code>not_confirmed</code>, <code>stopped</code>, …), approvals, the kill switch and signed, hash-chained receipts. Everything that may wait is async.</p>
+    ${codeBlock(`npm install @avowprotocol/sdk   # 0.5.0 or later`, "sh", "Terminal")}
+    ${codeBlock(`import { appendFileSync } from 'node:fs';
+import { ActionGuard, ReceiptLog } from '@avowprotocol/sdk';
+
+const guard = await ActionGuard.create({
+  grants: [grant],            // the owner's rules, signed by the owner
+  card,                       // the agent's Agent Card
+  signer: agentSigner,        // the agent's own key: it signs the receipts
+  resolveKey,
+  receipts: new ReceiptLog({ onAppend: (jws) => appendFileSync('receipts.jsonl', jws + '\\n') }),
+  approver: async (action) => ({ approved: await askOwner(action) }),   // no approver means no
+  onEvent: (e) => e.type === 'blocked' && notify(e),
+});
+
+await guard.perform({ name: 'payment.initiate', amount: { value: 1200, currency: 'INR' } }, () => payInvoice('INV-7'));`, "typescript", "agent.ts")}
+    <h3>Vercel AI SDK</h3>
+    <p>Wrap the tools you pass to <code>generateText</code>, <code>streamText</code> or an agent. Works with AI SDK 5, 6 and 7 and adds no dependency on the <code>ai</code> package.</p>
+    ${codeBlock(`import { generateText } from 'ai';
+import { guardTools } from '@avowprotocol/sdk/ai-sdk';
+
+const tools = guardTools(guard, { sendEmail, lookupCustomer, payInvoice, deleteRecords }, {
+  actions: {
+    sendEmail: 'message.send',
+    lookupCustomer: 'data.read:crm',
+    payInvoice: (input) => ({ name: 'payment.initiate', amount: { value: input.amount, currency: 'INR' } }),
+  },                                    // tools you don't map become tool.<name>
+});
+const { text } = await generateText({ model, tools, prompt: 'Email the March invoice to Asha' });`, "typescript", "agent.ts")}
+    <p>A blocked call does not run; the model gets <code>Blocked by Avow: &lt;code&gt;: &lt;reason&gt;</code> as the tool result and carries on. Pass <code>onBlock: 'throw'</code> to stop the run instead. Streaming tools (<code>async function*</code>) are checked before their first item and recorded when the stream ends. Tools without <code>execute</code> run on the client or the provider's servers, so there is nothing local to guard: leave them out. Tool inputs never go into receipts.</p>
 
     <h2 id="gateway">Avow Gateway: Avow without changing the agent</h2>
     <p>Many agents will never add an SDK. The <a href="${config.repo}/tree/main/apps/gateway" rel="noopener">Avow Gateway</a> (open source, one Docker image, one settings file) adds Avow for them. It holds the agent's key, checks every call or action against the agent's Grant, enforces limits and Stop, and writes <em>witnessed</em> receipts: signed by the gateway, about the agent (<a href="${config.repo}/blob/main/spec/proposals/AP-0002-witnessed-receipts.md" rel="noopener">AP-0002</a>). Verifiers show such agents as <strong>Wrapped by &lt;gateway operator&gt;</strong>, never as plain Verified.</p>

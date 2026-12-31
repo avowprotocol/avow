@@ -195,6 +195,35 @@ fastify.post('/bookings', async (req, reply) => {
 
 In fetch-style runtimes (Workers, Deno, Next.js route handlers) pass `request.headers` and `new Uint8Array(await request.arrayBuffer())`.
 
+## Action guard and Vercel AI SDK
+
+`ActionGuard` checks every action an agent takes against its Avow Grant before it happens: scopes and the `deny` list, `hours`, `max_amount`, `max_actions_per_minute` / `max_actions_per_day`, and `confirm` (a person's yes). Every decision becomes a signed, hash-chained receipt. It is the TypeScript twin of the Python `avow.guard.ActionGuard`: same checks, same order, same codes, same receipt fields.
+
+```ts
+import { ActionGuard, ActionBlocked } from '@avowprotocol/sdk';
+
+const guard = await ActionGuard.create({ grants: [grant], card, signer: agentSigner, resolveKey, approver, onEvent });
+await guard.perform({ name: 'payment.initiate', amount: { value: 499, currency: 'INR' } }, () => pay());
+guard.stop('owner pressed stop');   // kill switch: everything is refused until guard.resume()
+```
+
+For the [Vercel AI SDK](https://ai-sdk.dev) (5, 6 and 7; no dependency on `ai`):
+
+```ts
+import { generateText } from 'ai';
+import { guardTools } from '@avowprotocol/sdk/ai-sdk';
+
+const tools = guardTools(guard, { sendEmail, payInvoice, deleteRecords }, {
+  actions: {
+    sendEmail: 'message.send',
+    payInvoice: (input) => ({ name: 'payment.initiate', amount: { value: input.amount, currency: 'INR' } }),
+  },   // unmapped tools become tool.<name>
+});
+await generateText({ model, tools, prompt });
+```
+
+A blocked call does not run: the model gets `Blocked by Avow: <code>: <reason>` and carries on (`onBlock: 'throw'` stops the run instead). Tool inputs never go into receipts.
+
 ## API
 
 ### Keys and hashes
@@ -239,6 +268,14 @@ All `create*` functions take a payload and a `Signer` (`{ privateJwk, kid, iss }
 
 ### Constants and types
 `PURPOSES` (now with `political`), `SCOPES`, `BASES`, `OUTCOMES`, `TYP`, `VERSION` (`avow/0.2`), `SUPPORTED_VERSIONS`, `DELEGATE_SCOPE`; types `CardPayload`, `IntentPayload`, `GrantPayload`, `EnvelopePayload`, `ReceiptPayload`, `Signer`, `Jwk`, `KeyResolver`, `ReplayStore`.
+
+### Action guard
+- `ActionGuard.create({ grants, card, signer, resolveKey, receipts?, approver?, onEvent?, isRevoked?, clock?, limitWarningRatio? }): Promise<ActionGuard>`: verifies the card and grant chain (throws `GuardSetupError`).
+- `guard.check(action)`, `guard.perform(action, fn, { evidence? })`, `guard.guarded(name, fn, { resource?, target?, amount? })`, `guard.stop(reason?)`, `guard.resume()`, `guard.refresh()`, `guard.addListener(fn)`, `guard.reportViolation(action, decision, reason)`.
+- `guard.authorize(action)` and `guard.complete(auth, { outcome, error?, evidence? })`: the two halves of `perform`, for connectors that cannot hand over a function.
+- `GuardAction = { name, resource?, target?, amount?, detail? }`; `GuardDecision` (`outcome`, `code`, `reason`, `allowed`, `needsConfirmation`); `ActionBlocked` (`.decision`).
+- `ReceiptLog({ receipts?, onAppend? })`, `ReceiptLog.fromLines(text)`, `log.entries()`, `log.verify(resolveKey)`, `log.toCsv(resolveKey?)`.
+- `@avowprotocol/sdk/ai-sdk`: `guardTools(guard, tools, { actions?, onBlock? })`, `guardTool(guard, name, tool, { action?, onBlock? })`, `toolScope(name)`, `blockedMessage(err)`.
 
 ### Errors
 Every failure carries a stable `code` (for example `bad_signature`, `expired`, `scope_widened`, `delegation_not_allowed`, `outside_hours`, `tool_mismatch`, `replay`, `duplicate_intent`, `prev_mismatch`) and a message meant for developers. The same codes are used by the [conformance vectors](../../conformance/README.md).

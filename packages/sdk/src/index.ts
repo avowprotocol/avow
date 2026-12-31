@@ -75,3 +75,23 @@ export {
   type AvowA2aPayload,
   type WithAvow,
 } from './a2a.js';
+export {
+  ActionGuard,
+  ActionBlocked,
+  GuardSetupError,
+  GuardDecision,
+  ReceiptLog,
+  actionScope,
+  describeAction,
+  denyAllApprover,
+  type ActionGuardOptions,
+  type Approval,
+  type Approver,
+  type Authorization,
+  type CompleteOptions,
+  type DecisionOutcome,
+  type GuardAction,
+  type GuardEvent,
+  type GuardEventHandler,
+  type ReceiptLogOptions,
+} from './guard.js';

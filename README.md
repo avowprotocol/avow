@@ -23,7 +23,7 @@ Avow is **not another walled standard**. It binds to what exists: MCP and A2A, t
 | Path | What |
 |---|---|
 | [`spec/avow-core-0.3.md`](spec/avow-core-0.3.md) | The specification (draft 0.3; [0.2](spec/avow-core-0.2.md) and [0.1](spec/avow-core-0.1.md) are kept for reference) |
-| [`packages/sdk`](packages/sdk) | `@avowprotocol/sdk`: TypeScript SDK (Node and browsers) |
+| [`packages/sdk`](packages/sdk) | `@avowprotocol/sdk`: TypeScript SDK (Node and browsers), the action guard, and a Vercel AI SDK connector (`@avowprotocol/sdk/ai-sdk`) |
 | [`packages/cli`](packages/cli) | `avow` command-line tool |
 | [`packages/mcp`](packages/mcp) | `@avowprotocol/mcp`: MCP server so any AI assistant can verify agents, calls, permissions and tools |
 | [`packages/python`](packages/python) | `avowprotocol` on PyPI: Python SDK, the action guard for agents that use browsers, apps and files, LangChain and browser-use connectors, and **Avow Monitor** |
