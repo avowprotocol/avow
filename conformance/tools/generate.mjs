@@ -317,6 +317,51 @@ const verifyVectors = [
    
     expect: { valid: false, error: 'invalid_payload' },
   },
+  {
+    id: 'receipt-seq-zero',
+    description: 'Receipt seq must be an integer >= 1.',
+    jws: await rawSign(hdr('receipt', 'mira'), {
+      v: V, iss: ID.mira, iat: NOW, jti: 'r-seq0', log: ID.mira, seq: 0,
+      action: 'booking.request', outcome: 'done',
+    }, 'mira'),
+    expect: { valid: false, error: 'invalid_payload' },
+  },
+  {
+    id: 'receipt-seq2-missing-prev',
+    description: 'A receipt with seq > 1 must include prev.',
+    jws: await rawSign(hdr('receipt', 'mira'), {
+      v: V, iss: ID.mira, iat: NOW, jti: 'r-seq2-noprev', log: ID.mira, seq: 2,
+      action: 'booking.request', outcome: 'done',
+    }, 'mira'),
+    expect: { valid: false, error: 'invalid_payload' },
+  },
+  {
+    id: 'receipt-bad-prev-hash',
+    description: 'Receipt prev must use sha256:<base64url>, not hex.',
+    jws: await rawSign(hdr('receipt', 'mira'), {
+      v: V, iss: ID.mira, iat: NOW, jti: 'r-hex-prev', log: ID.mira, seq: 2,
+      prev: 'sha256:' + 'ab'.repeat(32), action: 'booking.request', outcome: 'done',
+    }, 'mira'),
+    expect: { valid: false, error: 'invalid_payload' },
+  },
+  {
+    id: 'grant-missing-exp',
+    description: 'Grants must have exp.',
+    jws: await rawSign(hdr('grant', 'principal'), (({ exp, ...p }) => ({ v: V, ...p }))({ ...rootGrantPayload, jti: 'grant-no-exp' }), 'principal'),
+    expect: { valid: false, error: 'missing_exp' },
+  },
+  {
+    id: 'envelope-missing-exp',
+    description: 'Envelopes must have exp.',
+    jws: await rawSign(hdr('envelope', 'mira'), (({ exp, ...p }) => ({ v: V, ...p }))(avow.decode(env1).payload), 'mira'),
+    expect: { valid: false, error: 'missing_exp' },
+  },
+  {
+    id: 'card-missing-jti',
+    description: 'Agent Cards must have jti.',
+    jws: await rawSign(hdr('card', 'operator'), (({ jti, ...p }) => ({ v: V, ...p }))(await cardBase(ID.mira, 'Mira', 'mira')), 'operator'),
+    expect: { valid: false, error: 'invalid_payload' },
+  },
 ];
 
 // ================================================================ grant-chains.json
@@ -846,6 +891,218 @@ const receiptVectors = [
   { id: 'receipt-missing', description: 'Receipt 3 was removed.', receipts: [receipts[0], receipts[1], receipts[3]], expect: { ok: false, broken_at: 2, error: 'seq_gap' } },
   { id: 'receipts-reordered', description: 'Receipts out of order.', receipts: [receipts[0], receipts[2], receipts[1]], expect: { ok: false, broken_at: 1, error: 'seq_gap' } },
   { id: 'log-mismatch', description: 'A receipt from another log spliced in.', receipts: [receipts[0], receipts[1], otherLog], expect: { ok: false, broken_at: 2, error: 'log_mismatch' } },
+  {
+    id: 'tampered-head-signature',
+    description: 'The last receipt payload was edited without re-signing.',
+    receipts: [receipts[0], receipts[1], tamperPayload(receipts[2], (p) => (p.outcome = 'done'))],
+    expect: { ok: false, broken_at: 2, error: 'bad_signature' },
+  },
+  {
+    id: 'receipt-seq2-no-prev',
+    description: 'A seq 2 receipt missing prev fails chain validation.',
+    receipts: [
+      receipts[0],
+      await rawSign(hdr('receipt', 'mira'), {
+        v: V, iss: ID.mira, iat: NOW + 60, jti: 'receipt-no-prev-2', log: ID.mira, seq: 2,
+        action: 'message.send', outcome: 'done',
+      }, 'mira'),
+    ],
+    expect: { ok: false, broken_at: 1, error: 'invalid_payload' },
+  },
+];
+
+// ================================================================ voice-passkey.json (AP-0004)
+const vpAssuranceVectors = [
+  { id: 'empty', amr: [], expect: null },
+  { id: 'passcode-only', amr: ['passcode'], expect: 'low' },
+  { id: 'otp-only', amr: ['otp'], expect: 'low' },
+  { id: 'voice-only', amr: ['voice'], expect: 'medium' },
+  { id: 'duplicate-voice', amr: ['voice', 'voice'], expect: 'medium' },
+  { id: 'voice-passcode', amr: ['voice', 'passcode'], expect: 'high' },
+  { id: 'voice-otp', amr: ['voice', 'otp'], expect: 'high' },
+  { id: 'passcode-otp', amr: ['passcode', 'otp'], expect: 'high' },
+  { id: 'unknown-only', amr: ['unknown_method'], expect: null },
+  { id: 'voice-plus-unknown', amr: ['voice', 'unknown_method'], expect: 'medium' },
+];
+
+const vpReceiptCases = [
+  { id: 'low-passcode', action: 'booking.read', outcome: 'done', detail: { amr: ['passcode'], assurance: 'low', auth_ref: 'vp-vec-001', auth_at: NOW - 15 }, display: 'Checked booking after passcode check.' },
+  { id: 'low-otp', action: 'booking.read', outcome: 'done', detail: { amr: ['otp'], assurance: 'low', auth_ref: 'vp-vec-002', auth_at: NOW - 10 }, display: 'Checked booking after OTP check.' },
+  { id: 'medium-voice', action: 'booking.read', outcome: 'done', detail: { amr: ['voice'], assurance: 'medium', auth_ref: 'vp-vec-003', auth_at: NOW - 5 }, display: 'Checked booking after voice match.' },
+  { id: 'high-voice-passcode', action: 'booking.reschedule', outcome: 'done', detail: { amr: ['voice', 'passcode'], assurance: 'high', auth_ref: 'vp-vec-004', auth_at: NOW - 20 }, display: 'Rescheduled after voice and passcode.' },
+  { id: 'high-voice-otp', action: 'profile.update', outcome: 'done', detail: { amr: ['voice', 'otp'], assurance: 'high', auth_ref: 'vp-vec-005', auth_at: NOW - 12 }, display: 'Updated profile after voice and OTP.' },
+  { id: 'high-passcode-otp', action: 'profile.update', outcome: 'done', detail: { amr: ['passcode', 'otp'], assurance: 'high', auth_ref: 'vp-vec-006', auth_at: NOW - 8 }, display: 'Updated profile after passcode and OTP.' },
+  { id: 'denied-auth-required', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_required', reason: 'Voice Passkey verification is required.' } },
+  { id: 'denied-auth-insufficient', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_insufficient', reason: 'Missing required method: passcode.' } },
+  { id: 'denied-auth-expired', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_expired', reason: 'Verification is older than max_age_seconds.' } },
+  { id: 'denied-auth-replay', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_replay', reason: 'auth_ref was already used.' } },
+  { id: 'denied-auth-failed', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_failed', reason: 'Caller failed verification.' } },
+  { id: 'denied-auth-locked', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_locked', reason: 'Caller temporarily locked after repeated failures.' } },
+  { id: 'denied-splice-multi-speaker', action: 'booking.reschedule', outcome: 'denied', detail: { code: 'auth_failed', reason: 'Multiple speakers detected in challenge segment.' } },
+];
+const vpReceipts = [];
+let prevVp;
+for (const [i, rc] of vpReceiptCases.entries()) {
+  const jws = await avow.createReceipt(
+    {
+      iat: NOW + i,
+      jti: `vp-receipt-${i + 1}`,
+      intent: intent1,
+      grant: rootGrant,
+      action: rc.action,
+      outcome: rc.outcome,
+      detail: rc.detail,
+      ...(rc.display ? { display: rc.display } : {}),
+    },
+    signer('mira'),
+    prevVp,
+  );
+  prevVp = jws;
+  vpReceipts.push({
+    id: rc.id,
+    description: `${rc.outcome} Voice Passkey receipt (${rc.id}).`,
+    jws,
+    expect: { valid: true, outcome: rc.outcome, ...(rc.detail.assurance ? { assurance: rc.detail.assurance } : {}), ...(rc.detail.code ? { code: rc.detail.code } : {}) },
+  });
+}
+
+const vpCheckVectors = [
+  {
+    id: 'valid-high-mfa',
+    description: 'Fresh voice + passcode satisfies high assurance.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice', 'passcode'], min_assurance: 'high', max_age_seconds: 300 },
+      proof: { amr: ['voice', 'passcode'], auth_ref: 'vp-chk-001', auth_at: NOW - 10 },
+      expect: { ok: true, assurance: 'high' },
+    }],
+  },
+  {
+    id: 'valid-medium-voice',
+    description: 'Voice match satisfies medium assurance.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+      proof: { amr: ['voice'], auth_ref: 'vp-chk-002', auth_at: NOW - 10 },
+      expect: { ok: true, assurance: 'medium' },
+    }],
+  },
+  {
+    id: 'valid-low-otp',
+    description: 'OTP alone satisfies low assurance.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: [], min_assurance: 'low', max_age_seconds: 300 },
+      proof: { amr: ['otp'], auth_ref: 'vp-chk-003', auth_at: NOW - 5 },
+      expect: { ok: true, assurance: 'low' },
+    }],
+  },
+  {
+    id: 'missing-proof',
+    description: 'Missing proof is rejected as auth_required.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+      proof: null,
+      expect: { ok: false, error: 'auth_required' },
+    }],
+  },
+  {
+    id: 'missing-required-amr',
+    description: 'Voice alone fails when voice + passcode are required.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice', 'passcode'], min_assurance: 'high', max_age_seconds: 300 },
+      proof: { amr: ['voice'], auth_ref: 'vp-chk-004', auth_at: NOW },
+      expect: { ok: false, error: 'auth_insufficient' },
+    }],
+  },
+  {
+    id: 'duplicate-single-factor-not-high',
+    description: 'Listing voice twice must not satisfy high assurance.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: [], min_assurance: 'high', max_age_seconds: 300 },
+      proof: { amr: ['voice', 'voice'], assurance: 'high', auth_ref: 'vp-chk-005', auth_at: NOW },
+      expect: { ok: false, error: 'auth_insufficient' },
+    }],
+  },
+  {
+    id: 'spoofed-assurance-preserves-ref',
+    description: 'Claiming high with only passcode fails without consuming auth_ref.',
+    steps: [
+      {
+        now: NOW,
+        requirement: { required_amr: [], min_assurance: 'high', max_age_seconds: 300 },
+        proof: { amr: ['passcode'], assurance: 'high', auth_ref: 'vp-chk-006', auth_at: NOW },
+        expect: { ok: false, error: 'auth_insufficient' },
+      },
+      {
+        now: NOW,
+        requirement: { required_amr: ['voice', 'passcode'], min_assurance: 'high', max_age_seconds: 300 },
+        proof: { amr: ['voice', 'passcode'], auth_ref: 'vp-chk-006', auth_at: NOW },
+        expect: { ok: true, assurance: 'high' },
+      },
+    ],
+  },
+  {
+    id: 'auth-at-exact-max-age',
+    description: 'Verification at exact max_age_seconds boundary is accepted.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+      proof: { amr: ['voice'], auth_ref: 'vp-chk-007', auth_at: NOW - 300 },
+      expect: { ok: true, assurance: 'medium' },
+    }],
+  },
+  {
+    id: 'auth-expired-past-max-age',
+    description: 'Verification 1 s past max_age_seconds is rejected.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+      proof: { amr: ['voice'], auth_ref: 'vp-chk-008', auth_at: NOW - 301 },
+      expect: { ok: false, error: 'auth_expired' },
+    }],
+  },
+  {
+    id: 'auth-at-future-past-skew',
+    description: 'auth_at 301 s in the future is rejected.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+      proof: { amr: ['voice'], auth_ref: 'vp-chk-009', auth_at: NOW + 301 },
+      expect: { ok: false, error: 'auth_expired' },
+    }],
+  },
+  {
+    id: 'auth-ref-empty',
+    description: 'Empty auth_ref is rejected as auth_failed.',
+    steps: [{
+      now: NOW,
+      requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+      proof: { amr: ['voice'], auth_ref: '', auth_at: NOW },
+      expect: { ok: false, error: 'auth_failed' },
+    }],
+  },
+  {
+    id: 'auth-ref-replay',
+    description: 'Reusing auth_ref on a second action is rejected as auth_replay.',
+    steps: [
+      {
+        now: NOW,
+        requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+        proof: { amr: ['voice'], auth_ref: 'vp-chk-010', auth_at: NOW },
+        expect: { ok: true, assurance: 'medium' },
+      },
+      {
+        now: NOW + 5,
+        requirement: { required_amr: ['voice'], min_assurance: 'medium', max_age_seconds: 300 },
+        proof: { amr: ['voice'], auth_ref: 'vp-chk-010', auth_at: NOW },
+        expect: { ok: false, error: 'auth_replay' },
+      },
+    ],
+  },
 ];
 
 // ================================================================ hash.json
@@ -885,7 +1142,14 @@ await writeJson(join(vectorsDir, 'limits.json'), {
   limits_widening: limitsWideningVectors,
   vectors: contactVectors,
 });
+await writeJson(join(vectorsDir, 'voice-passkey.json'), {
+  ...header('Voice Passkey assurance, receipts and failure cases (AP-0004)'),
+  assurance_levels: vpAssuranceVectors,
+  receipts: vpReceipts,
+  checks: vpCheckVectors,
+});
 const count =
   verifyVectors.length + grantVectors.length + checkVectors.length + receiptVectors.length + hashVectors.length +
-  canonicalVectors.length + toolHashVectors.length + toolCheckVectors.length + limitsWideningVectors.length + contactVectors.length;
+  canonicalVectors.length + toolHashVectors.length + toolCheckVectors.length + limitsWideningVectors.length + contactVectors.length +
+  vpAssuranceVectors.length + vpReceipts.length + vpCheckVectors.length;
 console.log(`Wrote ${count} vectors to ${vectorsDir}`);

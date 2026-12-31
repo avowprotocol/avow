@@ -232,6 +232,73 @@ def test_action_deny(v):
         assert decision.code == "scope_denied"
 
 
+# -------------------------------------------------------------- voice-passkey.json
+
+VOICE_PASSKEY = load_vectors("voice-passkey.json")
+VOICE_PASSKEY_RESOLVER = resolver_for(VOICE_PASSKEY)
+_FORBIDDEN_VP_DETAIL_KEYS = {"pin", "passcode", "otp_code", "raw_audio", "audio", "voiceprint"}
+
+
+def _vp_assurance(amr):
+    known = {m for m in amr if isinstance(m, str) and m in {"voice", "passcode", "otp"}}
+    if len(known) >= 2:
+        return "high"
+    if "voice" in known:
+        return "medium"
+    if len(known) == 1:
+        return "low"
+    return None
+
+
+@pytest.mark.parametrize("v", VOICE_PASSKEY["assurance_levels"], ids=_ids(VOICE_PASSKEY["assurance_levels"]))
+def test_voice_passkey_assurance_level(v):
+    assert _vp_assurance(v["amr"]) == v["expect"]
+
+
+def test_voice_passkey_receipts_and_chain():
+    now = VOICE_PASSKEY["now"] + len(VOICE_PASSKEY["receipts"])
+    chain = [r["jws"] for r in VOICE_PASSKEY["receipts"]]
+    res = verify_receipt_chain(chain, VOICE_PASSKEY_RESOLVER, now=now)
+    assert res.ok, res.reason
+    for r in VOICE_PASSKEY["receipts"]:
+        payload = verify(r["jws"], VOICE_PASSKEY_RESOLVER, now=now, expect_typ="avow-receipt+jwt")["payload"]
+        assert payload["outcome"] == r["expect"]["outcome"]
+        detail = payload.get("detail") or {}
+        assert not (_FORBIDDEN_VP_DETAIL_KEYS & set(detail.keys()))
+        if "assurance" in r["expect"]:
+            assert _vp_assurance(detail.get("amr") or []) == r["expect"]["assurance"]
+        if "code" in r["expect"]:
+            assert detail.get("code") == r["expect"]["code"]
+
+
+@pytest.mark.parametrize("v", VOICE_PASSKEY["checks"], ids=_ids(VOICE_PASSKEY["checks"]))
+def test_voice_passkey_check(v):
+    rank = {"low": 1, "medium": 2, "high": 3}
+    seen = memory_replay_store()
+    for i, step in enumerate(v["steps"]):
+        req, p, now = step["requirement"], step["proof"], step["now"]
+        if p is None:
+            got = {"ok": False, "error": "auth_required"}
+        elif not isinstance(p.get("auth_ref"), str) or not p["auth_ref"].strip():
+            got = {"ok": False, "error": "auth_failed"}
+        elif p["auth_at"] > now + 300 or now - p["auth_at"] > req["max_age_seconds"]:
+            got = {"ok": False, "error": "auth_expired"}
+        else:
+            unique = list(dict.fromkeys(p["amr"]))
+            actual = _vp_assurance(unique)
+            if any(m not in unique for m in req["required_amr"]) or actual is None:
+                got = {"ok": False, "error": "auth_insufficient"}
+            elif p.get("assurance") is not None and (p["assurance"] not in rank or rank[p["assurance"]] > rank[actual]):
+                got = {"ok": False, "error": "auth_insufficient"}
+            elif rank[actual] < rank[req["min_assurance"]]:
+                got = {"ok": False, "error": "auth_insufficient"}
+            else:
+                key = f"avow:vp:{len(p['auth_ref'])}:{p['auth_ref']}"
+                prev = seen.put_if_absent(key, "1", p["auth_at"] + req["max_age_seconds"], now)
+                got = {"ok": False, "error": "auth_replay"} if prev is not None else {"ok": True, "assurance": actual}
+        assert {"step": i, **got} == {"step": i, **step["expect"]}
+
+
 def test_every_vector_file_is_covered():
     import os
 
@@ -239,5 +306,5 @@ def test_every_vector_file_is_covered():
 
     files = sorted(os.listdir(CONFORMANCE / "vectors"))
     assert files == sorted(
-        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json"]
+        ["verify.json", "grant-chains.json", "check-action.json", "receipt-chains.json", "hash.json", "tools.json", "limits.json", "actions.json", "voice-passkey.json"]
     )
