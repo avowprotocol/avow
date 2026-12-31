@@ -155,8 +155,8 @@ describe('HTTP sliding-window burst limits', () => {
       expect(ok.statusCode).toBe(200);
     }
 
-    // 10 wrong codes from attacker IP return 404; 11th request (even valid code) is locked out with 429.
-    for (let i = 0; i < 10; i++) {
+    // 10 wrong codes (skip 000000, which is the fixed demo code) return 404; 11th request (even valid code) is locked out with 429.
+    for (let i = 1; i <= 10; i++) {
       const wrongCode = String(i).padStart(6, '0');
       const r = await app.inject({ url: `/api/v1/verify/code/${wrongCode}`, headers: { 'x-forwarded-for': '203.0.113.71' } });
       expect(r.statusCode).toBe(404);
