@@ -24,7 +24,7 @@ jobs:
       - run: npm test
       - run: node examples/a2a-booking/demo.mjs
       - run: node examples/bank-demo/run-all.mjs
-      - run: node --test examples/bank-demo/test/
+      - run: node --test examples/bank-demo/test/*.test.mjs
       - run: npm run check -w @avowprotocol/website
         env:
           AVOW_SITE_URL: https://avowprotocol.dev
