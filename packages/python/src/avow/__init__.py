@@ -93,6 +93,18 @@ from .banking import (
 )
 from .validate import DECIMAL_PATTERN, validate_approval_rules, validate_payload, validate_transaction
 from .verify import try_verify, verify
+from .voice_passkey import (
+    DEFAULT_PATHS as VOICE_PASSKEY_DEFAULT_PATHS,
+    EnrolResult,
+    RevokeResult,
+    StatusResult,
+    VerifyResult,
+    VoicePasskeyClient,
+    VoicePasskeyError,
+    VoicePasskeyProof,
+    compute_assurance,
+    validate_voice_passkey_proof,
+)
 
 __version__ = "0.7.0"
 
@@ -128,5 +140,8 @@ __all__ = [
     "DECIMAL_PATTERN", "validate_transaction", "validate_approval_rules",
     "party_hash", "transaction_hash", "txn_diff", "compare_amounts", "number_to_decimal", "approval_assurance",
     "create_approval", "check_transaction", "create_transaction_receipt", "CheckTransactionResult",
+    "VoicePasskeyClient", "VoicePasskeyError", "VoicePasskeyProof", "VOICE_PASSKEY_DEFAULT_PATHS",
+    "EnrolResult", "VerifyResult", "StatusResult", "RevokeResult",
+    "compute_assurance", "validate_voice_passkey_proof",
     "__version__",
 ]
