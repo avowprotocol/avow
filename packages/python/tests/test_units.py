@@ -366,6 +366,23 @@ def test_delegation_and_effective(world):
     assert verify_grant_chain([w["root"]], w["keys"], now=NOW, trusted_roots=["avow:x.example:org:x"]).code == "untrusted_root"
 
 
+def test_delegation_checks_inherited_limits(world):
+    w = world
+    # the middle grant sets no limits, so it inherits the root's max_amount of 500 INR
+    mid = create_grant({"iat": NOW, "exp": NOW + 3600, "sub": IDS["helper"], "scopes": ["booking.request", "agent.delegate"],
+                        "parent": w["root"]}, w["agent"])
+
+    def leaf(limits):
+        return create_grant({"iat": NOW, "exp": NOW + 60, "sub": "avow:ops.example:agent:third", "scopes": ["booking.request"],
+                             "parent": mid, "limits": limits}, w["helper"])
+
+    roots = [decode(w["root"])["payload"]["iss"]]
+    wide = verify_grant_chain([leaf({"max_amount": {"value": 5000, "currency": "INR"}}), mid, w["root"]], w["keys"], now=NOW, trusted_roots=roots)
+    assert wide.code == "limit_widened"
+    narrow = verify_grant_chain([leaf({"max_amount": {"value": 100, "currency": "INR"}}), mid, w["root"]], w["keys"], now=NOW, trusted_roots=roots)
+    assert narrow.ok, narrow.reason
+
+
 def test_check_action(world):
     w = world
     seen = memory_replay_store()

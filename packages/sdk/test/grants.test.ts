@@ -69,6 +69,18 @@ describe('verifyGrantChain', () => {
     expect(r.reason).toBeTruthy();
   });
 
+  it('checks a delegation against inherited limits when the grant above it sets none', async () => {
+    const { w, delegate } = await setup();
+    const resolveKey = cardKeyResolver([decode<CardPayload>(w.card).payload, decode<CardPayload>(w.helperCard).payload], w.resolveKey);
+    const mid = await delegate({ scopes: ['booking.request', 'agent.delegate'], limits: {} }); // inherits the root's countries: ['GB']
+    const leafWith = (limits: Record<string, unknown>) =>
+      createGrant({ iat: NOW - 10, exp: NOW + 60, sub: 'avow:ops.example:agent:third', scopes: ['booking.request'], limits, parent: mid }, w.helper);
+    const opts = { resolveKey, now: NOW, trustedRoots: [decode<GrantPayload>(w.rootGrant).payload.iss] };
+    expect(await verifyGrantChain([await leafWith({ countries: ['GB', 'US'] }), mid, w.rootGrant], opts)).toMatchObject({ ok: false, code: 'limit_widened' });
+    const ok = await verifyGrantChain([await leafWith({ countries: ['GB'] }), mid, w.rootGrant], opts);
+    expect(ok.ok, ok.reason).toBe(true);
+  });
+
   it('rejects limits looser than the parent for amounts and contacts', async () => {
     const w = await world({ grant: { limits: { max_amount: { value: 100, currency: 'INR' }, max_contacts_per_day: 10 } } });
     const card = decode<CardPayload>(w.card).payload;
