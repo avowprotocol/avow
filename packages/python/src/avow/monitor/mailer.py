@@ -22,6 +22,7 @@ LABELS = {
     "limit_near": "Daily limit nearly used",
     "chain_broken": "Record tampered or missing",
     "needs_approval": "Waiting for approval",
+    "offline": "Agent stopped checking in",
 }
 
 
@@ -61,6 +62,7 @@ class Mailer:
         dashboard_url: Optional[str] = None,
         check_seconds: int = 30,
         quiet_seconds: int = 300,
+        offline_after: int = 600,
         send: Optional[Callable[[EmailMessage], None]] = None,
         clock: Callable[[], float] = time.time,
     ):
@@ -68,7 +70,7 @@ class Mailer:
         self.host, self.port, self.sender, self.to = host, port, sender, to
         self.username, self.password, self.security = username, password, security
         self.dashboard_url = dashboard_url
-        self.check_seconds, self.quiet_seconds = check_seconds, quiet_seconds
+        self.check_seconds, self.quiet_seconds, self.offline_after = check_seconds, quiet_seconds, offline_after
         self._send = send or self._smtp
         self.clock = clock
         self._last = 0.0
@@ -87,11 +89,14 @@ class Mailer:
             s.send_message(msg)
 
     def tick(self) -> int:
-        """Send one summary email if it is time. Returns the number of alerts sent."""
+        """Raise offline alerts, then send one summary email if it is time. Returns the number of alerts sent."""
+        now = self.clock()
+        for a in self.store.went_quiet(int(now) - self.offline_after):
+            mins = (int(now) - a["last_seen"]) // 60
+            self.store.add_event(a["id"], int(now), "offline", reason=f"no sync for {mins} min")
         events = self.store.unemailed(list(ALERT_TYPES))
         if not events:
             return 0
-        now = self.clock()
         if not any(e["type"] in URGENT_TYPES for e in events) and now - self._last < self.quiet_seconds:
             return 0
         events = events[:200]
