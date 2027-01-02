@@ -47,6 +47,14 @@ describe('gateway hook API', () => {
     expect((await app.inject({ url: '/health' })).json()).toMatchObject({ ok: true, gateway: GATEWAY_ID, agents: 1 });
   });
 
+  it('refuses a percent-encoded /v1 path without the token (the router decodes it)', async () => {
+    const { app } = await setup();
+    for (const url of ['/%761/receipts', '/v%31/receipts', '/%76%31/receipts']) {
+      expect((await app.inject({ url })).statusCode, url).toBe(401);
+    }
+    expect((await app.inject({ method: 'POST', url: `/%761/agents/${AGENT_ID}/resume` })).statusCode).toBe(401);
+  });
+
   it('allows a call: signed intent, code, spoken line, SIP header; same call_ref gives the same answer', async () => {
     const { post, registry, payloads } = await setup();
     const r = await post('/v1/calls', callBody());
