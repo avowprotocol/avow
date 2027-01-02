@@ -94,7 +94,7 @@ from .banking import (
 from .validate import DECIMAL_PATTERN, validate_approval_rules, validate_payload, validate_transaction
 from .verify import try_verify, verify
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "ALL_TYPS", "BASES", "CARD_KINDS", "COUNTERPARTY_TYPES", "DEFAULT_ENVELOPE_TTL_SECONDS",
