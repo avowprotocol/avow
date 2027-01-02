@@ -16,6 +16,8 @@ conformance/
     hash.json              the sha256:<base64url> hash (§3.3)
     tools.json             canonical JSON, tool description hashes and tool checks (§4.1)
     limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
+    actions.json           action scope matching and deny rules (AP-0001)
+    voice-passkey.json     Voice Passkey assurance levels, signed receipts and failure cases (AP-0004)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 

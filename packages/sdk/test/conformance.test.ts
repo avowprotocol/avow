@@ -155,3 +155,65 @@ describe('conformance: actions.json', () => {
     });
   }
 });
+
+describe('conformance: voice-passkey.json', async () => {
+  const file = load('voice-passkey.json');
+  const resolveKey = await resolverFor(file);
+  const KNOWN_AMR = new Set(['voice', 'passcode', 'otp']);
+  const RANK: Record<string, number> = { low: 1, medium: 2, high: 3 };
+  const FORBIDDEN_DETAIL_KEYS = new Set(['pin', 'passcode', 'otp_code', 'raw_audio', 'audio', 'voiceprint']);
+
+  const computeAssurance = (amr: string[]): string | null => {
+    const known = new Set(amr.filter((m) => KNOWN_AMR.has(m)));
+    if (known.size >= 2) return 'high';
+    if (known.has('voice')) return 'medium';
+    if (known.size === 1) return 'low';
+    return null;
+  };
+
+  for (const v of file.assurance_levels) {
+    it(`assurance ${v.id}`, () => expect(computeAssurance(v.amr)).toBe(v.expect));
+  }
+
+  it('receipt chain verifies and contains no raw secrets', async () => {
+    const chain = file.receipts.map((r: { jws: string }) => r.jws);
+    const res = await verifyReceiptChain(chain, { resolveKey, now: file.now + file.receipts.length });
+    expect(res.ok, res.reason).toBe(true);
+    for (const r of file.receipts) {
+      const verified = await verify(r.jws, { resolveKey, now: file.now + file.receipts.length, expectTyp: 'avow-receipt+jwt' });
+      const payload = verified.payload as unknown as { outcome: string; detail?: Record<string, unknown> };
+      expect(payload.outcome).toBe(r.expect.outcome);
+      const detail = payload.detail ?? {};
+      for (const k of Object.keys(detail)) expect(FORBIDDEN_DETAIL_KEYS.has(k)).toBe(false);
+      if (r.expect.assurance) expect(computeAssurance((detail.amr as string[]) ?? [])).toBe(r.expect.assurance);
+      if (r.expect.code) expect(detail.code).toBe(r.expect.code);
+    }
+  });
+
+  for (const v of file.checks) {
+    it(`check ${v.id}: ${v.description}`, async () => {
+      const seen = memoryReplayStore();
+      for (const [i, step] of v.steps.entries()) {
+        const req = step.requirement;
+        const p = step.proof;
+        let got: { ok: boolean; error?: string; assurance?: string };
+        if (!p) got = { ok: false, error: 'auth_required' };
+        else if (!p.auth_ref || !String(p.auth_ref).trim()) got = { ok: false, error: 'auth_failed' };
+        else if (p.auth_at > step.now + 300 || step.now - p.auth_at > req.max_age_seconds) got = { ok: false, error: 'auth_expired' };
+        else {
+          const unique = Array.from(new Set(p.amr as string[]));
+          const actual = computeAssurance(unique);
+          if (req.required_amr.some((m: string) => !unique.includes(m)) || !actual) got = { ok: false, error: 'auth_insufficient' };
+          else if (p.assurance && (!RANK[p.assurance] || RANK[p.assurance]! > RANK[actual]!)) got = { ok: false, error: 'auth_insufficient' };
+          else if (RANK[actual]! < RANK[req.min_assurance]!) got = { ok: false, error: 'auth_insufficient' };
+          else {
+            const key = `avow:vp:${String(p.auth_ref).length}:${p.auth_ref}`;
+            const prev = await seen.putIfAbsent(key, '1', p.auth_at + req.max_age_seconds, step.now);
+            got = prev !== null ? { ok: false, error: 'auth_replay' } : { ok: true, assurance: actual };
+          }
+        }
+        expect({ step: i, ...got }).toEqual({ step: i, ...step.expect });
+      }
+    });
+  }
+});

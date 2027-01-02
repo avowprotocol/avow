@@ -108,6 +108,33 @@
         "broken_at": 2,
         "error": "log_mismatch"
       }
+    },
+    {
+      "id": "tampered-head-signature",
+      "description": "The last receipt payload was edited without re-signing.",
+      "receipts": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctcmVjZWlwdCtqd3QiLCJraWQiOiJBVnhYdjdXS2NuYV9XT1FhZHRhbnk0MHpCczdrRmI3QU4wVmZ6Q25IaUZVIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50Om1pcmEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6YWdlbnQ6bWlyYSIsImlhdCI6MTc5NjEzMzYwMCwianRpIjoicmVjZWlwdC1sb2ctMSIsImludGVudCI6InNoYTI1NjpITWZlQ0d0NjZXWktEaHhuRDlKcHhlYTFBV3hMX091QlBLUUlkSjdETDJvIiwiYWN0aW9uIjoiYm9va2luZy5yZXF1ZXN0Iiwib3V0Y29tZSI6ImRvbmUiLCJkaXNwbGF5IjoiUmVxdWVzdGVkIGEgZm9sbG93LXVwIGFwcG9pbnRtZW50LiIsImxvZyI6ImF2b3c6dm9pY2VvcHMuZXhhbXBsZTphZ2VudDptaXJhIiwic2VxIjoxfQ.gCQKvUwW6OCIYqb2iPdG1Y8zZRSJxMyOZBMzu6bs1hWFioSy1DLI_JaGG7FM_dVljEZHFUeBJIzsrm3SZJLhDQ",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctcmVjZWlwdCtqd3QiLCJraWQiOiJBVnhYdjdXS2NuYV9XT1FhZHRhbnk0MHpCczdrRmI3QU4wVmZ6Q25IaUZVIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50Om1pcmEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6YWdlbnQ6bWlyYSIsImlhdCI6MTc5NjEzMzY2MCwianRpIjoicmVjZWlwdC1sb2ctMiIsImludGVudCI6InNoYTI1NjpITWZlQ0d0NjZXWktEaHhuRDlKcHhlYTFBV3hMX091QlBLUUlkSjdETDJvIiwiYWN0aW9uIjoibWVzc2FnZS5zZW5kIiwib3V0Y29tZSI6ImRvbmUiLCJkaXNwbGF5IjoiU2VudCB0aGUgYXBwb2ludG1lbnQgY29uZmlybWF0aW9uIG9uIFdoYXRzQXBwLiIsImxvZyI6ImF2b3c6dm9pY2VvcHMuZXhhbXBsZTphZ2VudDptaXJhIiwic2VxIjoyLCJwcmV2Ijoic2hhMjU2OjIxeTE4SkZQZmNYU1Y2Qmg5aWRrVWJ1TzBBaUxBTHVPeXZSOWtQOTZDUUUifQ.zyMHTgZH_4iM02WtO-TD_IOsF1_GPeWzUTXTM1jzvT7lLRMnjq3L_oTCVPuiR01JLMRQKmGgSKRGMHd4WKPuDw",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctcmVjZWlwdCtqd3QiLCJraWQiOiJBVnhYdjdXS2NuYV9XT1FhZHRhbnk0MHpCczdrRmI3QU4wVmZ6Q25IaUZVIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50Om1pcmEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6YWdlbnQ6bWlyYSIsImlhdCI6MTc5NjEzMzcyMCwianRpIjoicmVjZWlwdC1sb2ctMyIsImludGVudCI6InNoYTI1NjpITWZlQ0d0NjZXWktEaHhuRDlKcHhlYTFBV3hMX091QlBLUUlkSjdETDJvIiwiYWN0aW9uIjoiYm9va2luZy5yZXF1ZXN0Iiwib3V0Y29tZSI6ImRvbmUiLCJkaXNwbGF5IjoiSWdub3JlZCBhIGR1cGxpY2F0ZSByZXF1ZXN0IGZvciB0aGUgc2FtZSBsZWFkLiIsImxvZyI6ImF2b3c6dm9pY2VvcHMuZXhhbXBsZTphZ2VudDptaXJhIiwic2VxIjozLCJwcmV2Ijoic2hhMjU2OjR5ZEY2b0NWbEJMdzNYM3dTZm8ydGRrYnhPU1prRjNQZHZka1UwdUZnT0UifQ.FIGDt1HQm_IkaEbReTB7jZKI2NhQcTCaD7bZiucCdXBm2ILrm8nUVdKCt6fUvLibZs8BQaumkLkCIaUDkxhiAw"
+      ],
+      "expect": {
+        "ok": false,
+        "broken_at": 2,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "id": "receipt-seq2-no-prev",
+      "description": "A seq 2 receipt missing prev fails chain validation.",
+      "receipts": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctcmVjZWlwdCtqd3QiLCJraWQiOiJBVnhYdjdXS2NuYV9XT1FhZHRhbnk0MHpCczdrRmI3QU4wVmZ6Q25IaUZVIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50Om1pcmEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6YWdlbnQ6bWlyYSIsImlhdCI6MTc5NjEzMzYwMCwianRpIjoicmVjZWlwdC1sb2ctMSIsImludGVudCI6InNoYTI1NjpITWZlQ0d0NjZXWktEaHhuRDlKcHhlYTFBV3hMX091QlBLUUlkSjdETDJvIiwiYWN0aW9uIjoiYm9va2luZy5yZXF1ZXN0Iiwib3V0Y29tZSI6ImRvbmUiLCJkaXNwbGF5IjoiUmVxdWVzdGVkIGEgZm9sbG93LXVwIGFwcG9pbnRtZW50LiIsImxvZyI6ImF2b3c6dm9pY2VvcHMuZXhhbXBsZTphZ2VudDptaXJhIiwic2VxIjoxfQ.gCQKvUwW6OCIYqb2iPdG1Y8zZRSJxMyOZBMzu6bs1hWFioSy1DLI_JaGG7FM_dVljEZHFUeBJIzsrm3SZJLhDQ",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctcmVjZWlwdCtqd3QiLCJraWQiOiJBVnhYdjdXS2NuYV9XT1FhZHRhbnk0MHpCczdrRmI3QU4wVmZ6Q25IaUZVIiwiaXNzIjoiYXZvdzp2b2ljZW9wcy5leGFtcGxlOmFnZW50Om1pcmEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6YWdlbnQ6bWlyYSIsImlhdCI6MTc5NjEzMzY2MCwianRpIjoicmVjZWlwdC1uby1wcmV2LTIiLCJsb2ciOiJhdm93OnZvaWNlb3BzLmV4YW1wbGU6YWdlbnQ6bWlyYSIsInNlcSI6MiwiYWN0aW9uIjoibWVzc2FnZS5zZW5kIiwib3V0Y29tZSI6ImRvbmUifQ.8KDRW7h3ooTFUIOUjTAPN0tbLSdH2n008Yu8kpbxpJ_WQWygM7y2_horbkYayS_mlC4tc-yw_M6yjz8nLkARBw"
+      ],
+      "expect": {
+        "ok": false,
+        "broken_at": 1,
+        "error": "invalid_payload"
+      }
     }
   ]
 }
