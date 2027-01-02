@@ -2,6 +2,7 @@
 // Talks to an Avow registry API:
 //   GET  {base}/api/v1/verify/code/:code
 //   POST {base}/api/v1/verify   { "jws": "..." }
+//   POST {base}/api/v1/status   { "number" | "sender" | "domain" | "url" | "id": "..." }
 // The base URL comes from <meta name="avow-api-base"> (empty = same origin).
 // All text from the registry or a token is untrusted and is only ever inserted with textContent.
 (function () {
@@ -120,7 +121,8 @@
   var ICONS = {
     ok: '<svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--accent)"/><path d="m7 12.5 3.2 3.2L17.5 8.5" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     warn: '<svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--gold)"/><path d="M12 6.5v7" stroke="var(--surface)" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.5" fill="var(--surface)"/></svg>',
-    bad: '<svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--bad)"/><path d="m8 8 8 8M16 8l-8 8" stroke="var(--surface)" stroke-width="2.4" stroke-linecap="round"/></svg>'
+    bad: '<svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--bad)"/><path d="m8 8 8 8M16 8l-8 8" stroke="var(--surface)" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    info: '<svg class="result-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--info)"/><path d="m7 12.5 3.2 3.2L17.5 8.5" fill="none" stroke="var(--surface)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   function head(kind, title, text) {
     var h = el("div", { class: "result-head" });
@@ -357,6 +359,10 @@
     // L0 means only "signed with some key": nobody checked the organisation it names, so it must never look verified.
     var selfAsserted = st === "valid" && level === "L0" && !demo;
     if (selfAsserted) cfg = ["warn", "Signed, but not verified", "Nobody checked that this agent belongs to the organisation it names. Anyone can create one that claims any name, so this does not show who is really contacting you."];
+    // An agent whose key a gateway holds: the gateway's company signs for it. Honest, but not the agent's own proof.
+    var agentInfo = obj(data.agent) || obj(data.signer) || {};
+    var wrappedBy = agentInfo.status === "wrapped" && agentInfo.wrapped_by ? str(agentInfo.wrapped_by.operator || agentInfo.wrapped_by.gateway) : "";
+    if (st === "valid" && !selfAsserted && wrappedBy) cfg = ["info", "Wrapped by " + wrappedBy, "This contact was declared through an Avow Gateway run by " + wrappedBy + ", which signs and records for the agent below. The agent does not sign for itself."];
     if (demo) cfg = ["ok", "Demo result: this is what a verified call looks like", "000 000 is Avow's demo code. It always shows the fictional agent below. No real call or message uses this code, so if someone gives it to you on a real call, hang up."];
     var card = el("div", { class: "result-card " + cfg[0] }, [head(cfg[0], cfg[1], cfg[2])]);
     var body = el("div", { class: "result-body" });
@@ -385,6 +391,69 @@
       card.appendChild(adviceBlock());
     }
     show(card);
+  }
+
+  // ---------- status lookups: phone numbers, senders, websites, tool servers, Avow IDs ----------
+  var STATUS_KIND = { verified: "ok", wrapped: "info", unverified: "warn", reported: "bad" };
+  var QUERY_NAMES = { number: "this phone number", sender: "this sender", domain: "this website", url: "this address", id: "this agent" };
+
+  function showStatus(data, q) {
+    var label = STATUS_KIND[data.status] ? data.status : "unverified";
+    var agents = Array.isArray(data.agents) ? data.agents : [];
+    var wrappedBy = data.wrapped_by ? str(data.wrapped_by.operator || data.wrapped_by.gateway) : "";
+    var title = label === "wrapped" && wrappedBy ? "Wrapped by " + wrappedBy : str(data.title) || label;
+    var card = el("div", { class: "result-card " + STATUS_KIND[label] }, [head(STATUS_KIND[label], title, str(data.meaning))]);
+    var body = el("div", { class: "result-body" });
+    body.appendChild(el("p", { class: "small muted", text: "You checked " + (QUERY_NAMES[q.type] || "this") + ": " + q.value }));
+    var nRep = data.reports && typeof data.reports.count_30d === "number" ? Math.floor(data.reports.count_30d) : 0;
+    if (nRep > 0) body.appendChild(el("p", { class: "result-reports", role: "note", text: "⚠ " + nRep + (nRep === 1 ? " report" : " reports") + " in the last 30 days. Be careful: do not share codes, passwords or payment details." }));
+    if (agents.length) {
+      var a = agents[0];
+      body.appendChild(details(null, { agent: a }, /^L[0-3]$/.test(str(a.level)) ? a.level : "", label !== "verified" && label !== "wrapped"));
+      if (agents.length > 1) {
+        var more = el("ul", { class: "scope-list" });
+        agents.slice(1).forEach(function (x) { more.appendChild(el("li", null, [str(x.name) + " ", el("span", { class: "status-pill " + (STATUS_KIND[x.status] ? x.status : "unverified"), text: str(x.status) })])); });
+        body.appendChild(el("p", { class: "small", text: "Also registered for this:" }));
+        body.appendChild(more);
+      }
+      if (data.live_code) body.appendChild(el("p", { text: (agents.length > 1 ? "One of these agents has" : "This agent has") + " a live verify code right now. Ask the caller for their 6-digit code and check it here." }));
+      else if (label === "verified" || label === "wrapped") body.appendChild(el("p", { class: "small", text: "No live verify code right now. A real call or message from this agent should give you one: ask for it." }));
+    } else {
+      body.appendChild(el("p", { text: str(data.note) || "No registered agent uses this. That does not mean it is bad, only that nothing can be checked." }));
+    }
+    card.appendChild(body);
+    if (agents.length && label !== "reported") card.appendChild(reportBox(str(agents[0].id)));
+    var adv = el("div", { class: "result-actions" }, [el("h3", { text: "What to do" }), el("p", { text: str(data.advice) })]);
+    adv.appendChild(el("p", { class: "small muted", text: "A real result never asks for passwords, PINs, one-time codes or payment. If in doubt, hang up and call the organisation on a number you already know." }));
+    card.appendChild(adv);
+    show(card);
+  }
+
+  function checkStatus(q) {
+    loading("Checking " + q.value + "…");
+    var body = {}; body[q.type] = q.value;
+    request(API + "/api/v1/status", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (res) {
+        if (res.status === 429) return showError("Too many checks from this connection. Please wait a minute and try again.");
+        if (res.status === 400) return res.json().then(function (d) { showError(str(d && d.detail) || "That could not be checked."); }, function () { showError("That could not be checked."); });
+        if (!res.ok) return showUnreachable(null);
+        return res.json().then(function (d) { d && typeof d === "object" ? showStatus(d, q) : showError("The registry sent an answer this page doesn't understand."); }, function () { showUnreachable(null); });
+      }, function () { showUnreachable(null); });
+  }
+
+  // What did the person type? A code, a token, or something to look up.
+  function classify(v) {
+    var t = str(v).trim();
+    if (!t) return null;
+    if (/^[\d\s-]+$/.test(t) && normaliseCode(t).length <= 6) return { code: normaliseCode(t) };
+    if (isJws(t)) return { jws: t };
+    if (/^avow:/i.test(t)) return { type: "id", value: t };
+    if (/^(\+|00)[\d\s().-]{6,}$/.test(t)) return { type: "number", value: t };
+    if (/^[\d\s().-]{7,}$/.test(t)) return { error: "Please add the country code to the number, like +91 98765 43210." };
+    if (/^https?:\/\//i.test(t)) return { type: "url", value: t };
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return { type: "domain", value: t };
+    if (/^[a-z0-9][a-z0-9-]{1,14}$/i.test(t)) return { type: "sender", value: t };
+    return { error: "Type a 6-digit code, a phone number with country code, a sender name or a website." };
   }
 
   function request(url, opts) {
@@ -432,16 +501,26 @@
 
   // ---------- wiring ----------
   codeInput.addEventListener("input", function () {
+    // Format only what looks like a verify code (digits, at most 6); leave numbers, names and websites alone.
+    if (!/^[\d\s-]*$/.test(codeInput.value) || normaliseCode(codeInput.value).length > 6) return;
     var d = normaliseCode(codeInput.value).slice(0, 6);
     var formatted = d.length > 3 ? d.slice(0, 3) + " " + d.slice(3) : d;
     if (codeInput.value !== formatted) codeInput.value = formatted;
   });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var code = normaliseCode(codeInput.value);
-    if (!code && jwsInput && jwsInput.value.trim()) return checkJws(jwsInput.value);
-    history.replaceState(null, "", "/v/" + (code.length === 6 ? code : ""));
-    checkCode(code);
+    if (!codeInput.value.trim() && jwsInput && jwsInput.value.trim()) return checkJws(jwsInput.value);
+    var c = classify(codeInput.value);
+    if (!c) { showError("Type a 6-digit code, a phone number with country code, a sender name or a website."); codeInput.focus(); return; }
+    if (c.error) { showError(c.error); codeInput.focus(); return; }
+    if (c.jws) return checkJws(c.jws);
+    if (c.type) {
+      // Never put a looked-up number or address in the page URL or browser history.
+      history.replaceState(null, "", location.pathname.indexOf("/v/") === 0 ? "/v/" : location.pathname);
+      return checkStatus(c);
+    }
+    history.replaceState(null, "", "/v/" + (c.code.length === 6 ? c.code : ""));
+    checkCode(c.code);
   });
   if (jwsButton) jwsButton.addEventListener("click", function () { checkJws(jwsInput.value); });
   // One click to the demo result, without leaving the page (the link still works without JavaScript).

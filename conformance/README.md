@@ -1,6 +1,6 @@
-# Avow Core 0.2 conformance vectors
+# Avow Core 0.3 conformance vectors
 
-These test vectors are **normative** (spec §14). An implementation is Avow Core 0.2 conformant when it produces the expected result for every vector here, and can also produce objects that this suite's reference implementation accepts.
+These test vectors are **normative** (spec §14). An implementation is Avow Core 0.3 conformant when it produces the expected result for every vector here, and can also produce objects that this suite's reference implementation accepts.
 
 All files are plain JSON, so any language can use them.
 
@@ -18,6 +18,8 @@ conformance/
     limits.json            limit comparison for delegation, and the per-person contact limit (§6.3)
     actions.json           action scope matching and deny rules (AP-0001)
     voice-passkey.json     Voice Passkey assurance levels, signed receipts and failure cases (AP-0004)
+    witnessed-receipts.json  gateways, witnessed receipts and labels (Core 0.3 §4.2, §8.2, §11.1)
+    banking.json           transaction-bound approvals and maker-checker rules (AP-0005, draft, not normative)
   tools/generate.mjs       regenerates the vectors with the reference SDK
 ```
 
@@ -106,6 +108,30 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 - `limits_widening`: is `child` looser than `parent` under §6.3? Expect `widened`.
 - `vectors`: with `history` (Unix times of earlier contacts with one person) and `limit` (`max_contacts_per_person`), may one more contact happen at the file's `now`? Expect `allowed`.
 
+## witnessed-receipts.json (Core 0.3 §4.2, §8.2, §11.1)
+
+**Normative from Core 0.3** (§4.2, §8.2; background in [AP-0002](../spec/proposals/AP-0002-witnessed-receipts.md)). A gateway is an Avow `machine` whose card has `gateway: {channels, mode}`; it signs receipts *about* an agent (`subject`), in its own log.
+
+- `vectors`: each has `receipt`, `gateway_card` and `subject_card`. Check, in order:
+  1. Verify both cards with the domain keys (`keys/jwks/<domain>.json`). Never take keys from a card you have not verified.
+  2. Verify `receipt` (typ `avow-receipt+jwt`). The gateway's key is in the verified `gateway_card`'s `keys`, or in its domain's keys.
+  3. The receipt must have `subject` (`invalid_payload`), `iss` equal to `gateway_card.sub` (`issuer_mismatch`), and `log` equal to `iss` (`log_mismatch`).
+  4. `gateway_card` must have `gateway` (`not_a_gateway`).
+  5. `subject_card.sub` must equal `subject` (`sub_mismatch`), and `subject_card` must name the gateway in `custody.gateway` or in `gateways` (`not_a_gateway`).
+  6. A gateway with `mode: "sip"` sees only `call.start` and `call.end`; any other `action` is `not_seen_by_gateway`.
+
+  Expect `{ "ok": true, "label": "wrapped", "gateway", "subject" }` or `{ "ok": false, "error" }`.
+- `chains`: witnessed receipts in the gateway's log, checked as in receipt-chains.json with the gateway card's keys. Expect `ok` and `head`.
+- `labels`: the public label (§11.1). `card` is a card from this file (verify it first) or `null` when nothing was found; `revoked`, `stopped` and `reported` are flags. Revoked, stopped or reported gives `reported`; no card gives `unverified`; a card with `custody` gives `wrapped`; otherwise `verified`.
+
+## banking.json (AP-0005, draft)
+
+**Not normative.** Core 0.3 conformance does not need it. Background and full check order: [AP-0005](../spec/proposals/AP-0005-transaction-approvals.md) §6. Keys for every signer here are in `keys/jwks/northstar.example.json`.
+
+- `vectors`: each has `txn`, the maker's `submission`, `approvals`, and optionally `grants` (else use the file's `grants`), `now` (else the file's), `used_nonces` and `revoked` (`{iss, jti}` pairs). Call your `checkTransaction` with `trusted_roots` from the file and a replay store that already holds `avow:txn:<nonce>` for each used nonce. Expect `{ "ok": true, "approvers": [<ids in order>] }` or `{ "ok": false, "error", "fields"? }`.
+- `txn_hashes`: `txn` → `expect` (the `txn_hash`), or `expect_error` (`invalid_payload`) for a transaction that is not well-formed (e.g. amount `"200000.00"`).
+- `party_hashes`: `type`, `value`, `nonce` → `expect`.
+
 ## Error codes
 
 | Code | Status | Meaning |
@@ -132,6 +158,8 @@ Hash `input` as UTF-8, or the bytes of `input_hex`, with SHA-256, and write the 
 | `duplicate_intent` | 409 | another intent already used this `iss` + `ref` |
 | `log_mismatch`, `seq_gap`, `prev_mismatch` | n/a | the receipt chain is broken |
 | `tool_not_listed`, `tool_mismatch` | n/a | the tool is not in the card, or its description differs from the signed one |
+| `not_a_gateway`, `not_seen_by_gateway` | n/a | (AP-0002 draft) the signer is not a gateway the agent named, or a `sip` gateway claims an action it cannot see |
+| `txn_expired`, `approval_missing`, `approval_mismatch`, `approval_rejected`, `approval_expired`, `approver_not_authorised`, `approver_limit_exceeded`, `self_approval`, `duplicate_approver`, `no_approval_rule` | n/a | (AP-0005 draft) the transaction is not approved as its rules require, or an approval does not match it |
 
 ## Regenerating
 

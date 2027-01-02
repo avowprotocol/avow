@@ -4,7 +4,7 @@ import { AvowError, toAvowError, type AvowErrorCode } from './errors.js';
 import { hash } from './hash.js';
 import { limitsWidening, mergeLimits } from './limits.js';
 import { scopeAllowed, scopesNotCovered } from './scopes.js';
-import type { CardPayload, GrantPayload, KeyResolver } from './types.js';
+import type { CardPayload, GrantLimits, GrantPayload, KeyResolver } from './types.js';
 import { verify, type RevocationChecker } from './verify.js';
 
 export interface GrantChainOptions {
@@ -57,6 +57,10 @@ export async function verifyGrantChain(chain: string[], opts: GrantChainOptions)
     }
   }
 
+  // What each grant really allows: an unset limit is inherited from above (§6.3), so merge from the root down.
+  const inherited: GrantLimits[] = [];
+  for (let j = grants.length - 1, acc: GrantLimits = {}; j >= 0; j--) inherited[j] = acc = mergeLimits(acc, grants[j]!.limits);
+
   for (let i = 0; i < grants.length; i++) {
     const child = grants[i]!;
     const isLast = i === grants.length - 1;
@@ -79,7 +83,7 @@ export async function verifyGrantChain(chain: string[], opts: GrantChainOptions)
     }
     const extra = scopesNotCovered(child.scopes, parent.scopes);
     if (extra.length) return fail('scope_widened', `${label(i)} adds scopes the parent does not have: ${extra.join(', ')}`);
-    const looser = limitsWidening(child.limits ?? {}, parent.limits ?? {});
+    const looser = limitsWidening(child.limits ?? {}, inherited[i + 1]!);
     if (looser) return fail('limit_widened', `${label(i)}: ${looser}`);
     if (child.exp > parent.exp) return fail('exp_widened', `${label(i)} expires after its parent`);
   }

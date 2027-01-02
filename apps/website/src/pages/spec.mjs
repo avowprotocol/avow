@@ -57,7 +57,7 @@ ${html}
     title: `${title || "Avow Core"} specification (draft)`,
     crumb: "Specification",
     description:
-      "Avow Core 0.2 draft spec: keys, Agent Card, signed tool descriptions, Intent, Grant, Envelope, Receipt, channel bindings, revocation, privacy and conformance.",
+      "Avow Core 0.3 draft spec: Agent Card, Intent, Grant, Envelope, Receipt, gateways and witnessed receipts, calls, messages, email, A2A and status lookup.",
     body,
     ogType: "article",
     jsonLd: [
@@ -66,7 +66,7 @@ ${html}
         "@type": "TechArticle",
         headline: title || "Avow Core",
         name: title || "Avow Core",
-        description: "The Avow Core 0.2 draft specification for verifiable AI agent identity, intent, permission, security and accountability.",
+        description: "The Avow Core 0.3 draft specification for verifiable AI agent identity, intent, permission, security and accountability.",
         url: `${config.siteUrl}/spec/`,
         datePublished: "2026-12-01",
         dateModified: config.buildDate,

@@ -28,6 +28,15 @@ const ID = {
   scheduler: 'avow:voiceops.example:agent:scheduler',
   rogue: 'avow:rogue.example:org:rogue',
   frontdesk: 'avow:hospital.example:agent:frontdesk',
+  gateway: 'avow:voiceops.example:machine:voice-gateway',
+  priya: 'avow:voiceops.example:agent:priya',
+  // AP-0005 (banking, draft): a corporate customer and its people. Human keys are in the domain's JWK set (§3.3 step 2).
+  northstar: 'avow:northstar.example:org:northstar',
+  maker: 'avow:northstar.example:human:finance-exec',
+  manager: 'avow:northstar.example:human:manager-1',
+  director: 'avow:northstar.example:human:director-1',
+  sig1: 'avow:northstar.example:human:signatory-1',
+  sig2: 'avow:northstar.example:human:signatory-2',
 };
 
 // Which Avow ID each test key signs for, and where its public key is published.
@@ -38,6 +47,13 @@ const KEYS = {
   mira: { iss: ID.mira, publish: null }, // listed in Mira's card only
   scheduler: { iss: ID.scheduler, publish: null }, // listed in Scheduler's card only
   attacker: { iss: ID.mira, publish: null }, // never published anywhere
+  gateway: { iss: ID.gateway, publish: null }, // listed in the gateway's card only (AP-0002 vectors)
+  northstar: { iss: ID.northstar, publish: 'northstar.example' }, // AP-0005 vectors
+  maker: { iss: ID.maker, publish: 'northstar.example' },
+  manager: { iss: ID.manager, publish: 'northstar.example' },
+  director: { iss: ID.director, publish: 'northstar.example' },
+  sig1: { iss: ID.sig1, publish: 'northstar.example' },
+  sig2: { iss: ID.sig2, publish: 'northstar.example' },
 };
 
 const exists = (p) => access(p).then(() => true, () => false);
@@ -1214,6 +1230,205 @@ const vpCheckVectors = [
   },
 ];
 
+// ================================================================ witnessed-receipts.json (AP-0002, draft)
+const gatewayCardPayload = (jti, gateway) => ({
+  iss: ID.operator,
+  sub: ID.gateway,
+  iat: NOW - 30 * DAY,
+  exp: NOW + 365 * DAY,
+  jti,
+  kind: 'machine',
+  name: 'VoiceOps voice gateway',
+  operator: { id: ID.operator, name: 'VoiceOps', domain: 'voiceops.example' },
+  ai: false,
+  purposes: ['appointment', 'support'],
+  max_scopes: ['call.place', 'message.send'],
+  keys: { keys: [K.gateway.publicJwk] },
+  ...(gateway ? { gateway } : {}),
+});
+const hookGatewayCard = await sign('card', gatewayCardPayload('card-gateway-hook', { channels: ['voice', 'whatsapp'], mode: 'hook' }), signer('operator'));
+const sipGatewayCard = await sign('card', gatewayCardPayload('card-gateway-sip', { channels: ['voice'], mode: 'sip' }), signer('operator'));
+const plainMachineCard = await sign('card', gatewayCardPayload('card-gateway-none', null), signer('operator'));
+const priyaPayload = (jti, extra) => ({
+  iss: ID.operator,
+  sub: ID.priya,
+  iat: NOW - 30 * DAY,
+  exp: NOW + 365 * DAY,
+  jti,
+  kind: 'agent',
+  name: 'Priya',
+  operator: { id: ID.operator, name: 'VoiceOps', domain: 'voiceops.example' },
+  principal: { id: ID.principal, name: 'Northwind Clinic', domain: 'northwind.example' },
+  ai: true,
+  purposes: ['appointment'],
+  max_scopes: ['call.place', 'message.send'],
+  display: 'Priya is an AI assistant for Northwind Clinic. Its key is held by the VoiceOps voice gateway.',
+  ...extra,
+});
+const priyaCard = await sign('card', priyaPayload('card-priya-custody', { custody: { gateway: ID.gateway } }), signer('operator'));
+const priyaOtherGatewayCard = await sign('card', priyaPayload('card-priya-other', { custody: { gateway: 'avow:voiceops.example:machine:other-gateway' } }), signer('operator'));
+const witnessed = [];
+for (const [i, r] of [
+  { action: 'call.start', outcome: 'done', display: 'The gateway saw Priya start the call.' },
+  { action: 'message.send', outcome: 'done', display: 'The gateway saw Priya send the appointment details.' },
+  { action: 'call.end', outcome: 'done', display: 'The gateway saw the call end.' },
+].entries()) {
+  witnessed.push(await avow.createWitnessedReceipt({ iat: NOW + i * 60, jti: `witnessed-${i + 1}`, subject: ID.priya, ...r }, signer('gateway'), witnessed[i - 1]));
+}
+const witnessResolver = avow.staticResolver(
+  Object.fromEntries(Object.values(K).filter((k) => k.publish).reduce((m, k) => m.set(k.publish, [...(m.get(k.publish) ?? []), k.publicJwk]), new Map())),
+);
+const witnessedVectors = [
+  { id: 'witnessed-valid', description: 'A hook gateway witnesses an action of an agent whose key it holds (custody).', receipt: witnessed[1], gateway_card: hookGatewayCard, subject_card: priyaCard, expect: { ok: true, label: 'wrapped', gateway: ID.gateway, subject: ID.priya } },
+  { id: 'custody-mismatch', description: 'The agent\'s card names a different gateway in custody.', receipt: witnessed[1], gateway_card: hookGatewayCard, subject_card: priyaOtherGatewayCard, expect: { ok: false, error: 'not_a_gateway' } },
+  { id: 'card-without-gateway', description: 'The signer\'s card has no "gateway" field: it is not a gateway.', receipt: witnessed[1], gateway_card: plainMachineCard, subject_card: priyaCard, expect: { ok: false, error: 'not_a_gateway' } },
+  { id: 'sip-call-start', description: 'A sip gateway may witness call.start.', receipt: witnessed[0], gateway_card: sipGatewayCard, subject_card: priyaCard, expect: { ok: true, label: 'wrapped', gateway: ID.gateway, subject: ID.priya } },
+  { id: 'sip-non-call-action', description: 'A sip gateway cannot see tool actions, so it cannot witness message.send.', receipt: witnessed[1], gateway_card: sipGatewayCard, subject_card: priyaCard, expect: { ok: false, error: 'not_seen_by_gateway' } },
+  { id: 'subject-mismatch', description: 'The subject card is for Mira, but the receipt is about Priya.', receipt: witnessed[1], gateway_card: hookGatewayCard, subject_card: miraCard, expect: { ok: false, error: 'sub_mismatch' } },
+];
+for (const v of witnessedVectors) {
+  const r = await avow.verifyWitnessedReceipt(v.receipt, { resolveKey: witnessResolver, gatewayCard: v.gateway_card, subjectCard: v.subject_card, now: NOW + 600 });
+  const got = r.ok ? { ok: true, label: r.label, gateway: r.gateway, subject: r.subject } : { ok: false, error: r.code };
+  if (JSON.stringify(got) !== JSON.stringify(v.expect)) throw new Error(`witnessed vector ${v.id} does not match the SDK: ${JSON.stringify(got)}`);
+}
+// Labels (Core 0.3 §11.1): `card` is a card from this file (verify it first), or null when nothing was found.
+const labelVectors = [
+  { id: 'label-verified', description: 'An agent that signs for itself is Verified.', card: miraCard, expect: 'verified' },
+  { id: 'label-wrapped', description: 'An agent whose key a gateway holds (custody) is Wrapped, never plain Verified.', card: priyaCard, expect: 'wrapped' },
+  { id: 'label-unverified', description: 'No card found: Unverified (no proof, not an accusation).', card: null, expect: 'unverified' },
+  { id: 'label-revoked', description: 'Revoked wins over Wrapped: Reported.', card: priyaCard, revoked: true, expect: 'reported' },
+  { id: 'label-stopped', description: 'Stopped by its operator: Reported.', card: miraCard, stopped: true, expect: 'reported' },
+  { id: 'label-reported', description: 'Enough reports (registry policy): Reported.', card: miraCard, reported: true, expect: 'reported' },
+];
+for (const v of labelVectors) {
+  const got = avow.statusLabel({ card: v.card ? avow.decode(v.card).payload : null, revoked: !!v.revoked, stopped: !!v.stopped, reported: !!v.reported });
+  if (got !== v.expect) throw new Error(`label vector ${v.id} does not match the SDK: ${got}`);
+}
+const witnessedChain = { id: 'witnessed-chain', description: 'Three witnessed receipts in the gateway\'s own log (log = iss = gateway).', receipts: witnessed, gateway_card: hookGatewayCard, expect: { ok: true, head: await avow.hash(witnessed[2]) } };
+
+// ================================================================ banking.json (AP-0005, draft)
+const BANK_NOW = NOW;
+const grantB = (name, sub, scopes, limits, extra = {}) =>
+  sign('grant', { iss: ID.northstar, sub, iat: BANK_NOW - 30 * DAY, exp: BANK_NOW + 365 * DAY, jti: `grant-${name}`, scopes, ...(limits ? { limits } : {}), ...extra }, signer('northstar'));
+const RULES = [
+  { currency: 'INR', up_to: '100000', count: 1, roles: ['manager', 'director'] },
+  { currency: 'INR', over: '100000', count: 1, roles: ['director'] },
+  { currency: 'INR', over: '1000000', count: 2, roles: ['signatory'] },
+];
+const makerGrant = await grantB('finance-exec', ID.maker, ['payment.initiate'], { max_amount: { value: 5000000, currency: 'INR' }, approvals: RULES });
+const managerGrant = await grantB('manager-1', ID.manager, ['payment.approve:manager'], { max_amount: { value: 100000, currency: 'INR' } });
+const directorGrant = await grantB('director-1', ID.director, ['payment.approve:director'], { max_amount: { value: 2500000, currency: 'INR' } });
+const directorReadOnly = await grantB('director-1-readonly', ID.director, ['data.read:accounts']);
+const sig1Grant = await grantB('signatory-1', ID.sig1, ['payment.approve:signatory']);
+const sig2Grant = await grantB('signatory-2', ID.sig2, ['payment.approve:signatory']);
+const rogueMakerGrant = await sign('grant', { iss: ID.rogue, sub: ID.maker, iat: BANK_NOW - DAY, exp: BANK_NOW + 30 * DAY, jti: 'grant-rogue-maker', scopes: ['payment.initiate'] }, signer('rogue'));
+const ALL_GRANTS = [[makerGrant], [managerGrant], [directorGrant], [sig1Grant], [sig2Grant]];
+
+const party = async (type, value, nonce, name, mask) => ({ type, hash: await avow.partyHash(type, value, nonce), name_hint: name, mask });
+const txnOf = async (id, value, bene, extra = {}) => {
+  const nonce = `txn-${id}-nonce-0001`;
+  return {
+    action: 'payment.initiate',
+    amount: { value, currency: 'INR' },
+    beneficiary: await party('account', bene.acct, nonce, bene.name, `XXXX${bene.acct.slice(-4)}`),
+    debit: await party('account', 'HDFC0000001:50100000000001', nonce, 'Northstar Pvt Ltd (current account)', 'XXXX0001'),
+    purpose: 'invoice_payment',
+    reference: `INV-${id}`,
+    exp: BANK_NOW + 3600,
+    nonce,
+    ...extra,
+  };
+};
+const ABC = { acct: 'ICIC0000123:000123456789', name: 'ABC Technologies' };
+const XYZ = { acct: 'UTIB0000999:999888777666', name: 'XYZ Enterprises' };
+const txnSmall = await txnOf('1001', '75000', ABC);
+const txnABC = await txnOf('1002', '200000', ABC);
+// The attack from the banking paper: same transaction, beneficiary swapped to XYZ and the amount raised to ₹20,00,000.
+const txnTampered = { ...txnABC, beneficiary: await party('account', XYZ.acct, txnABC.nonce, XYZ.name, 'XXXX7666'), amount: { value: '2000000', currency: 'INR' } };
+const txnBig = await txnOf('1003', '1500000', ABC);
+
+const passkey = (iat) => ({ amr: ['passkey'], auth_at: iat - 30, auth_ref: `wa_${iat}` });
+let apSeq = 0;
+const approval = async (who, grant, txn, decision = 'approve', extra = {}) => {
+  apSeq += 1;
+  const iat = extra.iat ?? BANK_NOW - 600 + apSeq;
+  const { iat: _i, ...rest } = extra;
+  return avow.createApproval({ decision, txn, grant, iat, jti: `approval-${String(apSeq).padStart(2, '0')}`, ...(decision === 'submit' ? {} : { auth: passkey(iat) }), ...rest }, signer(who));
+};
+const submit = (txn) => approval('maker', makerGrant, txn, 'submit');
+
+const subSmall = await submit(txnSmall);
+const subABC = await submit(txnABC);
+const subTampered = await submit(txnTampered);
+const subBig = await submit(txnBig);
+const bankVectors = [
+  { id: 'manager-approves-small', description: 'Maker-checker: ₹75,000 needs one manager or director; the manager approves.', txn: txnSmall, submission: subSmall,
+    approvals: [await approval('manager', managerGrant, txnSmall, 'approve', { role: 'manager' })], expect: { ok: true, approvers: [ID.manager] } },
+  { id: 'director-approves-two-lakh', description: '₹2,00,000 is above ₹1 lakh, so a director must approve; the director does.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director' })], expect: { ok: true, approvers: [ID.director] } },
+  { id: 'tampered-in-transit', description: 'The paper\'s attack: the approved ₹2,00,000 to ABC Technologies reaches the bank as ₹20,00,000 to XYZ Enterprises.', txn: txnTampered, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director' })], expect: { ok: false, error: 'approval_mismatch', fields: ['beneficiary', 'amount'] } },
+  { id: 'tampered-with-maker-account', description: 'The attacker controls the maker\'s login and re-submits the changed payment; the director\'s approval still binds the original.', txn: txnTampered, submission: subTampered,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director' })], expect: { ok: false, error: 'approval_mismatch', fields: ['beneficiary', 'amount'] } },
+  { id: 'above-lakh-without-director', description: 'A signatory alone cannot approve ₹2,00,000: rule 1 needs a director.', txn: txnABC, submission: subABC,
+    approvals: [await approval('sig1', sig1Grant, txnABC, 'approve', { role: 'signatory' })], expect: { ok: false, error: 'approval_missing' } },
+  { id: 'no-approvals', description: 'No approval at all.', txn: txnABC, submission: subABC, approvals: [], expect: { ok: false, error: 'approval_missing' } },
+  { id: 'high-value-director-and-two-signatories', description: '₹15,00,000 needs a director and two signatories.', txn: txnBig, submission: subBig,
+    approvals: [await approval('director', directorGrant, txnBig, 'approve', { role: 'director' }), await approval('sig1', sig1Grant, txnBig, 'approve', { role: 'signatory' }), await approval('sig2', sig2Grant, txnBig, 'approve', { role: 'signatory' })],
+    expect: { ok: true, approvers: [ID.director, ID.sig1, ID.sig2] } },
+  { id: 'high-value-one-signatory', description: '₹15,00,000 with a director and only one signatory.', txn: txnBig, submission: subBig,
+    approvals: [await approval('director', directorGrant, txnBig, 'approve', { role: 'director' }), await approval('sig1', sig1Grant, txnBig, 'approve', { role: 'signatory' })], expect: { ok: false, error: 'approval_missing' } },
+  { id: 'self-approval', description: 'The maker approves their own payment.', txn: txnSmall, submission: subSmall,
+    approvals: [await approval('maker', makerGrant, txnSmall, 'approve', { role: 'manager' })], expect: { ok: false, error: 'self_approval' } },
+  { id: 'same-approver-twice', description: 'One signatory signs two approvals to look like two people.', txn: txnBig, submission: subBig,
+    approvals: [await approval('director', directorGrant, txnBig, 'approve', { role: 'director' }), await approval('sig1', sig1Grant, txnBig, 'approve', { role: 'signatory' }), await approval('sig1', sig1Grant, txnBig, 'approve', { role: 'signatory' })], expect: { ok: false, error: 'duplicate_approver' } },
+  { id: 'approval-expired', description: 'The director\'s approval expired before the payment ran.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director', iat: BANK_NOW - 7200, exp: BANK_NOW - 60 })], expect: { ok: false, error: 'approval_expired' } },
+  { id: 'approver-without-approve-scope', description: 'The director\'s grant only allows reading accounts.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorReadOnly, txnABC, 'approve', { role: 'director' })], grants: [[makerGrant], [directorReadOnly]], expect: { ok: false, error: 'approver_not_authorised' } },
+  { id: 'approver-above-own-limit', description: 'The manager may approve up to ₹1,00,000, not ₹2,00,000.', txn: txnABC, submission: subABC,
+    approvals: [await approval('manager', managerGrant, txnABC, 'approve', { role: 'manager' })], expect: { ok: false, error: 'approver_limit_exceeded' } },
+  { id: 'revoked-approver', description: 'The company revoked the manager\'s approval authority.', txn: txnSmall, submission: subSmall,
+    approvals: [await approval('manager', managerGrant, txnSmall, 'approve', { role: 'manager' })], revoked: [{ iss: ID.northstar, jti: 'grant-manager-1' }], expect: { ok: false, error: 'approver_not_authorised' } },
+  { id: 'replayed-nonce', description: 'The same approved payment is sent a second time.', txn: txnSmall, submission: subSmall,
+    approvals: [await approval('manager', managerGrant, txnSmall, 'approve', { role: 'manager' })], used_nonces: [txnSmall.nonce], expect: { ok: false, error: 'replay' } },
+  { id: 'rejected', description: 'The director rejects the payment.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'reject', { role: 'director', note: 'Invoice not received' })], expect: { ok: false, error: 'approval_rejected' } },
+  { id: 'voice-only-approval', description: 'An approval authenticated by voice alone: voice never counts for money.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director', auth: { amr: ['voice'], auth_at: BANK_NOW - 700 } })], expect: { ok: false, error: 'auth_insufficient' } },
+  { id: 'approval-without-auth', description: 'An approval that records no authentication of the approver.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director', auth: undefined })], expect: { ok: false, error: 'auth_required' } },
+  { id: 'txn-expired', description: 'The payment instruction expired.', txn: txnABC, submission: subABC,
+    approvals: [await approval('director', directorGrant, txnABC, 'approve', { role: 'director' })], now: BANK_NOW + 3600, expect: { ok: false, error: 'txn_expired' } },
+  { id: 'maker-grant-from-outsider', description: 'The maker\'s authority was issued by someone other than the company.', txn: txnSmall, submission: await approval('maker', rogueMakerGrant, txnSmall, 'submit'),
+    approvals: [], grants: [[rogueMakerGrant], [managerGrant]], expect: { ok: false, error: 'untrusted_root' } },
+];
+const bankRevoker = (list) => async (iss, jti) => (list ?? []).some((r) => r.iss === iss && r.jti === jti);
+for (const v of bankVectors) {
+  const replay = avow.memoryReplayStore();
+  for (const n of v.used_nonces ?? []) await replay.putIfAbsent(`avow:txn:${n}`, 'used', BANK_NOW + 7200, BANK_NOW);
+  const r = await avow.checkTransaction(v.txn, {
+    submission: v.submission, approvals: v.approvals, grants: v.grants ?? ALL_GRANTS, trustedRoots: [ID.northstar],
+    resolveKey: avow.staticResolver({ 'northstar.example': JSON.parse(await readFile(join(keysDir, 'jwks', 'northstar.example.json'), 'utf8')), 'rogue.example': JSON.parse(await readFile(join(keysDir, 'jwks', 'rogue.example.json'), 'utf8')) }),
+    now: v.now ?? BANK_NOW, isRevoked: bankRevoker(v.revoked), replay,
+  });
+  const got = r.ok ? { ok: true, approvers: r.approvers.map((a) => a.id) } : { ok: false, error: r.code, ...(r.fields ? { fields: r.fields } : {}) };
+  if (JSON.stringify(got) !== JSON.stringify(v.expect)) throw new Error(`banking vector ${v.id} does not match the SDK: ${JSON.stringify(got)} (${r.reason})`);
+}
+const reordered = Object.fromEntries(Object.entries(txnABC).reverse());
+const txnHashVectors = [
+  { id: 'txn-hash', description: 'txn_hash of the ₹2,00,000 payment.', txn: txnABC, expect: await avow.transactionHash(txnABC) },
+  { id: 'txn-hash-key-order', description: 'Member order does not change txn_hash (canonical JSON).', txn: reordered, expect: await avow.transactionHash(txnABC) },
+  { id: 'txn-hash-amount-changed', description: 'A different amount gives a different txn_hash.', txn: txnTampered, expect: await avow.transactionHash(txnTampered) },
+  { id: 'txn-amount-trailing-zeros', description: '"200000.00" is not canonical: write "200000".', txn: { ...txnABC, amount: { value: '200000.00', currency: 'INR' } }, expect_error: 'invalid_payload' },
+  { id: 'txn-amount-leading-zero', description: '"0200000" is not canonical.', txn: { ...txnABC, amount: { value: '0200000', currency: 'INR' } }, expect_error: 'invalid_payload' },
+  { id: 'txn-amount-number', description: 'The amount must be a string, not a JSON number.', txn: { ...txnABC, amount: { value: 200000, currency: 'INR' } }, expect_error: 'invalid_payload' },
+];
+const partyHashVectors = [
+  { id: 'party-abc', type: 'account', value: ABC.acct, nonce: txnABC.nonce, expect: await avow.partyHash('account', ABC.acct, txnABC.nonce) },
+  { id: 'party-abc-other-nonce', type: 'account', value: ABC.acct, nonce: txnSmall.nonce, expect: await avow.partyHash('account', ABC.acct, txnSmall.nonce) },
+];
+
 // ================================================================ hash.json
 const hashVectors = [];
 for (const [id, input] of [['empty-string', ''], ['ascii', 'hello'], ['utf8', 'நன்றி ₹10,000'], ['jws', rootGrant], ['body', BODY]]) {
@@ -1238,7 +1453,21 @@ await writeJson(join(vectorsDir, 'verify.json'), { ...header('Signing and verifi
 await writeJson(join(vectorsDir, 'grant-chains.json'), { ...header('Grant delegation chains (§6.2)'), vectors: grantVectors.map((v) => ({ now: NOW, ...v })) });
 await writeJson(join(vectorsDir, 'check-action.json'), { ...header('Receiving an action: envelope, intent, grants and card together (§7, §9.1)'), vectors: checkVectors });
 await writeJson(join(vectorsDir, 'receipt-chains.json'), { ...header('Receipt hash chains (§8)'), vectors: receiptVectors });
+await writeJson(join(vectorsDir, 'witnessed-receipts.json'), {
+  ...header('Gateways, witnessed receipts and labels (Core 0.3 §4.2, §8.2, §11.1)', { now: NOW + 600 }),
+  chains: [witnessedChain],
+  vectors: witnessedVectors,
+  labels: labelVectors,
+});
 await writeJson(join(vectorsDir, 'hash.json'), { ...header('Avow hashes (§3.3)'), vectors: hashVectors });
+await writeJson(join(vectorsDir, 'banking.json'), {
+  ...header('Transaction-bound approvals and maker-checker rules (proposal AP-0005, draft: informative)', { now: BANK_NOW, cards: [] }),
+  trusted_roots: [ID.northstar],
+  grants: ALL_GRANTS,
+  txn_hashes: txnHashVectors,
+  party_hashes: partyHashVectors,
+  vectors: bankVectors.map(({ grants, ...v }) => (grants ? { ...v, grants } : v)),
+});
 await writeJson(join(vectorsDir, 'tools.json'), {
   ...header('Signed tool descriptions (§4.1)'),
   card: toolsCard,
@@ -1260,5 +1489,6 @@ await writeJson(join(vectorsDir, 'voice-passkey.json'), {
 const count =
   verifyVectors.length + grantVectors.length + checkVectors.length + receiptVectors.length + hashVectors.length +
   canonicalVectors.length + toolHashVectors.length + toolCheckVectors.length + limitsWideningVectors.length + contactVectors.length +
-  vpAssuranceVectors.length + vpReceipts.length + vpCheckVectors.length;
+  vpAssuranceVectors.length + vpReceipts.length + vpCheckVectors.length +
+  witnessedVectors.length + bankVectors.length + txnHashVectors.length + partyHashVectors.length + 1;
 console.log(`Wrote ${count} vectors to ${vectorsDir}`);

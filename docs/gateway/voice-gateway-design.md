@@ -66,7 +66,7 @@ Two kinds of keys, with different jobs:
 
 IDs:
 - Agent: `avow:<operator domain>:agent:<name>`, for example `avow:connect.sharyx.ai:agent:greenleaf-priya`.
-- Gateway: `avow:<gateway operator domain>:machine:<name>`, for example `avow:connect.sharyx.ai:machine:voice-gateway-che1`. Its card has `"gateway": true` (AP-0002).
+- Gateway: `avow:<gateway operator domain>:machine:<name>`, for example `avow:connect.sharyx.ai:machine:voice-gateway-che1`. Its card has `"gateway": {"channels": ["voice"], "mode": "hook"}` (AP-0002 §1).
 
 **Custody is visible.** An agent whose key lives in a gateway has `"custody": {"gateway": "<gateway id>"}` in its card (AP-0002). The verify page reads this and shows **Wrapped by SharyX voice gateway**. An agent that later adopts the SDK and holds its own key drops the field and becomes **Verified**.
 
@@ -224,7 +224,7 @@ Everything below is **behind a per-agent switch** (`avow.enabled`, off by defaul
 | Failure | Default | Configurable |
 |---|---|---|
 | Gateway does not answer `/v1/calls` within 1.5 s | **Do not call; retry the contact later.** | `fail_open: true` per agent: call without a code, the agent does not mention a code, the platform logs it. |
-| Registry down (no code) | Gateway answers `allow` with `code: null`; agent says nothing about a code; receipt `call.start` notes `detail.code: "unavailable"`. | `require_code: true` → deny instead. |
+| Registry down (no code) | Gateway answers `allow` with `code: null`; agent says nothing about a code; receipt `call.start` notes `detail.verify_code: "unavailable"`. | `require_code: true` → deny instead. |
 | Gateway down during a call | Tools: deny (safe side). The call continues; the agent says it will follow up. | `actions_fail_open` per tool, for harmless tools only. |
 | Receipt write fails | Action is not allowed (no action without a record). | none |
 

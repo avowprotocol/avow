@@ -38,6 +38,8 @@ const fetchRevocations = async (domain: string) => {
 const app = buildRegistry({
   store, resolveKey: wellKnownResolver(publicFetch, { cacheSeconds: 300 }), fetchRevocations, publicUrl, verifyUrl, salt: salt || 'dev-salt-not-for-production', jwks, adminTokenSha256: adminTokenSha256 || undefined,
   corsOrigins: (env.CORS_ORIGINS ?? [...new Set([publicUrl, verifyUrl])].join(',')).split(',').map((s) => s.trim()).filter(Boolean), logger: env.LOG !== 'off',
+  // Hops of reverse proxies in front (default 1). A number, "true"/"false", or a comma list of proxy IPs/CIDRs.
+  trustProxy: env.TRUST_PROXY === undefined ? 1 : /^\d+$/.test(env.TRUST_PROXY) ? Number(env.TRUST_PROXY) : env.TRUST_PROXY === 'true' ? true : env.TRUST_PROXY === 'false' ? false : env.TRUST_PROXY,
 });
 
 // Intents are kept 90 days after they expire, then deleted.

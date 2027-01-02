@@ -48,6 +48,9 @@ export interface AdminOverview {
   newestReports: { reason: string; target: string; created: number }[];
 }
 
+/** The number a report names as the one that contacted the reporter (detail is "from <E.164>" or "from <E.164> | text"). */
+export const reportFrom = (detail: string | null): string | null => /^from (\+[1-9]\d{6,14})(?: \||$)/.exec(detail ?? '')?.[1] ?? null;
+
 /** "YYYY-MM-DD" (UTC) for a unix time in seconds. */
 export const utcDay = (unixSeconds: number): string => new Date(unixSeconds * 1000).toISOString().slice(0, 10);
 
@@ -76,6 +79,14 @@ export interface Store {
 
   addReport(r: ReportRecord): Promise<void>;
   countReports(target: string): Promise<number>;
+  /**
+   * Reports since `since` about any of `targets`, plus (when `fromNumber` is set) reports that name that number as
+   * the one that contacted the reporter. `reporters` counts distinct reporters (hashed IPs), so one person cannot
+   * make a number look "reported" alone.
+   */
+  reportStats(q: { targets: string[]; since: number; fromNumber?: string }): Promise<{ count: number; reporters: number }>;
+  /** Cards whose payload text contains `needle` (case-insensitive), newest first. Callers filter the result exactly. */
+  searchCards(needle: string, limit: number): Promise<CardRecord[]>;
 
   /** Adds 1 to the daily aggregate (day, metric, key). Callers must not let a failure here break a request. */
   bump(metric: string, key: string, day: string): Promise<void>;
@@ -127,6 +138,15 @@ export function memoryStore(): Store {
     async getLogHead(log) { return heads.get(log) ?? null; },
     async addReport(r) { reports.push(r); },
     async countReports(target) { return reports.filter((r) => r.target === target).length; },
+    async reportStats({ targets, since, fromNumber }) {
+      const hit = reports.filter((r) => r.at >= since && (targets.includes(r.target) || (fromNumber !== undefined && reportFrom(r.detail) === fromNumber)));
+      return { count: hit.length, reporters: new Set(hit.map((r) => r.ipHash)).size };
+    },
+    async searchCards(needle, limit) {
+      const n = needle.toLowerCase();
+      return [...cards.values()].filter((c) => JSON.stringify(c.payload).toLowerCase().includes(n))
+        .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, limit);
+    },
     async bump(metric, key, day) {
       const k = `${day}|${metric}|${key}`;
       const row = stats.get(k);

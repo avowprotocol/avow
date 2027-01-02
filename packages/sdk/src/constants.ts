@@ -10,6 +10,8 @@ export const TYP = {
   grant: 'avow-grant+jwt',
   envelope: 'avow-env+jwt',
   receipt: 'avow-receipt+jwt',
+  /** Transaction approvals (AP-0005, draft): signed by a maker (`submit`) or an approver (`approve` / `reject`). */
+  approval: 'avow-approval+jwt',
 } as const;
 
 export type AvowTyp = (typeof TYP)[keyof typeof TYP];
@@ -89,3 +91,26 @@ export const DEFAULT_INTENT_TTL_SECONDS = 3600;
 export const MAX_DISPLAY_LENGTH = 280;
 /** The scope a grant needs before it can have a delegated child grant (§6.2). */
 export const DELEGATE_SCOPE = 'agent.delegate';
+
+/** Channels an Avow Gateway can cover (AP-0002 §1, draft). */
+export const GATEWAY_CHANNELS = ['voice', 'whatsapp', 'sms', 'rcs', 'email', 'http', 'mcp'] as const;
+/** How a gateway sees traffic (AP-0002 §1, draft). */
+export const GATEWAY_MODES = ['hook', 'sip', 'proxy'] as const;
+/** The only actions a `sip`-mode gateway can witness: it sees call start and end, not tool actions (AP-0002 §3). */
+export const SIP_GATEWAY_ACTIONS = ['call.start', 'call.end'] as const;
+/** Most gateways one card may list in `gateways`. */
+export const MAX_CARD_GATEWAYS = 16;
+
+// ---- Transaction approvals (AP-0005, draft) ----------------------------------------------------
+/** What an approval object says about its transaction (AP-0005 §3). */
+export const APPROVAL_DECISIONS = ['submit', 'approve', 'reject'] as const;
+export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number];
+/** The scope an approver's grant needs (AP-0005 §4). `payment.approve:<role>` limits it to one role. */
+export const APPROVE_SCOPE = 'payment.approve';
+/** Transaction fields in the order a mismatch lists them (AP-0005 §2). Unknown fields follow, sorted. */
+export const TXN_FIELDS = ['action', 'beneficiary', 'amount', 'debit', 'purpose', 'reference', 'exp', 'nonce'] as const;
+/** Longest time between an approver's authentication and the approval's iat, unless a rule says otherwise (AP-0005 §5). */
+export const DEFAULT_APPROVAL_AUTH_MAX_AGE_SECONDS = 300;
+/** Authentication levels (§6.4) in rising order. */
+export const ASSURANCE_LEVELS = ['low', 'medium', 'high'] as const;
+export type AssuranceLevel = (typeof ASSURANCE_LEVELS)[number];

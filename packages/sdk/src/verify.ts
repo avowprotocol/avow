@@ -6,6 +6,7 @@ import { AvowError, toAvowError } from './errors.js';
 import { importKey } from './keys.js';
 import type {
   AnyPayload,
+  ApprovalPayload,
   CardPayload,
   EnvelopePayload,
   GrantPayload,
@@ -35,6 +36,7 @@ interface PayloadByTyp {
   'avow-grant+jwt': GrantPayload;
   'avow-env+jwt': EnvelopePayload;
   'avow-receipt+jwt': ReceiptPayload;
+  'avow-approval+jwt': ApprovalPayload;
 }
 
 /**
@@ -121,6 +123,7 @@ function describe(typ: string): string {
     case TYP.grant: return 'grant';
     case TYP.envelope: return 'envelope';
     case TYP.receipt: return 'receipt';
+    case TYP.approval: return 'approval';
     default: return 'object';
   }
 }

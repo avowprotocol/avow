@@ -68,7 +68,8 @@ function api(path,opt){return fetch(path,opt).then(function(r){if(r.status===401
 var RESULT={done:['Allowed','ok'],denied:['Blocked','bad'],failed:['Failed','warn'],cancelled:['Cancelled','grey'],duplicate:['Duplicate','grey']};
 var ALERT={blocked:['Blocked','bad'],rejected:['Not approved','bad'],bypassed:['Went around guard','bad'],failed:['Failed','warn'],stopped:['Stopped','grey'],
  limit_near:['Limit nearly used','warn'],chain_broken:['Records tampered','bad'],needs_approval:['Waiting for approval','warn'],approved:['Approved','ok'],
- stop_requested:['Stop pressed','grey'],resume_requested:['Resume pressed','grey']};
+ stop_requested:['Stop pressed','grey'],resume_requested:['Resume pressed','grey'],
+ offline:['Stopped checking in','warn'],online:['Back online','ok']};
 var agentsSeen={};
 function status(a,now){
  if(a.stop_reason&&a.guard_stopped)return['Stopped','grey'];

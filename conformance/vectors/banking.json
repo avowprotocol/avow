@@ -1,0 +1,962 @@
+{
+  "avow": "avow/0.2",
+  "accepts": [
+    "avow/0.1",
+    "avow/0.2"
+  ],
+  "title": "Transaction-bound approvals and maker-checker rules (proposal AP-0005, draft: informative)",
+  "generated_by": "conformance/tools/generate.mjs",
+  "now": 1796133600,
+  "cards": [],
+  "trusted_roots": [
+    "avow:northstar.example:org:northstar"
+  ],
+  "grants": [
+    [
+      "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5MzU0MTYwMCwiZXhwIjoxODI3NjY5NjAwLCJqdGkiOiJncmFudC1maW5hbmNlLWV4ZWMiLCJzY29wZXMiOlsicGF5bWVudC5pbml0aWF0ZSJdLCJsaW1pdHMiOnsibWF4X2Ftb3VudCI6eyJ2YWx1ZSI6NTAwMDAwMCwiY3VycmVuY3kiOiJJTlIifSwiYXBwcm92YWxzIjpbeyJjdXJyZW5jeSI6IklOUiIsInVwX3RvIjoiMTAwMDAwIiwiY291bnQiOjEsInJvbGVzIjpbIm1hbmFnZXIiLCJkaXJlY3RvciJdfSx7ImN1cnJlbmN5IjoiSU5SIiwib3ZlciI6IjEwMDAwMCIsImNvdW50IjoxLCJyb2xlcyI6WyJkaXJlY3RvciJdfSx7ImN1cnJlbmN5IjoiSU5SIiwib3ZlciI6IjEwMDAwMDAiLCJjb3VudCI6Miwicm9sZXMiOlsic2lnbmF0b3J5Il19XX19.osfB0GPwIgbsiubf8jMMe_xvVZ6grTrweFWmY1KPJcwQXliSUpvulhNSwbUzJTvwMAJiz94Q9fRifuaKk_jaBQ"
+    ],
+    [
+      "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOm1hbmFnZXItMSIsImlhdCI6MTc5MzU0MTYwMCwiZXhwIjoxODI3NjY5NjAwLCJqdGkiOiJncmFudC1tYW5hZ2VyLTEiLCJzY29wZXMiOlsicGF5bWVudC5hcHByb3ZlOm1hbmFnZXIiXSwibGltaXRzIjp7Im1heF9hbW91bnQiOnsidmFsdWUiOjEwMDAwMCwiY3VycmVuY3kiOiJJTlIifX19.yYoxWB_xNokmWy0KECwMlRkbOD_JfOwKNnlhXPnI14uHVKvthca1tDGqOfhQ3jcfaRguI9-CPjA8kstyiV2FBQ"
+    ],
+    [
+      "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTM1NDE2MDAsImV4cCI6MTgyNzY2OTYwMCwianRpIjoiZ3JhbnQtZGlyZWN0b3ItMSIsInNjb3BlcyI6WyJwYXltZW50LmFwcHJvdmU6ZGlyZWN0b3IiXSwibGltaXRzIjp7Im1heF9hbW91bnQiOnsidmFsdWUiOjI1MDAwMDAsImN1cnJlbmN5IjoiSU5SIn19fQ.Kr7_Q2ybkgws8FIoFguAE9atst2NVTHVFmK51WC7G2crK-jD9tw7djuZ4lSh7VUWt2jFkkr8iJUxiEsLmCqgDA"
+    ],
+    [
+      "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0xIiwiaWF0IjoxNzkzNTQxNjAwLCJleHAiOjE4Mjc2Njk2MDAsImp0aSI6ImdyYW50LXNpZ25hdG9yeS0xIiwic2NvcGVzIjpbInBheW1lbnQuYXBwcm92ZTpzaWduYXRvcnkiXX0.0AAZz9TahsAnlILBb2C8ZOYD6hzSF7fAlII-Fl133GJv4InsA4XxZPf0FX5dXqs_83ihz7OWXu0Ml-A0xF2FDw"
+    ],
+    [
+      "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0yIiwiaWF0IjoxNzkzNTQxNjAwLCJleHAiOjE4Mjc2Njk2MDAsImp0aSI6ImdyYW50LXNpZ25hdG9yeS0yIiwic2NvcGVzIjpbInBheW1lbnQuYXBwcm92ZTpzaWduYXRvcnkiXX0.eynfyYhCpdWqrGdvSTEwmDuCUcYV3a1t8vLX1Svm9vvjkiH-AIikk8zRn4532Y39ltfXh7Oia72T7FVXcGKAAw"
+    ]
+  ],
+  "txn_hashes": [
+    {
+      "id": "txn-hash",
+      "description": "txn_hash of the ₹2,00,000 payment.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "expect": "sha256:r16EUWzm-2AT51dgjhgpVLKdcOBm31kQ3wGF6o9YOyo"
+    },
+    {
+      "id": "txn-hash-key-order",
+      "description": "Member order does not change txn_hash (canonical JSON).",
+      "txn": {
+        "nonce": "txn-1002-nonce-0001",
+        "exp": 1796137200,
+        "reference": "INV-1002",
+        "purpose": "invoice_payment",
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "action": "payment.initiate"
+      },
+      "expect": "sha256:r16EUWzm-2AT51dgjhgpVLKdcOBm31kQ3wGF6o9YOyo"
+    },
+    {
+      "id": "txn-hash-amount-changed",
+      "description": "A different amount gives a different txn_hash.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "2000000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:6B7-ej-g7bAtFeaWjW_thUlwG0wWqw_xP93cSDIX_S0",
+          "name_hint": "XYZ Enterprises",
+          "mask": "XXXX7666"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "expect": "sha256:XZLT18G3CI7pLpUj4tuj2FS0o5B1aq0oQVVya1L_ZnI"
+    },
+    {
+      "id": "txn-amount-trailing-zeros",
+      "description": "\"200000.00\" is not canonical: write \"200000\".",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000.00",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "expect_error": "invalid_payload"
+    },
+    {
+      "id": "txn-amount-leading-zero",
+      "description": "\"0200000\" is not canonical.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "0200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "expect_error": "invalid_payload"
+    },
+    {
+      "id": "txn-amount-number",
+      "description": "The amount must be a string, not a JSON number.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": 200000,
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "expect_error": "invalid_payload"
+    }
+  ],
+  "party_hashes": [
+    {
+      "id": "party-abc",
+      "type": "account",
+      "value": "ICIC0000123:000123456789",
+      "nonce": "txn-1002-nonce-0001",
+      "expect": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc"
+    },
+    {
+      "id": "party-abc-other-nonce",
+      "type": "account",
+      "value": "ICIC0000123:000123456789",
+      "nonce": "txn-1001-nonce-0001",
+      "expect": "sha256:KvLnzdJpbyTvGfyFHWjhoICiby3kV5tGSX1cJSWdQtc"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "manager-approves-small",
+      "description": "Maker-checker: ₹75,000 needs one manager or director; the manager approves.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "75000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:KvLnzdJpbyTvGfyFHWjhoICiby3kV5tGSX1cJSWdQtc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Uufb3jEpIZu7O3nrG3r20wSXhOKTXp33MdI84fsokGg",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1001",
+        "exp": 1796137200,
+        "nonce": "txn-1001-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMSIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiI3NTAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpLdkxuemRKcGJ5VHZHZnlGSFdqaG9JQ2lieTNrVjV0R1NYMWNKU1dkUXRjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6VXVmYjNqRXBJWnU3TzNuckczcjIwd1NYaE9LVFhwMzNNZEk4NGZzb2tHZyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMSIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMS1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OldrQ2RqaTlLNUtmS3doMzU0TDBzRFlCVE0zYVlBMkFEdnRxa0Y0dEk3ZFEiLCJncmFudCI6InNoYTI1NjpIX2FfbzJEakZLWmlaak5JcU5Qd2h1UDlfS0Z4eTljVXpWZWJiUEl5ZnVvIn0.eDa7jHsjNT-4iED-Ei1txjvOQ_2x8IqRS2jBGhJof8PWF_sc_brPDo6wrU42erT6xhrjciD3QtEWJA1Yo7qkDA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiUm9MSVhXTHdGZE90cTJyQlZpSUQyVjhSbE1IcDVJQnQyMC1DNjRvc1ltdyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46bWFuYWdlci0xIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOm1hbmFnZXItMSIsImlhdCI6MTc5NjEzMzAwNSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wNSIsImRlY2lzaW9uIjoiYXBwcm92ZSIsInR4biI6eyJhY3Rpb24iOiJwYXltZW50LmluaXRpYXRlIiwiYW1vdW50Ijp7InZhbHVlIjoiNzUwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6S3ZMbnpkSnBieVR2R2Z5RkhXamhvSUNpYnkza1Y1dEdTWDFjSlNXZFF0YyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlV1ZmIzakVwSVp1N08zbnJHM3IyMHdTWGhPS1RYcDMzTWRJODRmc29rR2ciLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDEiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDEtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpXa0Nkamk5SzVLZkt3aDM1NEwwc0RZQlRNM2FZQTJBRHZ0cWtGNHRJN2RRIiwiZ3JhbnQiOiJzaGEyNTY6ZGhRWkVQLTJ0ckUtRGdyZ25tYTVZSkF0QU1vWmFMdGtQMU1iM09NMUdCUSIsInJvbGUiOiJtYW5hZ2VyIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTc1LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMDUifX0.x6AYZW3bpcK28edYoB_sQH9Ev8k_LzoCISxUliV35IKZ6uIH4FcS3EiHk44x5Dg-NUdLOJqgPbKPlcMYscokAQ"
+      ],
+      "expect": {
+        "ok": true,
+        "approvers": [
+          "avow:northstar.example:human:manager-1"
+        ]
+      }
+    },
+    {
+      "id": "director-approves-two-lakh",
+      "description": "₹2,00,000 is above ₹1 lakh, so a director must approve; the director does.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMDYsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMDYiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTc2LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMDYifX0.LCF_wPFBrOpCibEcqYL8cgimiSr3sjHCdpMnKeEp5dpEBVpFs6FrGH-upFPPrIluIAExQFe-crFwgNHmPvZMAQ"
+      ],
+      "expect": {
+        "ok": true,
+        "approvers": [
+          "avow:northstar.example:human:director-1"
+        ]
+      }
+    },
+    {
+      "id": "tampered-in-transit",
+      "description": "The paper's attack: the approved ₹2,00,000 to ABC Technologies reaches the bank as ₹20,00,000 to XYZ Enterprises.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "2000000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:6B7-ej-g7bAtFeaWjW_thUlwG0wWqw_xP93cSDIX_S0",
+          "name_hint": "XYZ Enterprises",
+          "mask": "XXXX7666"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMDcsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMDciLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTc3LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMDcifX0.c_MWWRTJdG7JT5zG5vriN6JGyW3ctcvkyfibqLrf9vgFjPPWiWb7Qbx8pjRQQpA4Qy5pOGPmepzI8MyTwlCQDA"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approval_mismatch",
+        "fields": [
+          "beneficiary",
+          "amount"
+        ]
+      }
+    },
+    {
+      "id": "tampered-with-maker-account",
+      "description": "The attacker controls the maker's login and re-submits the changed payment; the director's approval still binds the original.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "2000000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:6B7-ej-g7bAtFeaWjW_thUlwG0wWqw_xP93cSDIX_S0",
+          "name_hint": "XYZ Enterprises",
+          "mask": "XXXX7666"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMywiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMyIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OjZCNy1lai1nN2JBdEZlYVdqV190aFVsd0cwd1dxd194UDkzY1NESVhfUzAiLCJuYW1lX2hpbnQiOiJYWVogRW50ZXJwcmlzZXMiLCJtYXNrIjoiWFhYWDc2NjYifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpYWkxUMThHM0NJN3BMcFVqNHR1ajJGUzBvNUIxYXEwb1FWVnlhMUxfWm5JIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.0pGLrwwg90z6vcqbKXxpDp_V8ryN6ZxD_vqdksu-bNTyG-gsXYyCWwoTwZeW6VWUxAnT3nKo96-xwfIUclX0Dg",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMDgsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMDgiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTc4LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMDgifX0.KinVhQ58xGCl7pY9nQrIJqJe98fuvssOn6rsAXLCEF7t2yqA8PsZ-Tz7AUFW3cia7I7DU5kfDROSUrIGbLIBDw"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approval_mismatch",
+        "fields": [
+          "beneficiary",
+          "amount"
+        ]
+      }
+    },
+    {
+      "id": "above-lakh-without-director",
+      "description": "A signatory alone cannot approve ₹2,00,000: rule 1 needs a director.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiYWdLdUlxU2tJTW1rb0VYODktUmxJSUw0azFjT2xCTjhpVzV4UzFjX21pNCIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46c2lnbmF0b3J5LTEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0xIiwiaWF0IjoxNzk2MTMzMDA5LCJleHAiOjE3OTYxMzcyMDAsImp0aSI6ImFwcHJvdmFsLTA5IiwiZGVjaXNpb24iOiJhcHByb3ZlIiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6MnItV0IwMkNTYk8zSkNfZ2E3ZWp6bTRqWlpWZnhyWkJfX3B2WG5nY0VJNCIsInJvbGUiOiJzaWduYXRvcnkiLCJhdXRoIjp7ImFtciI6WyJwYXNza2V5Il0sImF1dGhfYXQiOjE3OTYxMzI5NzksImF1dGhfcmVmIjoid2FfMTc5NjEzMzAwOSJ9fQ.5eWk9JvOqiHVhXKJo45kAj2d3N10UKUUesE65p-kS_Fyb8RsIw7JnqtIPKSd56KIXD7hxZ7AsrYWQbzrkbvzDQ"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approval_missing"
+      }
+    },
+    {
+      "id": "no-approvals",
+      "description": "No approval at all.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [],
+      "expect": {
+        "ok": false,
+        "error": "approval_missing"
+      }
+    },
+    {
+      "id": "high-value-director-and-two-signatories",
+      "description": "₹15,00,000 needs a director and two signatories.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "1500000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:awnABfQtcKsZLKFbFPl3s5-ldCGsVm13-fp0omnA39A",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:wb7SGkrXBCgWJbKMvPsDrzUtjIMmMSIQMlvWwFXuIFU",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1003",
+        "exp": 1796137200,
+        "nonce": "txn-1003-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwNCwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wNCIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OkhfYV9vMkRqRktaaVpqTklxTlB3aHVQOV9LRnh5OWNVelZlYmJQSXlmdW8ifQ.CkoQAHS197MrqQPkdYXR7nQlweFBBPn9bW-JKb21A1knejEweoWU390l3kRqpop4BPcVyM5PpUn_4KBSjbqjDw",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMTAsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMTAiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjE1MDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6YXduQUJmUXRjS3NaTEtGYkZQbDNzNS1sZENHc1ZtMTMtZnAwb21uQTM5QSIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OndiN1NHa3JYQkNnV0piS012UHNEcnpVdGpJTW1NU0lRTWx2V3dGWHVJRlUiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDMiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDMtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpTeHRXMnZiT2gzUzFqZndQSGVpMHJVbFh2a0FxQUpCbE0tM1hjOUpSNHp3IiwiZ3JhbnQiOiJzaGEyNTY6Vm8zQ0VLZVlYMU5JRXJxNU5VbWRCY2o2YXBIcFY1dUI4LTJBT2lHQmxfOCIsInJvbGUiOiJkaXJlY3RvciIsImF1dGgiOnsiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF9hdCI6MTc5NjEzMjk4MCwiYXV0aF9yZWYiOiJ3YV8xNzk2MTMzMDEwIn19.KxfYt_yW9xWg8efDavWa3NwYEJAXkdeICUgPwtk7vJZlmHmmOTEghERKpjF2eaCZpGVQXLVOG8AXW7AWWOLsCg",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiYWdLdUlxU2tJTW1rb0VYODktUmxJSUw0azFjT2xCTjhpVzV4UzFjX21pNCIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46c2lnbmF0b3J5LTEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0xIiwiaWF0IjoxNzk2MTMzMDExLCJleHAiOjE3OTYxMzcyMDAsImp0aSI6ImFwcHJvdmFsLTExIiwiZGVjaXNpb24iOiJhcHByb3ZlIiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OjJyLVdCMDJDU2JPM0pDX2dhN2Vqem00alpaVmZ4clpCX19wdlhuZ2NFSTQiLCJyb2xlIjoic2lnbmF0b3J5IiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTgxLCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMTEifX0.mWTT_qkk-e02h0Fn7tz-pJdUQsWVumi1Yx_OM4_sOMmLz757NwAkM2x_AuJFFvy3snsOrFtG5jwKdFyIG9ZrCw",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiTmRPMHVhNXNJOXVkMW9ua1FQZUpNYklEZHd2WEt1cHZybDNHcHVyMzFZWSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46c2lnbmF0b3J5LTIifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0yIiwiaWF0IjoxNzk2MTMzMDEyLCJleHAiOjE3OTYxMzcyMDAsImp0aSI6ImFwcHJvdmFsLTEyIiwiZGVjaXNpb24iOiJhcHByb3ZlIiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OmNqbzhQLTZKTnBfYmNfYmxhU1NTRHNOLS1iZ1hibm54NEh2TjN3QXZ5RG8iLCJyb2xlIjoic2lnbmF0b3J5IiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTgyLCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMTIifX0.lJecDfyZnzI7uvo0b_3Pzdg85s8Kn8qie9XnnzF0fNtgmnG-ykASdp7yU7_3ZcjjSLxLAl0M48IqenJx7SBsAA"
+      ],
+      "expect": {
+        "ok": true,
+        "approvers": [
+          "avow:northstar.example:human:director-1",
+          "avow:northstar.example:human:signatory-1",
+          "avow:northstar.example:human:signatory-2"
+        ]
+      }
+    },
+    {
+      "id": "high-value-one-signatory",
+      "description": "₹15,00,000 with a director and only one signatory.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "1500000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:awnABfQtcKsZLKFbFPl3s5-ldCGsVm13-fp0omnA39A",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:wb7SGkrXBCgWJbKMvPsDrzUtjIMmMSIQMlvWwFXuIFU",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1003",
+        "exp": 1796137200,
+        "nonce": "txn-1003-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwNCwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wNCIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OkhfYV9vMkRqRktaaVpqTklxTlB3aHVQOV9LRnh5OWNVelZlYmJQSXlmdW8ifQ.CkoQAHS197MrqQPkdYXR7nQlweFBBPn9bW-JKb21A1knejEweoWU390l3kRqpop4BPcVyM5PpUn_4KBSjbqjDw",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMTMsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMTMiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjE1MDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6YXduQUJmUXRjS3NaTEtGYkZQbDNzNS1sZENHc1ZtMTMtZnAwb21uQTM5QSIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OndiN1NHa3JYQkNnV0piS012UHNEcnpVdGpJTW1NU0lRTWx2V3dGWHVJRlUiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDMiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDMtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpTeHRXMnZiT2gzUzFqZndQSGVpMHJVbFh2a0FxQUpCbE0tM1hjOUpSNHp3IiwiZ3JhbnQiOiJzaGEyNTY6Vm8zQ0VLZVlYMU5JRXJxNU5VbWRCY2o2YXBIcFY1dUI4LTJBT2lHQmxfOCIsInJvbGUiOiJkaXJlY3RvciIsImF1dGgiOnsiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF9hdCI6MTc5NjEzMjk4MywiYXV0aF9yZWYiOiJ3YV8xNzk2MTMzMDEzIn19.TS8ayzcOYMA0WP59rR0okBnq4sjurPwgnAo-OxE0LXicLs4OTpIQyueaCX1hTMCQ-42CBw1wEz1ahmSzICXhAA",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiYWdLdUlxU2tJTW1rb0VYODktUmxJSUw0azFjT2xCTjhpVzV4UzFjX21pNCIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46c2lnbmF0b3J5LTEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0xIiwiaWF0IjoxNzk2MTMzMDE0LCJleHAiOjE3OTYxMzcyMDAsImp0aSI6ImFwcHJvdmFsLTE0IiwiZGVjaXNpb24iOiJhcHByb3ZlIiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OjJyLVdCMDJDU2JPM0pDX2dhN2Vqem00alpaVmZ4clpCX19wdlhuZ2NFSTQiLCJyb2xlIjoic2lnbmF0b3J5IiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTg0LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMTQifX0.cYgX8aIWZkdjYjljZIQDeYtjoemOCs22meu72fDDW2u7A-kBIOX-Yj4XVD2a4fkYzKDmEaeVcDeS3ifOqMMJCA"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approval_missing"
+      }
+    },
+    {
+      "id": "self-approval",
+      "description": "The maker approves their own payment.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "75000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:KvLnzdJpbyTvGfyFHWjhoICiby3kV5tGSX1cJSWdQtc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Uufb3jEpIZu7O3nrG3r20wSXhOKTXp33MdI84fsokGg",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1001",
+        "exp": 1796137200,
+        "nonce": "txn-1001-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMSIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiI3NTAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpLdkxuemRKcGJ5VHZHZnlGSFdqaG9JQ2lieTNrVjV0R1NYMWNKU1dkUXRjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6VXVmYjNqRXBJWnU3TzNuckczcjIwd1NYaE9LVFhwMzNNZEk4NGZzb2tHZyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMSIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMS1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OldrQ2RqaTlLNUtmS3doMzU0TDBzRFlCVE0zYVlBMkFEdnRxa0Y0dEk3ZFEiLCJncmFudCI6InNoYTI1NjpIX2FfbzJEakZLWmlaak5JcU5Qd2h1UDlfS0Z4eTljVXpWZWJiUEl5ZnVvIn0.eDa7jHsjNT-4iED-Ei1txjvOQ_2x8IqRS2jBGhJof8PWF_sc_brPDo6wrU42erT6xhrjciD3QtEWJA1Yo7qkDA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAxNSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0xNSIsImRlY2lzaW9uIjoiYXBwcm92ZSIsInR4biI6eyJhY3Rpb24iOiJwYXltZW50LmluaXRpYXRlIiwiYW1vdW50Ijp7InZhbHVlIjoiNzUwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6S3ZMbnpkSnBieVR2R2Z5RkhXamhvSUNpYnkza1Y1dEdTWDFjSlNXZFF0YyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlV1ZmIzakVwSVp1N08zbnJHM3IyMHdTWGhPS1RYcDMzTWRJODRmc29rR2ciLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDEiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDEtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpXa0Nkamk5SzVLZkt3aDM1NEwwc0RZQlRNM2FZQTJBRHZ0cWtGNHRJN2RRIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byIsInJvbGUiOiJtYW5hZ2VyIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTg1LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMTUifX0.K_8k-y2YH9-RdU55dgGzUL_JgvzrDut4g9F4Gf8McEVs1aoJJK78BI0QrYVvmb2hQhTqLtgaSGBRrYraDpNXCA"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "self_approval"
+      }
+    },
+    {
+      "id": "same-approver-twice",
+      "description": "One signatory signs two approvals to look like two people.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "1500000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:awnABfQtcKsZLKFbFPl3s5-ldCGsVm13-fp0omnA39A",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:wb7SGkrXBCgWJbKMvPsDrzUtjIMmMSIQMlvWwFXuIFU",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1003",
+        "exp": 1796137200,
+        "nonce": "txn-1003-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwNCwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wNCIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OkhfYV9vMkRqRktaaVpqTklxTlB3aHVQOV9LRnh5OWNVelZlYmJQSXlmdW8ifQ.CkoQAHS197MrqQPkdYXR7nQlweFBBPn9bW-JKb21A1knejEweoWU390l3kRqpop4BPcVyM5PpUn_4KBSjbqjDw",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMTYsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMTYiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjE1MDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6YXduQUJmUXRjS3NaTEtGYkZQbDNzNS1sZENHc1ZtMTMtZnAwb21uQTM5QSIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OndiN1NHa3JYQkNnV0piS012UHNEcnpVdGpJTW1NU0lRTWx2V3dGWHVJRlUiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDMiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDMtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpTeHRXMnZiT2gzUzFqZndQSGVpMHJVbFh2a0FxQUpCbE0tM1hjOUpSNHp3IiwiZ3JhbnQiOiJzaGEyNTY6Vm8zQ0VLZVlYMU5JRXJxNU5VbWRCY2o2YXBIcFY1dUI4LTJBT2lHQmxfOCIsInJvbGUiOiJkaXJlY3RvciIsImF1dGgiOnsiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF9hdCI6MTc5NjEzMjk4NiwiYXV0aF9yZWYiOiJ3YV8xNzk2MTMzMDE2In19.gSWH3muo1kLt4Vo6nDUObAOD0GKw8enXGPFAlktanTzoIJ0GaEG_NZ_TyyD28iAE6BKZ4-gaNptB3dAT50KWDQ",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiYWdLdUlxU2tJTW1rb0VYODktUmxJSUw0azFjT2xCTjhpVzV4UzFjX21pNCIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46c2lnbmF0b3J5LTEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0xIiwiaWF0IjoxNzk2MTMzMDE3LCJleHAiOjE3OTYxMzcyMDAsImp0aSI6ImFwcHJvdmFsLTE3IiwiZGVjaXNpb24iOiJhcHByb3ZlIiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OjJyLVdCMDJDU2JPM0pDX2dhN2Vqem00alpaVmZ4clpCX19wdlhuZ2NFSTQiLCJyb2xlIjoic2lnbmF0b3J5IiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTg3LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMTcifX0.SHFChCAdjWw3EgHwnxr_Vpj1PSbxt3zFlGeusmXPgNS8mUpwHnAmCx4WbYH8Jb1WIYQ_LcU1MLs9ZYY7viQkBg",
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiYWdLdUlxU2tJTW1rb0VYODktUmxJSUw0azFjT2xCTjhpVzV4UzFjX21pNCIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46c2lnbmF0b3J5LTEifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOnNpZ25hdG9yeS0xIiwiaWF0IjoxNzk2MTMzMDE4LCJleHAiOjE3OTYxMzcyMDAsImp0aSI6ImFwcHJvdmFsLTE4IiwiZGVjaXNpb24iOiJhcHByb3ZlIiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIxNTAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OmF3bkFCZlF0Y0tzWkxLRmJGUGwzczUtbGRDR3NWbTEzLWZwMG9tbkEzOUEiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1Njp3YjdTR2tyWEJDZ1dKYktNdlBzRHJ6VXRqSU1tTVNJUU1sdld3Rlh1SUZVIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAzIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAzLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6U3h0VzJ2Yk9oM1MxamZ3UEhlaTByVWxYdmtBcUFKQmxNLTNYYzlKUjR6dyIsImdyYW50Ijoic2hhMjU2OjJyLVdCMDJDU2JPM0pDX2dhN2Vqem00alpaVmZ4clpCX19wdlhuZ2NFSTQiLCJyb2xlIjoic2lnbmF0b3J5IiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTg4LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMTgifX0.gyqnLp4WHQrnPr_dyNLs_vnF8r-Khn5KjL14bovr4jn2CtRSSsPKV-fQI-Hg4lcxUjyIj_cWK2B2_0VEyn39Ag"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "duplicate_approver"
+      }
+    },
+    {
+      "id": "approval-expired",
+      "description": "The director's approval expired before the payment ran.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMjY0MDAsImV4cCI6MTc5NjEzMzU0MCwianRpIjoiYXBwcm92YWwtMTkiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTI2MzcwLCJhdXRoX3JlZiI6IndhXzE3OTYxMjY0MDAifX0.dJlTChkrtIxLQyWW5PtKQfWcLEOpB6vHwOBoCLXEp3lR2emXJvtEjR6jYenbI9SOlZHtPuwLZHel1jg0D-YlDA"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approval_expired"
+      }
+    },
+    {
+      "id": "approver-without-approve-scope",
+      "description": "The director's grant only allows reading accounts.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMjAsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMjAiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpkYVlwQS10S0JmRFZ3X1h4UGo1cjhoT01jN2dOcjlCWGtsd3VxS0UtT1ZjIiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTkwLCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMjAifX0.VF1ygZ32mfPaGO9vM9ZxNYFuvn3f2XDizgeXjQT04YfPUhkt0-VpHYhIXep0kae-ko0EwJlYwn7hwcsRyxvHDg"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approver_not_authorised"
+      },
+      "grants": [
+        [
+          "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5MzU0MTYwMCwiZXhwIjoxODI3NjY5NjAwLCJqdGkiOiJncmFudC1maW5hbmNlLWV4ZWMiLCJzY29wZXMiOlsicGF5bWVudC5pbml0aWF0ZSJdLCJsaW1pdHMiOnsibWF4X2Ftb3VudCI6eyJ2YWx1ZSI6NTAwMDAwMCwiY3VycmVuY3kiOiJJTlIifSwiYXBwcm92YWxzIjpbeyJjdXJyZW5jeSI6IklOUiIsInVwX3RvIjoiMTAwMDAwIiwiY291bnQiOjEsInJvbGVzIjpbIm1hbmFnZXIiLCJkaXJlY3RvciJdfSx7ImN1cnJlbmN5IjoiSU5SIiwib3ZlciI6IjEwMDAwMCIsImNvdW50IjoxLCJyb2xlcyI6WyJkaXJlY3RvciJdfSx7ImN1cnJlbmN5IjoiSU5SIiwib3ZlciI6IjEwMDAwMDAiLCJjb3VudCI6Miwicm9sZXMiOlsic2lnbmF0b3J5Il19XX19.osfB0GPwIgbsiubf8jMMe_xvVZ6grTrweFWmY1KPJcwQXliSUpvulhNSwbUzJTvwMAJiz94Q9fRifuaKk_jaBQ"
+        ],
+        [
+          "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTM1NDE2MDAsImV4cCI6MTgyNzY2OTYwMCwianRpIjoiZ3JhbnQtZGlyZWN0b3ItMS1yZWFkb25seSIsInNjb3BlcyI6WyJkYXRhLnJlYWQ6YWNjb3VudHMiXX0.SftreLbyepuVrvmvuQNvxPYXTjYju9TFW5ElMI6YZgY8qs7-oz9IYAO0yp8wRdCyuwI_76TNVXponVn2qrPSBg"
+        ]
+      ]
+    },
+    {
+      "id": "approver-above-own-limit",
+      "description": "The manager may approve up to ₹1,00,000, not ₹2,00,000.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiUm9MSVhXTHdGZE90cTJyQlZpSUQyVjhSbE1IcDVJQnQyMC1DNjRvc1ltdyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46bWFuYWdlci0xIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOm1hbmFnZXItMSIsImlhdCI6MTc5NjEzMzAyMSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0yMSIsImRlY2lzaW9uIjoiYXBwcm92ZSIsInR4biI6eyJhY3Rpb24iOiJwYXltZW50LmluaXRpYXRlIiwiYW1vdW50Ijp7InZhbHVlIjoiMjAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2Oi1JeVdGQlhPc0FWenp3QVo1ck5xQWR5WHVnOWNtcFZJR0p6Qm5OT1NyUGMiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpROG5JWXhXTC03b0VDZHBLanJYQ2szR0c3dVN3MWc3VHYyVUx0QWp1TGhjIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAyIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAyLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6cjE2RVVXem0tMkFUNTFkZ2poZ3BWTEtkY09CbTMxa1Ezd0dGNm85WU95byIsImdyYW50Ijoic2hhMjU2OmRoUVpFUC0ydHJFLURncmdubWE1WUpBdEFNb1phTHRrUDFNYjNPTTFHQlEiLCJyb2xlIjoibWFuYWdlciIsImF1dGgiOnsiYW1yIjpbInBhc3NrZXkiXSwiYXV0aF9hdCI6MTc5NjEzMjk5MSwiYXV0aF9yZWYiOiJ3YV8xNzk2MTMzMDIxIn19.mvTfjWwjNwvAzaKvkiQ083BzP6DiEsxmJLAKbcsmkufGJlUR7h_QnaEHsdpjThScnNvXUYOI3f43rNj8NO3RBA"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approver_limit_exceeded"
+      }
+    },
+    {
+      "id": "revoked-approver",
+      "description": "The company revoked the manager's approval authority.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "75000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:KvLnzdJpbyTvGfyFHWjhoICiby3kV5tGSX1cJSWdQtc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Uufb3jEpIZu7O3nrG3r20wSXhOKTXp33MdI84fsokGg",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1001",
+        "exp": 1796137200,
+        "nonce": "txn-1001-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMSIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiI3NTAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpLdkxuemRKcGJ5VHZHZnlGSFdqaG9JQ2lieTNrVjV0R1NYMWNKU1dkUXRjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6VXVmYjNqRXBJWnU3TzNuckczcjIwd1NYaE9LVFhwMzNNZEk4NGZzb2tHZyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMSIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMS1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OldrQ2RqaTlLNUtmS3doMzU0TDBzRFlCVE0zYVlBMkFEdnRxa0Y0dEk3ZFEiLCJncmFudCI6InNoYTI1NjpIX2FfbzJEakZLWmlaak5JcU5Qd2h1UDlfS0Z4eTljVXpWZWJiUEl5ZnVvIn0.eDa7jHsjNT-4iED-Ei1txjvOQ_2x8IqRS2jBGhJof8PWF_sc_brPDo6wrU42erT6xhrjciD3QtEWJA1Yo7qkDA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiUm9MSVhXTHdGZE90cTJyQlZpSUQyVjhSbE1IcDVJQnQyMC1DNjRvc1ltdyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46bWFuYWdlci0xIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOm1hbmFnZXItMSIsImlhdCI6MTc5NjEzMzAyMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0yMiIsImRlY2lzaW9uIjoiYXBwcm92ZSIsInR4biI6eyJhY3Rpb24iOiJwYXltZW50LmluaXRpYXRlIiwiYW1vdW50Ijp7InZhbHVlIjoiNzUwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6S3ZMbnpkSnBieVR2R2Z5RkhXamhvSUNpYnkza1Y1dEdTWDFjSlNXZFF0YyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlV1ZmIzakVwSVp1N08zbnJHM3IyMHdTWGhPS1RYcDMzTWRJODRmc29rR2ciLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDEiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDEtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpXa0Nkamk5SzVLZkt3aDM1NEwwc0RZQlRNM2FZQTJBRHZ0cWtGNHRJN2RRIiwiZ3JhbnQiOiJzaGEyNTY6ZGhRWkVQLTJ0ckUtRGdyZ25tYTVZSkF0QU1vWmFMdGtQMU1iM09NMUdCUSIsInJvbGUiOiJtYW5hZ2VyIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTkyLCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMjIifX0.OIA8Inm8ASbpBzRyqlQy2vG5saBDaGmx4xtaAC0xVuiBDmDCAnv2SR1Mrax4YnLnuomoZ9Oyku0mR7kxks7UBQ"
+      ],
+      "revoked": [
+        {
+          "iss": "avow:northstar.example:org:northstar",
+          "jti": "grant-manager-1"
+        }
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approver_not_authorised"
+      }
+    },
+    {
+      "id": "replayed-nonce",
+      "description": "The same approved payment is sent a second time.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "75000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:KvLnzdJpbyTvGfyFHWjhoICiby3kV5tGSX1cJSWdQtc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Uufb3jEpIZu7O3nrG3r20wSXhOKTXp33MdI84fsokGg",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1001",
+        "exp": 1796137200,
+        "nonce": "txn-1001-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMSwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMSIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiI3NTAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpLdkxuemRKcGJ5VHZHZnlGSFdqaG9JQ2lieTNrVjV0R1NYMWNKU1dkUXRjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6VXVmYjNqRXBJWnU3TzNuckczcjIwd1NYaE9LVFhwMzNNZEk4NGZzb2tHZyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMSIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMS1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OldrQ2RqaTlLNUtmS3doMzU0TDBzRFlCVE0zYVlBMkFEdnRxa0Y0dEk3ZFEiLCJncmFudCI6InNoYTI1NjpIX2FfbzJEakZLWmlaak5JcU5Qd2h1UDlfS0Z4eTljVXpWZWJiUEl5ZnVvIn0.eDa7jHsjNT-4iED-Ei1txjvOQ_2x8IqRS2jBGhJof8PWF_sc_brPDo6wrU42erT6xhrjciD3QtEWJA1Yo7qkDA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiUm9MSVhXTHdGZE90cTJyQlZpSUQyVjhSbE1IcDVJQnQyMC1DNjRvc1ltdyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46bWFuYWdlci0xIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOm1hbmFnZXItMSIsImlhdCI6MTc5NjEzMzAyMywiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0yMyIsImRlY2lzaW9uIjoiYXBwcm92ZSIsInR4biI6eyJhY3Rpb24iOiJwYXltZW50LmluaXRpYXRlIiwiYW1vdW50Ijp7InZhbHVlIjoiNzUwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6S3ZMbnpkSnBieVR2R2Z5RkhXamhvSUNpYnkza1Y1dEdTWDFjSlNXZFF0YyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlV1ZmIzakVwSVp1N08zbnJHM3IyMHdTWGhPS1RYcDMzTWRJODRmc29rR2ciLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDEiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDEtbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpXa0Nkamk5SzVLZkt3aDM1NEwwc0RZQlRNM2FZQTJBRHZ0cWtGNHRJN2RRIiwiZ3JhbnQiOiJzaGEyNTY6ZGhRWkVQLTJ0ckUtRGdyZ25tYTVZSkF0QU1vWmFMdGtQMU1iM09NMUdCUSIsInJvbGUiOiJtYW5hZ2VyIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTkzLCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMjMifX0.bh4VQhb1_acJ042Wt5u9Vg5h9EpAq1086Ld8TQJvTdCYnkhMjGp6PtYieNliB0l7MWDijehgKdMHG2qN-MUgDQ"
+      ],
+      "used_nonces": [
+        "txn-1001-nonce-0001"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "replay"
+      }
+    },
+    {
+      "id": "rejected",
+      "description": "The director rejects the payment.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMjQsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMjQiLCJkZWNpc2lvbiI6InJlamVjdCIsInR4biI6eyJhY3Rpb24iOiJwYXltZW50LmluaXRpYXRlIiwiYW1vdW50Ijp7InZhbHVlIjoiMjAwMDAwIiwiY3VycmVuY3kiOiJJTlIifSwiYmVuZWZpY2lhcnkiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2Oi1JeVdGQlhPc0FWenp3QVo1ck5xQWR5WHVnOWNtcFZJR0p6Qm5OT1NyUGMiLCJuYW1lX2hpbnQiOiJBQkMgVGVjaG5vbG9naWVzIiwibWFzayI6IlhYWFg2Nzg5In0sImRlYml0Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpROG5JWXhXTC03b0VDZHBLanJYQ2szR0c3dVN3MWc3VHYyVUx0QWp1TGhjIiwibmFtZV9oaW50IjoiTm9ydGhzdGFyIFB2dCBMdGQgKGN1cnJlbnQgYWNjb3VudCkiLCJtYXNrIjoiWFhYWDAwMDEifSwicHVycG9zZSI6Imludm9pY2VfcGF5bWVudCIsInJlZmVyZW5jZSI6IklOVi0xMDAyIiwiZXhwIjoxNzk2MTM3MjAwLCJub25jZSI6InR4bi0xMDAyLW5vbmNlLTAwMDEifSwidHhuX2hhc2giOiJzaGEyNTY6cjE2RVVXem0tMkFUNTFkZ2poZ3BWTEtkY09CbTMxa1Ezd0dGNm85WU95byIsImdyYW50Ijoic2hhMjU2OlZvM0NFS2VZWDFOSUVycTVOVW1kQmNqNmFwSHBWNXVCOC0yQU9pR0JsXzgiLCJyb2xlIjoiZGlyZWN0b3IiLCJhdXRoIjp7ImFtciI6WyJwYXNza2V5Il0sImF1dGhfYXQiOjE3OTYxMzI5OTQsImF1dGhfcmVmIjoid2FfMTc5NjEzMzAyNCJ9LCJub3RlIjoiSW52b2ljZSBub3QgcmVjZWl2ZWQifQ.iU6gDaN1TbSg1Gi1hFfO26vl1PtJ4zfChkwNVwvG6gNolRfjp_gyLKLnzANxPV4lni3Cis6J1Rs0amBWjdgICw"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "approval_rejected"
+      }
+    },
+    {
+      "id": "voice-only-approval",
+      "description": "An approval authenticated by voice alone: voice never counts for money.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMjUsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMjUiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsidm9pY2UiXSwiYXV0aF9hdCI6MTc5NjEzMjkwMH19.U9a_sRYwsjAfIvwDm063fA3Rw00zyyCqO3DyMMh-dpxOfiEagoJoyQ8Fom7NYdX1q7qKtWI1txIyjK7CN1-2Aw"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "auth_insufficient"
+      }
+    },
+    {
+      "id": "approval-without-auth",
+      "description": "An approval that records no authentication of the approver.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMjYsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMjYiLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIn0.dO_fuh1r1vN6NBl5Ak73EKVGinj0glJA-5i78GiL1D4_eQLOE4b4tJFa5-JhqD32IQhwW07A41fJHyrWtJVNDg"
+      ],
+      "expect": {
+        "ok": false,
+        "error": "auth_required"
+      }
+    },
+    {
+      "id": "txn-expired",
+      "description": "The payment instruction expired.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "200000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:-IyWFBXOsAVzzwAZ5rNqAdyXug9cmpVIGJzBnNOSrPc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Q8nIYxWL-7oECdpKjrXCk3GG7uSw1g7Tv2ULtAjuLhc",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1002",
+        "exp": 1796137200,
+        "nonce": "txn-1002-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAwMiwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0wMiIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiIyMDAwMDAiLCJjdXJyZW5jeSI6IklOUiJ9LCJiZW5lZmljaWFyeSI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6LUl5V0ZCWE9zQVZ6endBWjVyTnFBZHlYdWc5Y21wVklHSnpCbk5PU3JQYyIsIm5hbWVfaGludCI6IkFCQyBUZWNobm9sb2dpZXMiLCJtYXNrIjoiWFhYWDY3ODkifSwiZGViaXQiOnsidHlwZSI6ImFjY291bnQiLCJoYXNoIjoic2hhMjU2OlE4bklZeFdMLTdvRUNkcEtqclhDazNHRzd1U3cxZzdUdjJVTHRBanVMaGMiLCJuYW1lX2hpbnQiOiJOb3J0aHN0YXIgUHZ0IEx0ZCAoY3VycmVudCBhY2NvdW50KSIsIm1hc2siOiJYWFhYMDAwMSJ9LCJwdXJwb3NlIjoiaW52b2ljZV9wYXltZW50IiwicmVmZXJlbmNlIjoiSU5WLTEwMDIiLCJleHAiOjE3OTYxMzcyMDAsIm5vbmNlIjoidHhuLTEwMDItbm9uY2UtMDAwMSJ9LCJ0eG5faGFzaCI6InNoYTI1NjpyMTZFVVd6bS0yQVQ1MWRnamhncFZMS2RjT0JtMzFrUTN3R0Y2bzlZT3lvIiwiZ3JhbnQiOiJzaGEyNTY6SF9hX28yRGpGS1ppWmpOSXFOUHdodVA5X0tGeHk5Y1V6VmViYlBJeWZ1byJ9.os8YO4P5rGFBvqiEp8yYag4BsjK_GvNNYT8GBKS1L0wGKGfUrpLEvl3Oo1TLUX0d4ZhrElA9mElKy5GOb5J2CA",
+      "approvals": [
+        "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoibDBZbFp2SVZENzdlLWs3dUo1cy1tT3FVdnYzNExDaXptREtFZVpaXzBEbyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZGlyZWN0b3ItMSJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmRpcmVjdG9yLTEiLCJpYXQiOjE3OTYxMzMwMjcsImV4cCI6MTc5NjEzNzIwMCwianRpIjoiYXBwcm92YWwtMjciLCJkZWNpc2lvbiI6ImFwcHJvdmUiLCJ0eG4iOnsiYWN0aW9uIjoicGF5bWVudC5pbml0aWF0ZSIsImFtb3VudCI6eyJ2YWx1ZSI6IjIwMDAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjotSXlXRkJYT3NBVnp6d0FaNXJOcUFkeVh1ZzljbXBWSUdKekJuTk9TclBjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6UThuSVl4V0wtN29FQ2RwS2pyWENrM0dHN3VTdzFnN1R2MlVMdEFqdUxoYyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMiIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMi1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OnIxNkVVV3ptLTJBVDUxZGdqaGdwVkxLZGNPQm0zMWtRM3dHRjZvOVlPeW8iLCJncmFudCI6InNoYTI1NjpWbzNDRUtlWVgxTklFcnE1TlVtZEJjajZhcEhwVjV1QjgtMkFPaUdCbF84Iiwicm9sZSI6ImRpcmVjdG9yIiwiYXV0aCI6eyJhbXIiOlsicGFzc2tleSJdLCJhdXRoX2F0IjoxNzk2MTMyOTk3LCJhdXRoX3JlZiI6IndhXzE3OTYxMzMwMjcifX0.vmyIlLgrQIqhpDMoNwg4_ecZ_ONeRUwdRDjAW4eT5wbkPiWqmeQNJ2la_sPeHI8gVr82ThamA4u7EwA9uWM3BA"
+      ],
+      "now": 1796137200,
+      "expect": {
+        "ok": false,
+        "error": "txn_expired"
+      }
+    },
+    {
+      "id": "maker-grant-from-outsider",
+      "description": "The maker's authority was issued by someone other than the company.",
+      "txn": {
+        "action": "payment.initiate",
+        "amount": {
+          "value": "75000",
+          "currency": "INR"
+        },
+        "beneficiary": {
+          "type": "account",
+          "hash": "sha256:KvLnzdJpbyTvGfyFHWjhoICiby3kV5tGSX1cJSWdQtc",
+          "name_hint": "ABC Technologies",
+          "mask": "XXXX6789"
+        },
+        "debit": {
+          "type": "account",
+          "hash": "sha256:Uufb3jEpIZu7O3nrG3r20wSXhOKTXp33MdI84fsokGg",
+          "name_hint": "Northstar Pvt Ltd (current account)",
+          "mask": "XXXX0001"
+        },
+        "purpose": "invoice_payment",
+        "reference": "INV-1001",
+        "exp": 1796137200,
+        "nonce": "txn-1001-nonce-0001"
+      },
+      "submission": "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctYXBwcm92YWwrand0Iiwia2lkIjoiMGlqU0VTdGxVWGREeFFCTUpFb05Kd21vNThVNi1wR3puQTJqMDhkYnh3YyIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6aHVtYW46ZmluYW5jZS1leGVjIn0.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOmZpbmFuY2UtZXhlYyIsImlhdCI6MTc5NjEzMzAyOCwiZXhwIjoxNzk2MTM3MjAwLCJqdGkiOiJhcHByb3ZhbC0yOCIsImRlY2lzaW9uIjoic3VibWl0IiwidHhuIjp7ImFjdGlvbiI6InBheW1lbnQuaW5pdGlhdGUiLCJhbW91bnQiOnsidmFsdWUiOiI3NTAwMCIsImN1cnJlbmN5IjoiSU5SIn0sImJlbmVmaWNpYXJ5Ijp7InR5cGUiOiJhY2NvdW50IiwiaGFzaCI6InNoYTI1NjpLdkxuemRKcGJ5VHZHZnlGSFdqaG9JQ2lieTNrVjV0R1NYMWNKU1dkUXRjIiwibmFtZV9oaW50IjoiQUJDIFRlY2hub2xvZ2llcyIsIm1hc2siOiJYWFhYNjc4OSJ9LCJkZWJpdCI6eyJ0eXBlIjoiYWNjb3VudCIsImhhc2giOiJzaGEyNTY6VXVmYjNqRXBJWnU3TzNuckczcjIwd1NYaE9LVFhwMzNNZEk4NGZzb2tHZyIsIm5hbWVfaGludCI6Ik5vcnRoc3RhciBQdnQgTHRkIChjdXJyZW50IGFjY291bnQpIiwibWFzayI6IlhYWFgwMDAxIn0sInB1cnBvc2UiOiJpbnZvaWNlX3BheW1lbnQiLCJyZWZlcmVuY2UiOiJJTlYtMTAwMSIsImV4cCI6MTc5NjEzNzIwMCwibm9uY2UiOiJ0eG4tMTAwMS1ub25jZS0wMDAxIn0sInR4bl9oYXNoIjoic2hhMjU2OldrQ2RqaTlLNUtmS3doMzU0TDBzRFlCVE0zYVlBMkFEdnRxa0Y0dEk3ZFEiLCJncmFudCI6InNoYTI1NjpDc1o2RUZuVTl4V1lNQ0NYOEJSUjR0dWotMVZERFM4VUIxNjAtUUNNaE5nIn0.u1G2zer31QHIori6BP5uFoZH5BOgPi0lLytBkmVH1ILR8HDfEI4WmWbmg79P-tULfnTS4E0sWdtIIhlGkIR5Bg",
+      "approvals": [],
+      "expect": {
+        "ok": false,
+        "error": "untrusted_root"
+      },
+      "grants": [
+        [
+          "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoibkpBRDZJb0hOdDJNRm1fdmswSlgwQ2FPcTg3YkxZejlIdVEzcWpNU1hOcyIsImlzcyI6ImF2b3c6cm9ndWUuZXhhbXBsZTpvcmc6cm9ndWUifQ.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93OnJvZ3VlLmV4YW1wbGU6b3JnOnJvZ3VlIiwic3ViIjoiYXZvdzpub3J0aHN0YXIuZXhhbXBsZTpodW1hbjpmaW5hbmNlLWV4ZWMiLCJpYXQiOjE3OTYwNDcyMDAsImV4cCI6MTc5ODcyNTYwMCwianRpIjoiZ3JhbnQtcm9ndWUtbWFrZXIiLCJzY29wZXMiOlsicGF5bWVudC5pbml0aWF0ZSJdfQ.psoqK3HAVNm4B_Q_a3iygpEIEVIOrpIwvGywYtqpwlMZUzqFHLZ3MR3v_i_lqoLmqavfRIShB6SuaGx_hjweBw"
+        ],
+        [
+          "eyJhbGciOiJFZERTQSIsInR5cCI6ImF2b3ctZ3JhbnQrand0Iiwia2lkIjoiVVF4YTN1aDZFS1g5ODZzd3JxRFFxUHZhcWVJbHVXYnlpRmYzZGFCWktYTSIsImlzcyI6ImF2b3c6bm9ydGhzdGFyLmV4YW1wbGU6b3JnOm5vcnRoc3RhciJ9.eyJ2IjoiYXZvdy8wLjIiLCJpc3MiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOm9yZzpub3J0aHN0YXIiLCJzdWIiOiJhdm93Om5vcnRoc3Rhci5leGFtcGxlOmh1bWFuOm1hbmFnZXItMSIsImlhdCI6MTc5MzU0MTYwMCwiZXhwIjoxODI3NjY5NjAwLCJqdGkiOiJncmFudC1tYW5hZ2VyLTEiLCJzY29wZXMiOlsicGF5bWVudC5hcHByb3ZlOm1hbmFnZXIiXSwibGltaXRzIjp7Im1heF9hbW91bnQiOnsidmFsdWUiOjEwMDAwMCwiY3VycmVuY3kiOiJJTlIifX19.yYoxWB_xNokmWy0KECwMlRkbOD_JfOwKNnlhXPnI14uHVKvthca1tDGqOfhQ3jcfaRguI9-CPjA8kstyiV2FBQ"
+        ]
+      ]
+    }
+  ]
+}

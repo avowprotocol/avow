@@ -12,5 +12,6 @@ They sign the conformance vectors in `../vectors/`. Each `*.private.jwk.json` ha
 | `mira` | `avow:voiceops.example:agent:mira` | Mira's Agent Card only |
 | `scheduler` | `avow:voiceops.example:agent:scheduler` | Scheduler's Agent Card only |
 | `attacker` | (claims to be Mira) | nowhere |
+| `gateway` | `avow:voiceops.example:machine:voice-gateway` | the gateway's Agent Card only (AP-0002 vectors) |
 
 `jwks/<domain>.json` is exactly what `https://<domain>/.well-known/avow/jwks.json` would serve.

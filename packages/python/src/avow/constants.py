@@ -12,6 +12,8 @@ TYP = {
     "grant": "avow-grant+jwt",
     "envelope": "avow-env+jwt",
     "receipt": "avow-receipt+jwt",
+    # Transaction approvals (AP-0005, draft): signed by a maker ("submit") or an approver ("approve" / "reject").
+    "approval": "avow-approval+jwt",
 }
 ALL_TYPS = tuple(TYP.values())
 
@@ -78,3 +80,24 @@ DEFAULT_INTENT_TTL_SECONDS = 3600
 MAX_DISPLAY_LENGTH = 280
 #: The scope a grant needs before it can have a delegated child grant (§6.2).
 DELEGATE_SCOPE = "agent.delegate"
+
+#: Channels an Avow Gateway can cover (AP-0002 §1, draft).
+GATEWAY_CHANNELS = ("voice", "whatsapp", "sms", "rcs", "email", "http", "mcp")
+#: How a gateway sees traffic (AP-0002 §1, draft).
+GATEWAY_MODES = ("hook", "sip", "proxy")
+#: The only actions a ``sip``-mode gateway can witness: call start and end, not tool actions (AP-0002 §3).
+SIP_GATEWAY_ACTIONS = ("call.start", "call.end")
+#: Most gateways one card may list in ``gateways``.
+MAX_CARD_GATEWAYS = 16
+
+# ---- Transaction approvals (AP-0005, draft) ---------------------------------------------------
+#: What an approval object says about its transaction (AP-0005 §3).
+APPROVAL_DECISIONS = ("submit", "approve", "reject")
+#: The scope an approver's grant needs (AP-0005 §4). ``payment.approve:<role>`` limits it to one role.
+APPROVE_SCOPE = "payment.approve"
+#: Transaction fields in the order a mismatch lists them (AP-0005 §2). Unknown fields follow, sorted.
+TXN_FIELDS = ("action", "beneficiary", "amount", "debit", "purpose", "reference", "exp", "nonce")
+#: Longest time between an approver's authentication and the approval's iat, unless a rule says otherwise.
+DEFAULT_APPROVAL_AUTH_MAX_AGE_SECONDS = 300
+#: Authentication levels (§6.4) in rising order.
+ASSURANCE_LEVELS = ("low", "medium", "high")

@@ -4,6 +4,7 @@ import {
   SCOPES,
   callingCodeCountries,
   createReceipt,
+  decode,
   hash,
   isValidScope,
   limitsWidening,
@@ -113,5 +114,19 @@ describe('verifyReceiptChain', () => {
     expect(await verifyReceiptChain([r[0]!, swapped, r[2]!], { resolveKey, now: NOW })).toMatchObject({ ok: false, brokenAt: 2, code: 'prev_mismatch' });
     expect(await verifyReceiptChain([r[0]!, r[2]!], { resolveKey, now: NOW })).toMatchObject({ ok: false, brokenAt: 1, code: 'seq_gap' });
     expect(await verifyReceiptChain([], { resolveKey })).toMatchObject({ ok: false });
+  });
+
+  it('refuses a receipt signed by anyone but the log owner', async () => {
+    const agent = await makeSigner(IDS.agent);
+    const other = await makeSigner(IDS.helper);
+    const resolveKey = async (_iss: string, kid: string) => [agent, other].find((s) => s.kid === kid)?.publicJwk ?? null;
+    const r1 = await createReceipt({ iat: NOW, action: 'message.send', outcome: 'done' }, agent);
+    const r2 = await createReceipt({ iat: NOW, action: 'message.send', outcome: 'done' }, agent, r1);
+    expect(await verifyReceiptChain([r1, r2], { resolveKey, now: NOW })).toMatchObject({ ok: true });
+    const appended = await createReceipt({ iat: NOW, action: 'message.send', outcome: 'done' }, other, r2);
+    expect(decode(appended).payload).toMatchObject({ iss: IDS.helper, log: IDS.agent, seq: 3 });
+    expect(await verifyReceiptChain([r1, r2, appended], { resolveKey, now: NOW })).toMatchObject({ ok: false, brokenAt: 2, code: 'issuer_mismatch' });
+    const forged = await createReceipt({ iat: NOW, log: IDS.agent, action: 'message.send', outcome: 'done' }, other);
+    expect(await verifyReceiptChain([forged], { resolveKey, now: NOW })).toMatchObject({ ok: false, brokenAt: 0, code: 'issuer_mismatch' });
   });
 });

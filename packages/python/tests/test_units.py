@@ -231,6 +231,21 @@ def test_receipt_chaining(world):
     assert decode(other)["payload"]["log"] == IDS["helper"]
 
 
+def test_receipt_chain_refuses_other_signer(world):
+    a, other = world["agent"], world["helper"]
+    r1 = create_receipt({"iat": NOW, "action": "message.send", "outcome": "done"}, a)
+    r2 = create_receipt({"iat": NOW, "action": "message.send", "outcome": "done"}, a, r1)
+    assert verify_receipt_chain([r1, r2], world["keys"], now=NOW).ok
+    appended = create_receipt({"iat": NOW, "action": "message.send", "outcome": "done"}, other, r2)
+    p = decode(appended)["payload"]
+    assert (p["iss"], p["log"], p["seq"]) == (IDS["helper"], IDS["agent"], 3)
+    res = verify_receipt_chain([r1, r2, appended], world["keys"], now=NOW)
+    assert (res.ok, res.broken_at, res.code) == (False, 2, "issuer_mismatch")
+    forged = create_receipt({"iat": NOW, "log": IDS["agent"], "action": "message.send", "outcome": "done"}, other)
+    res = verify_receipt_chain([forged], world["keys"], now=NOW)
+    assert (res.ok, res.broken_at, res.code) == (False, 0, "issuer_mismatch")
+
+
 # ------------------------------------------------------------------ verify
 
 
@@ -349,6 +364,23 @@ def test_delegation_and_effective(world):
                          "parent": w["root"]}, w["agent"])
     assert verify_grant_chain([wide, w["root"]], w["keys"], now=NOW).code == "scope_widened"
     assert verify_grant_chain([w["root"]], w["keys"], now=NOW, trusted_roots=["avow:x.example:org:x"]).code == "untrusted_root"
+
+
+def test_delegation_checks_inherited_limits(world):
+    w = world
+    # the middle grant sets no limits, so it inherits the root's max_amount of 500 INR
+    mid = create_grant({"iat": NOW, "exp": NOW + 3600, "sub": IDS["helper"], "scopes": ["booking.request", "agent.delegate"],
+                        "parent": w["root"]}, w["agent"])
+
+    def leaf(limits):
+        return create_grant({"iat": NOW, "exp": NOW + 60, "sub": "avow:ops.example:agent:third", "scopes": ["booking.request"],
+                             "parent": mid, "limits": limits}, w["helper"])
+
+    roots = [decode(w["root"])["payload"]["iss"]]
+    wide = verify_grant_chain([leaf({"max_amount": {"value": 5000, "currency": "INR"}}), mid, w["root"]], w["keys"], now=NOW, trusted_roots=roots)
+    assert wide.code == "limit_widened"
+    narrow = verify_grant_chain([leaf({"max_amount": {"value": 100, "currency": "INR"}}), mid, w["root"]], w["keys"], now=NOW, trusted_roots=roots)
+    assert narrow.ok, narrow.reason
 
 
 def test_check_action(world):

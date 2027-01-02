@@ -1,14 +1,15 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
-  SUPPORTED_VERSIONS, cardKeyResolver, chainResolvers, decode, findKey, hash, parseAvowId, staticResolver, thumbprint, tryVerify, verifyReceiptChain,
-  type CardPayload, type IntentPayload, type KeyResolver, type ReceiptPayload,
+  STATUS_TEXT, SUPPORTED_VERSIONS, cardKeyResolver, chainResolvers, decode, findKey, hash, parseAvowId, staticResolver, statusLabel, thumbprint, tryVerify,
+  verifyReceiptChain, type CardPayload, type StatusLabel, type IntentPayload, type KeyResolver, type ReceiptPayload,
 } from '@avowprotocol/sdk';
 import { newCode, spacedCode } from './codes.js';
 import { rateLimiter } from './limits.js';
 import { replayGuard, verifyRequest } from './requests.js';
 import { ADMIN_CSP, ADMIN_PAGE } from './admin-page.js';
 import { optedOut, parseHit, visitorCounter } from './analytics.js';
+import { matchCards, parseStatusQuery } from './status.js';
 import { utcDay, type CardRecord, type Level, type StatRow, type Store } from './store.js';
 
 export interface RegistryOptions {
@@ -31,12 +32,20 @@ export interface RegistryOptions {
   adminTokenSha256?: string;
   now?: () => number;
   logger?: boolean;
+  /**
+   * Which proxies to trust for the client IP (rate limits use it). Default 1: exactly one reverse proxy
+   * (nginx or Caddy) that sets X-Forwarded-For itself. `true` would trust a client-sent header and let
+   * anyone dodge per-IP limits. Use 0/false when clients connect directly.
+   */
+  trustProxy?: boolean | number | string;
+  /** Distinct reporters in 30 days that make an agent or number show as "reported" (default 5). */
+  reportThreshold?: number;
 }
 
 const MAX_BODY = 64 * 1024;
 const MAX_INTENT_SECONDS = 7 * 86400;
 /** Usage counters the dashboard charts per day, besides website metrics. */
-export const USAGE_METRICS = ['visitor', 'pageview', 'card_registered', 'card_updated', 'intent_registered', 'code_lookup', 'verify_api', 'report', 'report_fake_code', 'revocation_sync', 'log_head'] as const;
+export const USAGE_METRICS = ['visitor', 'pageview', 'card_registered', 'card_updated', 'intent_registered', 'code_lookup', 'verify_api', 'report', 'report_fake_code', 'revocation_sync', 'log_head', 'status_lookup'] as const;
 /** A code no real intent can get (newCode() starts at 100000): it always answers with a fixed, clearly labelled demo. */
 export const DEMO_CODE = '000000';
 
@@ -52,6 +61,7 @@ export function demoResult(t: number) {
       operator: { id: 'avow:northwind.example:org:northwind', name: 'Northwind Clinic (demo)' }, principal: null, level: 'L0' as Level, revoked: false, version: null,
       instructions_hash: null, channels: [{ type: 'voice', numbers: ['+447700900123'] }], purposes: ['appointment'], max_scopes: ['message.send'],
       policy_url: null, contact: null, opt_out: null, display: 'Mira is a demo AI assistant for the fictional Northwind Clinic.', updated_at: issued,
+      status: 'verified' as const, wrapped_by: null,
     },
     intent: {
       purpose: 'appointment', purpose_text: 'Demo: confirming a (fictional) appointment on Friday.', display: null, basis: 'contract', channel: 'voice',
@@ -60,6 +70,17 @@ export function demoResult(t: number) {
     reports: 0,
   };
 }
+
+/** Reports inside this window decide the "reported" label. */
+export const REPORT_WINDOW_SECONDS = 30 * 86400;
+
+/**
+ * Request log lines without query strings: lookups such as ?number= carry a person's number, and logs must never
+ * keep what someone looked up (roadmap Phase 2: "no tracking of people").
+ */
+export const logSerializers = {
+  req: (r: { method?: string; url?: string; hostname?: string }) => ({ method: r.method, url: String(r.url ?? '').split('?')[0], hostname: r.hostname }),
+};
 
 const REPORT_REASONS = ['scam', 'impersonation', 'ignored_opt_out', 'not_ai_disclosed', 'wrong_purpose', 'harassment', 'other'] as const;
 
@@ -86,8 +107,13 @@ function publicAgent(c: CardRecord) {
   };
 }
 
+/** A hop count becomes "trust the nearest N proxies" (proxy-addr's hop function); other values pass through. */
+function trustProxyOption(v: boolean | number | string): boolean | string | ((addr: string, hop: number) => boolean) {
+  return typeof v === 'number' ? (_addr: string, hop: number) => hop < v : v;
+}
+
 export function buildRegistry(o: RegistryOptions): FastifyInstance {
-  const app = Fastify({ logger: o.logger ?? false, bodyLimit: MAX_BODY, trustProxy: true });
+  const app = Fastify({ logger: o.logger ? { serializers: logSerializers } : false, bodyLimit: MAX_BODY, trustProxy: trustProxyOption(o.trustProxy ?? 1) });
   const now = o.now ?? (() => Math.floor(Date.now() / 1000));
   const salted = (v: string) => `sha256:${createHash('sha256').update(`${o.salt}|${v}`).digest('base64url')}`;
   const ipOf = (req: FastifyRequest) => salted(`ip:${req.ip}`);
@@ -97,6 +123,10 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const reportLimit = rateLimiter(10, 3600);    // reports per IP, per hour
   const hitLimit = rateLimiter(60, 60);         // analytics hits per IP, per minute
   const historyLimit = rateLimiter(30, 60);     // code-history reads per IP, per minute
+  const statusLimit = rateLimiter(60, 60);      // status lookups per IP, per minute
+  const badIntentLimit = rateLimiter(60, 60);   // intents that fail verification, per IP, per minute
+  const intentBlocked = new Map<string, number>(); // IP hash -> unix time until which its intents are refused
+  const reportThreshold = Math.max(1, o.reportThreshold ?? 5);
   const freshRequest = replayGuard();
   const adminFailures = new Map<string, { n: number; until: number }>(); // failed admin logins per IP, 15 minutes
   const seenVisitor = visitorCounter();
@@ -121,9 +151,30 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   const revokedFor = (iss: string, jti: string) => o.store.isRevoked(jti, `avow:${parseAvowId(iss)?.domain ?? ''}`);
   const isRevoked = async (iss: string, jti: string) => Boolean(await revokedFor(iss, jti));
 
+  /**
+   * The public label of a registered agent (SDK statusLabel). A self-asserted (L0) card proves nothing about who runs
+   * it, so it counts as unverified. An agent whose key a gateway holds (custody) is "wrapped", never plain verified,
+   * and says by whom.
+   */
+  const agentStatus = async (c: CardRecord): Promise<{ status: StatusLabel; wrapped_by: { gateway: string; operator: string } | null }> => {
+    const p = c.payload as CardPayload;
+    const [revoked, rs] = await Promise.all([
+      c.revoked ? Promise.resolve(true) : revokedFor(c.id, p.jti).then(Boolean),
+      o.store.reportStats({ targets: [c.id], since: now() - REPORT_WINDOW_SECONDS }),
+    ]);
+    const status = statusLabel({ card: c.level === 'L0' ? null : p, revoked, reported: rs.reporters >= reportThreshold });
+    const gw = typeof p.custody?.gateway === 'string' ? p.custody.gateway : null;
+    if (!gw) return { status, wrapped_by: null };
+    const gwCard = await o.store.getCard(gw);
+    const operator = (gwCard && !gwCard.revoked && gwCard.level !== 'L0' ? (gwCard.payload as CardPayload).operator?.name : null) ?? parseAvowId(gw)?.domain ?? gw;
+    return { status, wrapped_by: { gateway: gw, operator } };
+  };
+  const agentWithStatus = async (c: CardRecord) => ({ ...publicAgent(c), ...(await agentStatus(c)) });
+
   app.addHook('onRequest', async (req, reply) => {
     const origin = req.headers.origin;
-    const allowed = o.corsOrigins ?? [];
+    // The status lookup answers about public data only, so any site may call it from a browser.
+    const allowed = req.url.split('?')[0] === '/api/v1/status' ? ['*'] : o.corsOrigins ?? [];
     if (origin && (allowed.includes('*') || allowed.includes(origin))) {
       reply.header('access-control-allow-origin', allowed.includes('*') ? '*' : origin);
       reply.header('vary', 'origin');
@@ -200,7 +251,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
   app.get<{ Params: { id: string } }>('/api/v1/cards/:id', async (req, reply) => {
     const c = await o.store.getCard(req.params.id);
     if (!c) return reply.code(404).send({ error: 'not_found' });
-    return { agent: publicAgent(c), jws: c.jws, reports: await o.store.countReports(c.id) };
+    return { agent: await agentWithStatus(c), jws: c.jws, reports: await o.store.countReports(c.id) };
   });
 
   app.get<{ Querystring: { domain?: string; number?: string; limit?: string } }>('/api/v1/agents', async (req, reply) => {
@@ -209,22 +260,39 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     if (number && !/^\+[1-9]\d{6,14}$/.test(number)) return reply.code(400).send({ error: 'bad_number', detail: 'use E.164, e.g. +447700900123' });
     const limit = Math.min(Math.max(Number(req.query.limit ?? 20) || 20, 1), 100);
     const cards = await o.store.findCards({ domain: domain?.toLowerCase(), number, limit });
-    return { agents: cards.map(publicAgent) };
+    return { agents: await Promise.all(cards.map(agentWithStatus)) };
   });
 
   // ---- Intents and verify codes ------------------------------------------------------------------------------------
+  /**
+   * Rate limits: a correctly signed intent of a registered agent counts only against its issuer (600/min), so one
+   * gateway calling for many agents from one IP is not capped at the per-IP limit. Everything else (unknown agents,
+   * bad requests, failed signatures) counts against the caller's IP, and an IP with too many failures is refused
+   * before any signature work. A failed signature never uses up the real agent's issuer limit.
+   */
   app.post('/api/v1/intents', async (req, reply) => {
-    if (!writeLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const ip = ipOf(req);
+    const t = now();
+    if ((intentBlocked.get(ip) ?? 0) > t) return reply.code(429).send({ error: 'too_many_requests' });
+    const failed = () => {
+      if (!badIntentLimit(ip)) {
+        if (intentBlocked.size > 10_000) for (const [k, until] of intentBlocked) if (until <= t) intentBlocked.delete(k);
+        intentBlocked.set(ip, t + 60);
+      }
+    };
     const jws = jwsOf(req.body);
-    if (!jws) return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<signed intent>" }' });
+    if (!jws) { failed(); return reply.code(400).send({ error: 'bad_request', detail: 'send { "jws": "<signed intent>" }' }); }
     let iss: string;
-    try { iss = decode<IntentPayload>(jws).payload.iss; } catch (e) { return reply.code(400).send({ error: 'malformed', detail: (e as Error).message }); }
+    try { iss = decode<IntentPayload>(jws).payload.iss; } catch (e) { failed(); return reply.code(400).send({ error: 'malformed', detail: (e as Error).message }); }
     const card = await o.store.getCard(iss);
-    if (!card) return reply.code(404).send({ error: 'unknown_agent', detail: `register the Agent Card for ${iss} first (POST /api/v1/cards)` });
-    if (card.revoked) return reply.code(403).send({ error: 'revoked', detail: 'this agent card is revoked' });
-    if (!issuerLimit(iss)) return reply.code(429).send({ error: 'too_many_requests' });
+    if (!card) {
+      if (!writeLimit(ip)) return reply.code(429).send({ error: 'too_many_requests' });
+      return reply.code(404).send({ error: 'unknown_agent', detail: `register the Agent Card for ${iss} first (POST /api/v1/cards)` });
+    }
+    if (card.revoked) { failed(); return reply.code(403).send({ error: 'revoked', detail: 'this agent card is revoked' }); }
     const v = await tryVerify(jws, { resolveKey: keysFor(), expectTyp: 'avow-intent+jwt', now: now(), isRevoked });
-    if (!v.ok) return reply.code(v.code === 'revoked' ? 403 : 401).send({ error: v.code, detail: v.reason });
+    if (!v.ok) { failed(); return reply.code(v.code === 'revoked' ? 403 : 401).send({ error: v.code, detail: v.reason }); }
+    if (!issuerLimit(iss)) return reply.code(429).send({ error: 'too_many_requests' });
     const p = v.payload as IntentPayload;
     const cp = card.payload as CardPayload;
     if (!cp.purposes.includes(p.purpose)) return reply.code(403).send({ error: 'purpose_not_allowed', detail: `the card allows: ${cp.purposes.join(', ')}` });
@@ -266,7 +334,7 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
       status,
       message: status === 'valid' ? 'This code was registered by the AI agent below for this contact.'
         : status === 'expired' ? 'This code was genuine but has expired.' : 'This agent or contact has been revoked by its operator. Do not continue.',
-      agent: card ? publicAgent(card) : null,
+      agent: card ? await agentWithStatus(card) : null,
       intent: {
         purpose: p.purpose, purpose_text: p.purpose_text ?? null, display: p.display ?? null, basis: p.basis ?? null, channel: p.channel ?? null,
         on_behalf_of: p.on_behalf_of ?? null, to_hint: p.to?.hint ?? null, issued_at: p.iat, expires_at: p.exp,
@@ -315,10 +383,42 @@ export function buildRegistry(o: RegistryOptions): FastifyInstance {
     return {
       valid: v.ok, ...(v.ok ? {} : { error: v.code, detail: v.reason }),
       typ: decoded.header.typ, issuer: (decoded.payload as { iss: string }).iss,
-      signer: signer ? publicAgent(signer) : null,
+      signer: signer ? await agentWithStatus(signer) : null,
       payload: decoded.payload,
     };
   });
+
+  // ---- Open status lookup (roadmap Phase 2) ---------------------------------------------------------------------------
+  /**
+   * Anyone can ask about a phone number, a message sender, a domain, a tool server URL or an Avow ID, and always gets
+   * an answer: Verified, Wrapped, Unverified or Reported, with plain advice. "Unverified" only means there is no proof.
+   * The value asked about is not stored or logged (POST keeps it out of URLs and access logs; GET is for convenience).
+   */
+  const statusLookup = async (req: FastifyRequest, reply: FastifyReply, input: Record<string, unknown>) => {
+    if (!statusLimit(ipOf(req))) return reply.code(429).send({ error: 'too_many_requests' });
+    const q = parseStatusQuery(input);
+    if ('error' in q) return reply.code(400).send({ error: 'bad_request', detail: q.error });
+    const t = now();
+    const cards = await matchCards(o.store, q);
+    const agents = await Promise.all(cards.map(agentWithStatus));
+    const fromNumber = q.type === 'number' || (q.type === 'sender' && q.value.startsWith('+')) ? q.value : undefined;
+    const rs = await o.store.reportStats({ targets: cards.map((c) => c.id), since: t - REPORT_WINDOW_SECONDS, fromNumber });
+    // Reports that name this number directly count too, so a number with no card can still show as reported.
+    const numberReported = fromNumber !== undefined && (await o.store.reportStats({ targets: [], since: t - REPORT_WINDOW_SECONDS, fromNumber })).reporters >= reportThreshold;
+    const status: StatusLabel = numberReported || agents.some((a) => a.status === 'reported') ? 'reported' : agents[0]?.status ?? 'unverified';
+    let liveCode = false;
+    for (const c of cards) if ((await o.store.listIntents(c.id, 10)).some((i) => i.expiresAt > t)) { liveCode = true; break; }
+    bump('status_lookup', q.type);
+    reply.header('cache-control', 'no-store');
+    return {
+      query: q.type, status, ...STATUS_TEXT[status],
+      ...(status === 'wrapped' && agents[0]?.wrapped_by ? { wrapped_by: agents[0].wrapped_by } : {}),
+      agents, reports: { count_30d: rs.count }, live_code: liveCode,
+      note: agents.length ? null : 'No registered agent uses this. That does not mean it is bad, only that nothing can be checked.',
+    };
+  };
+  app.get<{ Querystring: Record<string, string> }>('/api/v1/status', async (req, reply) => statusLookup(req, reply, req.query ?? {}));
+  app.post('/api/v1/status', async (req, reply) => statusLookup(req, reply, (req.body ?? {}) as Record<string, unknown>));
 
   // ---- Revocations, log heads, reports ------------------------------------------------------------------------------
   /** Pulls an operator's revocation list from its own domain: publishing it there is the proof of authority. */
