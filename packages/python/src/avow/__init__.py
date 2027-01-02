@@ -8,17 +8,26 @@ from __future__ import annotations
 from .check import check_action, status_for
 from .constants import (
     ALL_TYPS,
+    APPROVAL_DECISIONS,
+    APPROVE_SCOPE,
+    ASSURANCE_LEVELS,
+    DEFAULT_APPROVAL_AUTH_MAX_AGE_SECONDS,
+    TXN_FIELDS,
     BASES,
     CARD_KINDS,
     COUNTERPARTY_TYPES,
     DEFAULT_ENVELOPE_TTL_SECONDS,
     DEFAULT_INTENT_TTL_SECONDS,
     DELEGATE_SCOPE,
+    GATEWAY_CHANNELS,
+    GATEWAY_MODES,
+    MAX_CARD_GATEWAYS,
     MAX_DISPLAY_LENGTH,
     MAX_IAT_SKEW_SECONDS,
     OUTCOMES,
     PURPOSES,
     SCOPES,
+    SIP_GATEWAY_ACTIONS,
     SUPPORTED_VERSIONS,
     TYP,
     VERSION,
@@ -26,6 +35,7 @@ from .constants import (
 from .countries import calling_code_countries
 from .decode import decode
 from .errors import AvowError, is_avow_error
+from .gateway import STATUS_TEXT, create_witnessed_receipt, status_label, trust_label, verify_witnessed_receipt
 from .grants import assert_grant_chain, verify_grant_chain
 from .hash import hash, hash_ref, is_hash
 from .http import HEADER, avow_headers, read_avow_headers, verify_http_request
@@ -69,10 +79,22 @@ from .a2a import (
     read_a2a_payload,
     with_a2a_extension,
 )
-from .validate import validate_payload
+from .banking import (
+    CheckTransactionResult,
+    approval_assurance,
+    check_transaction,
+    compare_amounts,
+    create_approval,
+    create_transaction_receipt,
+    number_to_decimal,
+    party_hash,
+    transaction_hash,
+    txn_diff,
+)
+from .validate import DECIMAL_PATTERN, validate_approval_rules, validate_payload, validate_transaction
 from .verify import try_verify, verify
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "ALL_TYPS", "BASES", "CARD_KINDS", "COUNTERPARTY_TYPES", "DEFAULT_ENVELOPE_TTL_SECONDS",
@@ -93,11 +115,18 @@ __all__ = [
     "well_known_resolver", "static_resolver", "card_key_resolver", "chain_resolvers",
     "well_known_card_resolver", "is_fetchable_domain", "well_known_revocations", "well_known_jwks_url", "well_known_card_url",
     "check_action", "status_for",
+    "trust_label", "status_label", "STATUS_TEXT", "create_witnessed_receipt", "verify_witnessed_receipt",
+    "GATEWAY_CHANNELS", "GATEWAY_MODES", "SIP_GATEWAY_ACTIONS", "MAX_CARD_GATEWAYS",
     "HEADER", "avow_headers", "read_avow_headers", "verify_http_request",
     "A2A_EXTENSION_URI", "a2a_agent_extension", "with_a2a_extension", "find_a2a_extension",
     "a2a_message_body", "a2a_message_body_hash", "attach_to_a2a_message", "attach_a2a_receipt",
     "read_a2a_payload", "check_a2a_message",
     "Signer", "KeyResolver", "RevocationChecker",
     "GrantChainResult", "ReceiptChainResult", "CheckActionResult", "CheckToolResult",
+    # AP-0005 (draft): transaction-bound approvals
+    "APPROVAL_DECISIONS", "APPROVE_SCOPE", "ASSURANCE_LEVELS", "DEFAULT_APPROVAL_AUTH_MAX_AGE_SECONDS", "TXN_FIELDS",
+    "DECIMAL_PATTERN", "validate_transaction", "validate_approval_rules",
+    "party_hash", "transaction_hash", "txn_diff", "compare_amounts", "number_to_decimal", "approval_assurance",
+    "create_approval", "check_transaction", "create_transaction_receipt", "CheckTransactionResult",
     "__version__",
 ]

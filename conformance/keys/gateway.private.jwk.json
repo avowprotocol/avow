@@ -1,0 +1,10 @@
+{
+  "_comment": "TEST ONLY. This key is public and must never be used for anything real.",
+  "crv": "Ed25519",
+  "d": "cYZAtsqOunl2EzW_zETX5CrvWzo8oDpbePG8o64ZYRY",
+  "x": "LthrvbKuw1o1m8ARPJQpRQYALmlR-KICuznmAJWBqn0",
+  "kty": "OKP",
+  "kid": "yvvSdKXqdBAeD4Jv5hl0YU_oMzQKLD9s_OFi7DhJ_RQ",
+  "alg": "EdDSA",
+  "use": "sig"
+}

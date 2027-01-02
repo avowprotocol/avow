@@ -120,6 +120,25 @@ async function run(req) {
         { to: req.to, intent: req.intent, grant: req.grant, action: req.action, body: avow.a2aMessageBody(req.message), iat: req.now - 1 }, s);
       return { message: avow.attachToA2aMessage(req.message, { envelope, intent: req.intent, grants: [req.grant], card: req.card }) };
     }
+    case 'witnessed_check': {
+      // Check witnessed receipts (AP-0002) signed by Python, one by one and as a chain.
+      const resolveKey = avow.staticResolver(req.domains);
+      const results = [];
+      for (const jws of req.receipts) {
+        const r = await avow.verifyWitnessedReceipt(jws, { resolveKey, gatewayCard: req.gateway_card, subjectCard: req.subject_card, now: req.now });
+        results.push(r.ok ? { ok: true, label: r.label, gateway: r.gateway, subject: r.subject } : { ok: false, code: r.code });
+      }
+      const gw = (await avow.verify(req.gateway_card, { resolveKey, now: req.now, expectTyp: avow.TYP.card })).payload;
+      const chain = await avow.verifyReceiptChain(req.receipts, { resolveKey: avow.cardKeyResolver(gw, resolveKey), now: req.now });
+      return { results, chain: { ok: chain.ok, code: chain.code ?? null, head: chain.head ?? null } };
+    }
+    case 'witnessed_sign': {
+      // Sign witnessed receipts with the TypeScript SDK, for Python to check.
+      const s = { privateJwk: req.signer.private_jwk, kid: req.signer.kid, iss: req.signer.iss };
+      const out = [];
+      for (const r of req.receipts) out.push(await avow.createWitnessedReceipt(r, s, out[out.length - 1]));
+      return { receipts: out };
+    }
     default:
       throw new Error(`unknown op ${req.op}`);
   }

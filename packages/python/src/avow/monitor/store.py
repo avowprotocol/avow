@@ -93,6 +93,22 @@ class MonitorStore:
     def chain_problem(self, agent_id: str, problem: str) -> None:
         self._q("UPDATE agents SET chain_ok = 0, chain_problem = ? WHERE id = ?", (problem[:500], agent_id))
 
+    def presence(self, agent_id: str) -> Optional[str]:
+        """The agent's latest "offline" or "online" event type, or None if it has neither."""
+        rows = self._q("SELECT type FROM events WHERE agent = ? AND type IN ('offline', 'online') ORDER BY id DESC LIMIT 1", (agent_id,))
+        return rows[0]["type"] if rows else None
+
+    def went_quiet(self, cutoff: int) -> List[Dict[str, Any]]:
+        """Agents that are not stopped, last synced before `cutoff`, and are not already marked offline."""
+        rows = self._q(
+            """SELECT a.id, a.last_seen FROM agents a
+               WHERE a.last_seen < ? AND a.stop_reason IS NULL AND a.guard_stopped = 0
+                 AND COALESCE((SELECT e.type FROM events e WHERE e.agent = a.id AND e.type IN ('offline', 'online')
+                               ORDER BY e.id DESC LIMIT 1), 'online') <> 'offline'""",
+            (cutoff,),
+        )
+        return [dict(r) for r in rows]
+
     def agents(self, since: int) -> List[Dict[str, Any]]:
         rows = self._q(
             """SELECT a.id, a.name, a.first_seen, a.last_seen, a.head_seq, a.chain_ok, a.chain_problem,

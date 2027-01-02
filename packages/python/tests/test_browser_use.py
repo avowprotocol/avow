@@ -197,7 +197,9 @@ def test_typing_is_recorded_without_the_text_and_enter_is_submit(bu):
     n = len(bu.guard.log)
     r = bu.run(
         CENTER.format(sel="#q") + f"; click_at_xy(*r); type_text('{TYPED}'); press_key('!'); press_key('Enter'); "
-        "wait_for_load(); print(page_info()['url'])"
+        # Enter starts the navigation asynchronously: wait until the page has really moved (up to 5 s).
+        "import time\nfor _ in range(50):\n    wait_for_load()\n    if '/done' in page_info()['url']: break\n    time.sleep(0.1)\n"
+        "print(page_info()['url'])"
     )
     assert r["error"] is None and f"/done?q={TYPED}" in r["output"]  # the form was really submitted
     got = bu.receipts_since(n)

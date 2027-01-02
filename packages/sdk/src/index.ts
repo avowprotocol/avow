@@ -38,6 +38,37 @@ export {
   type WellKnownOptions,
 } from './resolvers.js';
 export { checkAction, statusFor, type CheckActionInput, type CheckActionResult } from './check.js';
+// Transaction-bound approvals and maker-checker rules (proposal AP-0005, draft).
+export {
+  partyHash,
+  transactionHash,
+  txnDiff,
+  compareAmounts,
+  numberToDecimal,
+  approvalAssurance,
+  createApproval,
+  checkTransaction,
+  createTransactionReceipt,
+  type ApprovalInput,
+  type ApproverInfo,
+  type CheckTransactionOptions,
+  type CheckTransactionResult,
+  type TransactionReceiptOptions,
+} from './banking.js';
+export { validateTransaction, validateApprovalRules, DECIMAL_PATTERN } from './validate.js';
+export {
+  trustLabel,
+  statusLabel,
+  STATUS_TEXT,
+  createWitnessedReceipt,
+  verifyWitnessedReceipt,
+  type TrustLabel,
+  type StatusLabel,
+  type StatusInput,
+  type WitnessedReceiptInput,
+  type WitnessedReceiptOptions,
+  type WitnessedReceiptResult,
+} from './gateway.js';
 export {
   HEADER,
   avowHeaders,
@@ -62,3 +93,23 @@ export {
   type AvowA2aPayload,
   type WithAvow,
 } from './a2a.js';
+export {
+  ActionGuard,
+  ActionBlocked,
+  GuardSetupError,
+  GuardDecision,
+  ReceiptLog,
+  actionScope,
+  describeAction,
+  denyAllApprover,
+  type ActionGuardOptions,
+  type Approval,
+  type Approver,
+  type Authorization,
+  type CompleteOptions,
+  type DecisionOutcome,
+  type GuardAction,
+  type GuardEvent,
+  type GuardEventHandler,
+  type ReceiptLogOptions,
+} from './guard.js';

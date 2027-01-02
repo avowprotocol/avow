@@ -86,6 +86,25 @@ export interface CardPayload extends BasePayload {
   opt_out?: { say?: string; url?: string };
   /** Tool descriptions the operator signs (§4.1, added in 0.2). */
   tools?: CardTool[];
+  /** This machine is an Avow Gateway (AP-0002 §1, draft): it signs and witnesses for agents that do not sign themselves. */
+  gateway?: CardGateway;
+  /** This agent's signing key is held by a gateway (AP-0002 §2, draft): verifiers show it as Wrapped, not Verified. */
+  custody?: { gateway: string };
+  /** Gateways this agent routes through while holding its own key (AP-0002 §3, draft). */
+  gateways?: string[];
+}
+
+/** Channels a gateway can cover (AP-0002 §1). */
+export type GatewayChannel = 'voice' | 'whatsapp' | 'sms' | 'email' | 'http' | 'mcp';
+/**
+ * How a gateway sees traffic (AP-0002 §1): `hook` (the platform reports every step, including tool
+ * actions), `proxy` (it sits in the request path) or `sip` (it sees only call start and end).
+ */
+export type GatewayMode = 'hook' | 'sip' | 'proxy';
+
+export interface CardGateway {
+  channels: GatewayChannel[];
+  mode: GatewayMode;
 }
 
 export interface IntentPayload extends BasePayload {
@@ -167,9 +186,88 @@ export interface ReceiptPayload extends BasePayload {
   confirmed_by?: CounterpartyRef;
   evidence?: Evidence[];
   detail?: Record<string, unknown>;
+  /**
+   * The agent or machine this receipt is about, when a gateway (iss) signs it on that party's
+   * behalf (AP-0002 §3, draft). Such a receipt is witnessed: it proves the gateway saw the action,
+   * not that the subject signed anything.
+   */
+  subject?: string;
 }
 
-export type AnyPayload = CardPayload | IntentPayload | GrantPayload | EnvelopePayload | ReceiptPayload;
+// ---- Transaction approvals (AP-0005, draft) ----------------------------------------------------
+
+/** A bank account, UPI ID, IBAN… referenced by a salted hash (AP-0005 §2.2), never in clear. */
+export interface TxnParty {
+  /** `account`, `upi`, `iban`, `card`, `wallet`… (an open set). */
+  type: string;
+  /** partyHash(type, value, txn.nonce). */
+  hash: string;
+  /** Name to show the approver, e.g. "ABC Technologies". Covered by txn_hash. */
+  name_hint?: string;
+  /** Masked identifier to show the approver, e.g. "XXXX4321". Covered by txn_hash. */
+  mask?: string;
+}
+
+/** The exact transaction an approval is bound to (AP-0005 §2). */
+export interface Transaction {
+  /** A single scope, e.g. "payment.initiate". */
+  action: string;
+  /** Canonical decimal string (no leading or trailing zeros, at most 6 decimals) and ISO 4217 currency. */
+  amount: { value: string; currency: string };
+  beneficiary: TxnParty;
+  debit?: TxnParty;
+  /** The bank's own purpose code, e.g. "invoice_payment". */
+  purpose: string;
+  /** Invoice or order number, free text. */
+  reference?: string;
+  /** Unix seconds after which the transaction must not run. */
+  exp: number;
+  /** Random, single use: the replay key and the salt of the party hashes. */
+  nonce: string;
+  [key: string]: unknown;
+}
+
+/** Authentication of the approver (§6.4 vocabulary, plus `passkey`). */
+export interface ApprovalAuth {
+  amr: string[];
+  assurance?: string;
+  auth_at: number;
+  auth_ref?: string;
+  /** Optional WebAuthn assertion (challenge = txn_hash) for the bank to re-verify; opaque to Avow. */
+  webauthn?: Record<string, unknown>;
+}
+
+export interface ApprovalPayload extends BasePayload {
+  exp: number;
+  decision: 'submit' | 'approve' | 'reject';
+  txn: Transaction;
+  txn_hash: string;
+  /** Hash of the signer's leaf grant: the authority they act under. */
+  grant: string;
+  /** The role the approver acts in, e.g. "director" (needs payment.approve:<role>). */
+  role?: string;
+  auth?: ApprovalAuth;
+  note?: string;
+}
+
+/** One maker-checker rule in a maker's grant: limits.approvals (AP-0005 §4). */
+export interface ApprovalRule {
+  currency: string;
+  /** Applies when amount > over (decimal string). */
+  over?: string;
+  /** Applies when amount <= up_to (decimal string). */
+  up_to?: string;
+  /** Distinct approvers needed. */
+  count: number;
+  /** Approvals count only in these roles. Absent: any role. */
+  roles?: string[];
+  /** Lowest authentication level of each counted approval. Default "high". */
+  min_assurance?: 'low' | 'medium' | 'high';
+  /** Longest time from authentication to approval. Default 300. */
+  max_auth_age_seconds?: number;
+}
+
+export type AnyPayload = CardPayload | IntentPayload | GrantPayload | EnvelopePayload | ReceiptPayload | ApprovalPayload;
 
 /** Payload input for the create* functions: v, iss, iat and jti are filled in when missing. */
 export type PayloadInput<T extends BasePayload> = Omit<T, 'v' | 'iss' | 'iat' | 'jti'> &

@@ -7,7 +7,9 @@ const WORDS_PER_MINUTE = 220;
 /**
  * Parse a post file: front matter between "---" lines (key: value, split on the first ": "),
  * then Markdown. Required keys: title, description, date (YYYY-MM-DD), tags (comma list).
- * Optional: updated (YYYY-MM-DD), image (site path of a 1200x630 PNG), seo_title (shorter <title> when the title is long).
+ * Optional: updated (YYYY-MM-DD), image (site path of a 1200x630 PNG), seo_title (shorter <title> when the title is long),
+ * sources (a JSON list on one line: [{"title": "…", "url": "https://…"}], shown as "Sources" at the end) and
+ * ai_assisted (true: a visible note that the post was written with AI assistance; set by tools/blogwriter).
  */
 export function parsePost(slug, source) {
   const m = source.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -26,6 +28,18 @@ export function parsePost(slug, source) {
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.date)) throw new Error(`blog/${slug}: date must be YYYY-MM-DD`);
   if (meta.updated && !/^\d{4}-\d{2}-\d{2}$/.test(meta.updated)) throw new Error(`blog/${slug}: updated must be YYYY-MM-DD`);
+  let sources = [];
+  if (meta.sources) {
+    try {
+      sources = JSON.parse(meta.sources);
+    } catch {
+      throw new Error(`blog/${slug}: sources must be a JSON list on one line`);
+    }
+    if (!Array.isArray(sources) || !sources.every((x) => x && typeof x.title === "string" && typeof x.url === "string" && /^https?:\/\//.test(x.url))) {
+      throw new Error(`blog/${slug}: sources must be [{"title": "…", "url": "https://…"}]`);
+    }
+  }
+  if (meta.ai_assisted && !/^(true|false)$/.test(meta.ai_assisted)) throw new Error(`blog/${slug}: ai_assisted must be true or false`);
   const markdown = m[2].trim() + "\n";
   if (/^#\s/m.test(markdown.replace(/```[\s\S]*?```/g, ""))) throw new Error(`blog/${slug}: use ## and ### only; the title is the <h1>`);
   const words = markdown.replace(/```[\s\S]*?```/g, " ").split(/\s+/).filter(Boolean).length;
@@ -40,6 +54,8 @@ export function parsePost(slug, source) {
     updated: meta.updated || meta.date,
     tags: meta.tags.split(",").map((t) => t.trim()).filter(Boolean),
     image: meta.image || null,
+    sources,
+    aiAssisted: meta.ai_assisted === "true",
     markdown,
     html,
     headings,
@@ -157,8 +173,18 @@ export function blogPost(post, posts, { hasImage }) {
 </header>
 <div class="wrap">
   <article class="post">
-${post.html}
-    <aside class="cta-band post-cta" aria-label="Next steps">
+${post.aiAssisted ? `    <p class="callout post-note"><strong>About this post:</strong> written with AI assistance from the public reports linked below, and checked automatically. Spotted an error? Tell us at <a href="mailto:security@avowprotocol.dev">security@avowprotocol.dev</a>.</p>\n` : ""}${post.html}
+${
+  post.sources.length
+    ? `    <section class="post-sources" aria-labelledby="sources-h">
+      <h2 id="sources-h">Sources</h2>
+      <ul>
+${post.sources.map((s) => `        <li><a href="${esc(s.url)}" rel="noopener nofollow">${esc(s.title)}</a></li>`).join("\n")}
+      </ul>
+    </section>
+`
+    : ""
+}    <aside class="cta-band post-cta" aria-label="Next steps">
       <div>
         <h2 style="margin-top:0">Try Avow</h2>
         <p>Read the code and the draft spec on GitHub, or check a call or message with its 6-digit code.</p>

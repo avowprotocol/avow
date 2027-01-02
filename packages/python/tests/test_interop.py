@@ -287,3 +287,56 @@ def test_a2a_messages_cross_check_both_ways():
     resolve = card_key_resolver(decode(card)["payload"], static_resolver(domains))
     r = check_a2a_message(res["message"], resolve, now=NOW, audience=receiver)
     assert (r.ok, r.status, r.code) == (True, 200, None)
+
+
+def test_witnessed_receipts_cross_check_both_ways():
+    from avow import create_witnessed_receipt, verify_receipt_chain, verify_witnessed_receipt
+
+    platform = make_signer("avow:platform.example:org:platform")
+    clinic = make_signer("avow:clinic.example:org:clinic")
+    gw = make_signer("avow:platform.example:machine:voice-gw")
+    agent_id = "avow:clinic.example:agent:priya"
+    domains = {"platform.example": [platform["public_jwk"]], "clinic.example": [clinic["public_jwk"]]}
+    gateway_card = create_card(
+        {
+            "iat": NOW - 86400, "sub": gw["iss"], "kind": "machine", "name": "Voice gateway",
+            "operator": {"id": platform["iss"], "name": "Platform"}, "ai": False, "purposes": ["appointment"],
+            "max_scopes": ["call.place"], "keys": {"keys": [gw["public_jwk"]]},
+            "gateway": {"channels": ["voice", "whatsapp"], "mode": "hook"},
+        },
+        platform,
+    )
+    subject_card = create_card(
+        {
+            "iat": NOW - 86400, "sub": agent_id, "kind": "agent", "name": "Priya",
+            "operator": {"id": clinic["iss"], "name": "Clinic"}, "ai": True, "purposes": ["appointment"],
+            "max_scopes": ["call.place", "message.send"], "custody": {"gateway": gw["iss"]},
+        },
+        clinic,
+    )
+    steps = [
+        {"iat": NOW, "subject": agent_id, "action": "call.start", "outcome": "done", "display": "Gateway saw the call start."},
+        {"iat": NOW + 30, "subject": agent_id, "action": "message.send:whatsapp", "outcome": "denied", "detail": {"code": "scope_denied"}},
+        {"iat": NOW + 60, "subject": agent_id, "action": "call.end", "outcome": "done", "display": "Gateway saw the call end. நன்றி"},
+    ]
+
+    # Python signs, TypeScript checks.
+    receipts = []
+    for r in steps:
+        receipts.append(create_witnessed_receipt(r, gw, receipts[-1] if receipts else None))
+    res = node({"op": "witnessed_check", "receipts": receipts, "gateway_card": gateway_card, "subject_card": subject_card, "domains": domains, "now": NOW + 120})
+    assert all(r == {"ok": True, "label": "wrapped", "gateway": gw["iss"], "subject": agent_id} for r in res["results"])
+    assert res["chain"]["ok"] and res["chain"]["head"] == hash(receipts[-1])
+
+    # TypeScript signs, Python checks (signatures are deterministic, so the bytes match too).
+    res = node({"op": "witnessed_sign", "signer": gw, "receipts": [{**r, "jti": f"w-{i}"} for i, r in enumerate(steps)]})
+    resolve = static_resolver(domains)
+    for jws in res["receipts"]:
+        r = verify_witnessed_receipt(jws, resolve, gateway_card, subject_card, now=NOW + 120)
+        assert (r["ok"], r["label"], r["subject"]) == (True, "wrapped", agent_id)
+    gw_card = decode(gateway_card)["payload"]
+    assert verify_receipt_chain(res["receipts"], card_key_resolver(gw_card, resolve), now=NOW + 120).ok
+    mine = []
+    for i, r in enumerate(steps):
+        mine.append(create_witnessed_receipt({**r, "jti": f"w-{i}"}, gw, mine[-1] if mine else None))
+    assert mine == res["receipts"]

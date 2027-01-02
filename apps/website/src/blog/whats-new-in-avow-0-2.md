@@ -8,7 +8,7 @@ tags: release notes, mcp security, tool poisoning, spec
 
 Avow Core 0.2 adds four things to the 0.1 draft. Operators can now sign tool descriptions, so an agent can detect a "poisoned" MCP tool. Grants can cap how many times one person is contacted. There is a `political` purpose code. And delegation now needs an explicit `agent.delegate` scope. 0.2 also turns eleven rules that 0.1 left open into normative text. This post explains each change, why we made it, and what you need to do if you built on 0.1.
 
-The full list is in the spec under [Changes from 0.1](/spec/#changes-from-0-1).
+The full list is in the spec under [Changes from 0.1](https://github.com/avowprotocol/avow/blob/main/spec/avow-core-0.2.md#changes-from-01).
 
 ## 1. Signed tool descriptions against tool poisoning
 
@@ -105,7 +105,7 @@ The rule applies to every chain, including chains made only of 0.1 objects. We c
 - **Receipts:** a receipt log starts at `seq: 1` with no `prev`.
 - **Hours:** a window includes `from` and excludes `to`, and may wrap past midnight.
 
-The full list of eleven is in [Changes from 0.1](/spec/#changes-from-0-1).
+The full list of eleven is in [Changes from 0.1](https://github.com/avowprotocol/avow/blob/main/spec/avow-core-0.2.md#changes-from-01).
 
 ## Upgrading from 0.1
 

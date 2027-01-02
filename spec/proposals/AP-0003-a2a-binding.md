@@ -1,6 +1,7 @@
 # AP-0003: A2A 1.0 binding
 
 - **Status:** Draft (not normative). Revised 28 Dec 2026: denied receipts, streaming, and what a receipt proves (§5–§7), after review comments on a2aproject/A2A#2725. Open for comment for at least 14 days once posted as an Avow Proposal issue (GOVERNANCE.md).
+- **Folded into:** [Avow Core 0.3](../avow-core-0.3.md) §8.1, §8.3, §8.4 and §9.5 (draft). This proposal keeps the reasons and open questions.
 - **Targets:** Avow Core 0.3 (replaces the A2A line in §9.5 of Core 0.2)
 - **Compatibility:** changes where Avow objects go in A2A. Readers SHOULD also accept the Core 0.2 location (`metadata.avow`) during 0.3.
 - **Checked against:** A2A 1.0.0 (`specification/a2a.proto` in github.com/a2aproject/A2A, and a2a-protocol.org/latest), December 2026.
