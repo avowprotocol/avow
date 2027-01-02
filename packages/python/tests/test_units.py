@@ -231,6 +231,21 @@ def test_receipt_chaining(world):
     assert decode(other)["payload"]["log"] == IDS["helper"]
 
 
+def test_receipt_chain_refuses_other_signer(world):
+    a, other = world["agent"], world["helper"]
+    r1 = create_receipt({"iat": NOW, "action": "message.send", "outcome": "done"}, a)
+    r2 = create_receipt({"iat": NOW, "action": "message.send", "outcome": "done"}, a, r1)
+    assert verify_receipt_chain([r1, r2], world["keys"], now=NOW).ok
+    appended = create_receipt({"iat": NOW, "action": "message.send", "outcome": "done"}, other, r2)
+    p = decode(appended)["payload"]
+    assert (p["iss"], p["log"], p["seq"]) == (IDS["helper"], IDS["agent"], 3)
+    res = verify_receipt_chain([r1, r2, appended], world["keys"], now=NOW)
+    assert (res.ok, res.broken_at, res.code) == (False, 2, "issuer_mismatch")
+    forged = create_receipt({"iat": NOW, "log": IDS["agent"], "action": "message.send", "outcome": "done"}, other)
+    res = verify_receipt_chain([forged], world["keys"], now=NOW)
+    assert (res.ok, res.broken_at, res.code) == (False, 0, "issuer_mismatch")
+
+
 # ------------------------------------------------------------------ verify
 
 
