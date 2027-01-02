@@ -162,6 +162,8 @@ Only `FunctionTool`s can be guarded: hosted tools (`WebSearchTool`, `FileSearchT
 OpenAI's servers, so leave them out of `guard_tools`. Pass `on_block="raise"` to stop the run with
 `ActionBlocked` instead.
 
+Full example: `examples/openai_agents_agent.py`.
+
 ### browser-use agents
 
 With [browser-use](https://github.com/browser-use/browser-use) 1.0+ (`pip install "avowprotocol[browser-use]"`, Python 3.11+),
