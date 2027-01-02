@@ -570,7 +570,7 @@ MonitorLink(guard, "https://monitor.example.com", token=os.environ["AVOW_MONITOR
         programmingLanguage: "TypeScript",
         runtimePlatform: "Node.js 20+, Deno, Bun, Cloudflare Workers, browsers",
         license: "https://www.apache.org/licenses/LICENSE-2.0",
-        version: "0.4.0",
+        version: "0.6.0",
         author: { "@type": "Organization", name: "The Avow contributors", url: config.github },
         creator: { "@type": "Organization", name: "SharyX", url: "https://sharyx.com" },
       },
